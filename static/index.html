@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>English Hub</title>
+  <meta name="description" content="토익 RC·LC, 회화, 영문 해석, 오늘의 단어를 AI와 함께 공부하는 웹 앱" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%234f46e5'/><path d='M22 18h22v6H29v5h13v6H29v5h15v6H22z' fill='white'/></svg>" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+  <link rel="stylesheet" href="/static/css/views.css" />
+  <script>
+    // 첫 화면이 그려지기 전에 테마를 정해 깜빡임을 막는다
+    try {
+      const t = JSON.parse(localStorage.getItem("englishHub.v1") || "{}").settings?.theme || "system";
+      document.documentElement.dataset.theme = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    } catch {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#views">본문으로 건너뛰기</a>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="#/home" aria-label="English Hub 홈">
+        <span class="logo" aria-hidden="true">E</span><span class="brand-name">English Hub</span>
+      </a>
+      <nav class="nav" aria-label="메뉴">
+        <a href="#/home" data-view="home"><i data-icon="home"></i><span>홈</span></a>
+        <a href="#/words" data-view="words"><i data-icon="layers"></i><span>단어</span><em class="count hidden" id="navDue"></em></a>
+        <a href="#/toeic" data-view="toeic"><i data-icon="clipboard"></i><span>토익</span></a>
+        <a href="#/speaking" data-view="speaking"><i data-icon="message"></i><span>회화</span></a>
+        <a href="#/reading" data-view="reading"><i data-icon="book"></i><span>해석</span></a>
+        <a href="#/records" data-view="records"><i data-icon="chart"></i><span>기록</span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="profile" class="profile"></div>
+        <a href="#/settings" data-view="settings" class="nav-plain"><i data-icon="settings"></i><span>설정</span></a>
+        <p class="tip">영어 단어를 <b>더블클릭</b>하면 뜻을 찾아 단어장에 저장할 수 있어요.</p>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <a class="brand" href="#/home"><span class="logo" aria-hidden="true">E</span><span class="brand-name">English Hub</span></a>
+      <span class="grow"></span>
+      <span class="streak-mini" id="mStreak"></span>
+      <a href="#/settings" class="icon-btn" aria-label="설정"><i data-icon="settings"></i></a>
+    </header>
+
+    <main id="main">
+      <div id="aiBanner" class="alert alert-bad hidden" role="alert"></div>
+      <div id="views"></div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="wordPopup" class="popover hidden" role="dialog" aria-label="단어 뜻"></div>
+  <div id="chartTip" class="chart-tip hidden" aria-hidden="true"></div>
+  <div id="celebrate" class="celebrate hidden" onclick="this.classList.add('hidden')"></div>
+  <dialog id="dialog"></dialog>
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

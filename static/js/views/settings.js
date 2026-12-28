@@ -1,0 +1,127 @@
+// ⚙️ 설정: 학습량 · 음성 · 화면 · 데이터 백업 · 휴대폰 접속
+import { db, save, KEY, today, LEVELS } from "../core/store.js";
+import { $, $$, esc, icon } from "../core/dom.js";
+import { register } from "../core/router.js";
+import { pageHead, segmented, toast, confirmDialog, applyTheme } from "../core/ui.js";
+import { speakLines, VOICES, canListen, micAllowed } from "../core/speech.js";
+
+let sec;
+register("settings", {
+  title: "설정",
+  init(el) { sec = el; },
+  enter: render,
+});
+
+export function exportData() {
+  db.settings.lastBackup = Date.now();
+  save();
+  const blob = new Blob([JSON.stringify({ app: "english-hub", version: 3, exported: new Date().toISOString(), data: db }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `english-hub-backup-${today()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("백업 파일을 내려받았어요. 클라우드 등 안전한 곳에 보관하세요", "good");
+}
+
+function importData(file) {
+  const reader = new FileReader();
+  reader.onload = async () => {
+    let parsed;
+    try { parsed = JSON.parse(reader.result); } catch { return toast("백업 파일을 읽을 수 없어요 (JSON이 아님)", "bad"); }
+    const data = parsed?.app === "english-hub" ? parsed.data : parsed;
+    if (!data || !Array.isArray(data.words) || typeof data.days !== "object") return toast("English Hub 백업 파일이 아니에요", "bad");
+    const when = parsed.exported ? new Date(parsed.exported).toLocaleString("ko-KR") : "알 수 없음";
+    const ok = await confirmDialog({
+      title: "백업을 불러올까요?",
+      body: `${esc(when)}에 만든 백업(단어 ${data.words.length}개)으로 지금 기록을 바꿔요. 지금 기록은 사라지니 필요하면 먼저 백업하세요.`,
+      ok: "불러오기", danger: true,
+    });
+    if (!ok) return;
+    localStorage.setItem(KEY, JSON.stringify(data));
+    toast("불러왔어요. 새로고침합니다", "good");
+    setTimeout(() => location.reload(), 700);
+  };
+  reader.readAsText(file);
+}
+
+function render() {
+  const s = db.settings;
+  const size = Math.round(new Blob([localStorage.getItem(KEY) || ""]).size / 1024);
+  const lan = !["localhost", "127.0.0.1"].includes(location.hostname);
+  sec.innerHTML = `
+    ${pageHead("설정")}
+    <div class="settings">
+      <section class="card">
+        <div class="card-head"><h3>${icon("target")}하루 학습량</h3><span class="hint">홈의 ‘오늘의 학습’ 코스에 쓰여요</span></div>
+        <div class="set-row"><div><b>난이도</b><p class="hint">토익 문제 · 지문 · 받아쓰기</p></div><div id="setLevel"></div></div>
+        <div class="set-row"><div><b>하루 단어</b><p class="hint">내일 받는 단어부터 적용</p></div><div id="setWords"></div></div>
+        <div class="set-row"><div><b>토익 RC · LC</b><p class="hint">하루 문제 수</p></div>
+          <div class="row"><label class="num">RC<input type="number" id="setRc" min="1" max="50" value="${s.plan.rc}"></label><label class="num">LC<input type="number" id="setLc" min="1" max="50" value="${s.plan.lc}"></label></div></div>
+        <div class="set-row"><div><b>회화</b><p class="hint">하루 문장 수</p></div><label class="num"><input type="number" id="setSpk" min="1" max="50" value="${s.plan.speaking}">문장</label></div>
+        <p class="hint small">토익 &gt; 모의고사에서 목표 점수를 정하면 알맞은 학습량을 자동으로 추천해요.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h3>${icon("volume")}음성</h3><button class="sm" id="voiceTest">${icon("play")}목소리 들어보기</button></div>
+        <div class="set-row"><div><b>읽기 속도</b><p class="hint">LC · 단어 발음 · 회화</p></div><div class="row"><input type="range" id="setRate" min="0.6" max="1.2" step="0.05" value="${s.rate}"><b id="rateVal" class="num-val">${s.rate}×</b></div></div>
+        <div class="set-row"><div><b>회화 답변 읽어 주기</b></div><label class="switch"><input type="checkbox" data-set="autoRead" ${s.autoRead ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>말하기가 끝나면 바로 보내기</b><p class="hint">🎤 음성 입력 후 자동 전송</p></div><label class="switch"><input type="checkbox" data-set="autoSend" ${s.autoSend ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>LC 자막 기본으로 켜기</b></div><label class="switch"><input type="checkbox" data-set="subtitles" ${s.subtitles ? "checked" : ""}><span></span></label></div>
+        <p class="hint small">${VOICES.length ? `영어 목소리 ${VOICES.length}개 사용 가능.` : "영어 목소리를 찾지 못했어요. Windows 설정 › 시간 및 언어 › 음성에서 영어 음성을 추가하면 더 자연스러워요."}
+          ${canListen() ? (micAllowed() ? "🎤 음성 입력 사용 가능." : "🎤 이 주소(http)에서는 음성 입력이 막혀요 (localhost·https에서만 동작).") : "🎤 음성 입력은 Chrome·Edge에서만 돼요."}</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h3>${icon("monitor")}화면</h3></div>
+        <div class="set-row"><div><b>테마</b></div><div id="setTheme"></div></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h3>${icon("database")}데이터</h3><span class="hint">${size}KB · 단어 ${db.words.length}개 · 토익 ${db.toeic.total}문제</span></div>
+        <p class="hint">학습 기록은 서버가 아니라 <b>이 브라우저 안에만</b> 저장돼요. 브라우저 데이터를 지우거나 다른 기기를 쓰면 보이지 않으니, 가끔 백업 파일을 내려받아 두세요.
+          ${s.lastBackup ? `마지막 백업: ${new Date(s.lastBackup).toLocaleDateString("ko-KR")}` : "아직 백업한 적이 없어요."}</p>
+        <div class="row wrap">
+          <button class="primary" id="exportBtn">${icon("download")}백업 내려받기</button>
+          <button id="importBtn">${icon("upload")}백업 불러오기</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+          <span class="grow"></span>
+          <button class="danger ghost" id="resetBtn">${icon("trash")}모든 기록 지우기</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <details class="howto" ${lan ? "open" : ""}>
+          <summary><h3>${icon("phone")}휴대폰에서 쓰기</h3>${icon("chevron", "chev")}</summary>
+          <ol>
+            <li>휴대폰과 컴퓨터를 <b>같은 와이파이</b>에 연결해요.</li>
+            <li>컴퓨터에서 <code>start_mobile.bat</code>을 실행해요. 처음에 Windows 방화벽 창이 뜨면 <b>개인 네트워크 허용</b>을 눌러요.</li>
+            <li>검은 창에 나오는 주소(예: <code>http://192.168.0.5:8765</code>)를 휴대폰 브라우저에 입력해요.</li>
+          </ol>
+          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용). 휴대폰에서는 보안 정책 때문에 음성 입력이 막힐 수 있어요. 같은 와이파이의 다른 사람도 접속할 수 있으니 공용 와이파이에서는 쓰지 마세요.</p>
+        </details>
+      </section>
+      <p class="hint center small">English Hub v3 · FastAPI + Google Gemini · 기록은 이 브라우저에만 저장돼요</p>
+    </div>`;
+
+  segmented($("#setLevel", sec), Object.entries(LEVELS), s.level, (v) => { s.level = v; save(); });
+  segmented($("#setWords", sec), [5, 10, 15, 20, 30].map((n) => [n, `${n}개`]), db.daily.count, (v) => { db.daily.count = +v; save(); });
+  segmented($("#setTheme", sec), [["system", `${icon("monitor")}시스템`], ["light", `${icon("sun")}라이트`], ["dark", `${icon("moon")}다크`]], s.theme, (v) => { s.theme = v; save(); applyTheme(); });
+  for (const [id, key] of [["#setRc", "rc"], ["#setLc", "lc"], ["#setSpk", "speaking"]]) {
+    $(id, sec).onchange = (e) => { s.plan[key] = Math.max(1, Math.min(50, +e.target.value || 1)); e.target.value = s.plan[key]; save(); toast("하루 학습량을 바꿨어요"); };
+  }
+  $("#setRate", sec).oninput = (e) => { s.rate = +e.target.value; $("#rateVal", sec).textContent = `${s.rate}×`; save(); };
+  $$("[data-set]", sec).forEach((c) => (c.onchange = () => { s[c.dataset.set] = c.checked; save(); }));
+  $("#voiceTest", sec).onclick = () => speakLines([{ speaker: "W", text: "Hello! Welcome to English Hub." }, { speaker: "M", text: "Let's study English together every day." }]);
+  $("#exportBtn", sec).onclick = () => { exportData(); render(); };
+  $("#importBtn", sec).onclick = () => $("#importFile", sec).click();
+  $("#importFile", sec).onchange = (e) => { if (e.target.files[0]) importData(e.target.files[0]); e.target.value = ""; };
+  $("#resetBtn", sec).onclick = async () => {
+    const ok = await confirmDialog({ title: "모든 기록을 지울까요?", body: "단어장, 토익 기록, XP, 대화 기록이 모두 사라지고 되돌릴 수 없어요. 계속하려면 <b>초기화</b>라고 입력하세요.", ok: "모두 지우기", danger: true, input: "초기화" });
+    if (!ok) return toast("취소했어요");
+    localStorage.removeItem(KEY);
+    location.reload();
+  };
+}

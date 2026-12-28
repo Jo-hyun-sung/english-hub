@@ -1,0 +1,285 @@
+// 🏁 레벨 테스트 · 미니 모의고사 · 🎯 목표
+// 여러 파트를 AI로 만든 뒤 제한 시간 안에 풀고, 정답률로 토익 점수를 대략 추정한다.
+import { db, save, logActivity, DAY, LEVELS } from "../core/store.js";
+import { $, $$, esc, icon, shortDate, pct } from "../core/dom.js";
+import { api } from "../core/api.js";
+import { toast, errorBox, celebrate, confirmDialog } from "../core/ui.js";
+import { gainXP } from "../core/progress.js";
+import { stopSpeaking } from "../core/speech.js";
+import { lineChart } from "../core/charts.js";
+import { buildLcBlock } from "./listening.js";
+import { rcBlock } from "./questions.js";
+
+export const TEST_TYPES = {
+  level: {
+    name: "레벨 테스트", min: 12, icon: "target", maxPlays: 0,
+    desc: "지금 실력과 약점을 확인하고, 목표 점수에 맞는 하루 학습량을 정해요.",
+    meta: ["LC 7 · RC 9문제", "약 12분"],
+    parts: [
+      { label: "LC Part 2", sec: "lc", path: "/api/lc/part2", body: { count: 4 } },
+      { label: "LC Part 3", sec: "lc", path: "/api/lc/talk", body: { part: "3", sets: 1 } },
+      { label: "RC Part 5", sec: "rc", path: "/api/toeic", body: { part: "5", count: 6 } },
+      { label: "RC Part 7", sec: "rc", path: "/api/toeic", body: { part: "7", count: 3 } },
+    ],
+  },
+  mock: {
+    name: "미니 모의고사", min: 25, icon: "flag", maxPlays: 2,
+    desc: "실제 시험처럼 시간 제한이 있고, 듣기는 문제마다 2번까지만 들을 수 있어요.",
+    meta: ["LC 15 · RC 20문제", "25분", "듣기 2회"],
+    parts: [
+      { label: "LC Part 2", sec: "lc", path: "/api/lc/part2", body: { count: 6 } },
+      { label: "LC Part 3", sec: "lc", path: "/api/lc/talk", body: { part: "3", sets: 2 } },
+      { label: "LC Part 4", sec: "lc", path: "/api/lc/talk", body: { part: "4", sets: 1 } },
+      { label: "RC Part 5", sec: "rc", path: "/api/toeic", body: { part: "5", count: 10 } },
+      { label: "RC Part 6", sec: "rc", path: "/api/toeic", body: { part: "6" } },
+      { label: "RC Part 7", sec: "rc", path: "/api/toeic", body: { part: "7", count: 3 } },
+      { label: "RC Part 7", sec: "rc", path: "/api/toeic", body: { part: "7", count: 3 } },
+    ],
+  },
+};
+
+/** 정답률 → 섹션 점수(5~495). 공식 환산표가 아닌 대략적인 추정치다 */
+const estSection = (acc) => Math.max(5, Math.min(495, Math.round((5 + acc * 490) / 5) * 5));
+export const latestScore = () => (db.tests.length ? db.tests[db.tests.length - 1].total : null);
+export const isTesting = () => !!test?.running;
+
+let test = null;
+let panel = null;
+
+export function renderExam(root) {
+  panel = root;
+  if (test) return; // 준비 중이거나 시험 중이면 그대로 둔다
+  root.innerHTML = `
+    <div class="exam-grid">
+      ${Object.entries(TEST_TYPES).map(([k, T]) => `
+        <div class="card test-card">
+          <div class="test-icon">${icon(T.icon)}</div>
+          <h3>${T.name}</h3>
+          <p class="hint">${T.desc}</p>
+          <div class="chips">${T.meta.map((m) => `<span class="chip">${m}</span>`).join("")}</div>
+          <button class="${k === "level" ? "primary" : ""} wide" data-start="${k}">${k === "level" ? "테스트 시작" : "모의고사 시작"}</button>
+        </div>`).join("")}
+      <div class="card goal-card" id="goalCard"></div>
+    </div>
+    <div class="card"><div class="card-head"><h3>시험 기록</h3><span class="hint">예상 점수 · 최근 8회</span></div><div id="examHistory"></div></div>`;
+  $$("[data-start]", root).forEach((b) => (b.onclick = () => startTest(b.dataset.start)));
+  renderGoalCard($("#goalCard", root));
+  renderHistory($("#examHistory", root));
+}
+
+function renderHistory(box) {
+  if (!db.tests.length) {
+    box.innerHTML = `<p class="hint">아직 본 시험이 없어요. 레벨 테스트부터 시작해 보세요.</p>`;
+    return;
+  }
+  const recent = db.tests.slice(-8);
+  box.innerHTML = scoreChart(recent) + `<table class="table"><thead><tr><th>날짜</th><th>종류</th><th>LC</th><th>RC</th><th>예상 총점</th></tr></thead><tbody>${
+    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${TEST_TYPES[t.type]?.name || t.type}</td><td>${t.lc}</td><td>${t.rc}</td><td><b>${t.total}</b></td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+export const scoreChart = (tests) => lineChart(
+  tests.map((t) => ({ label: shortDate(t.date), value: t.total, tip: `${shortDate(t.date)} ${TEST_TYPES[t.type]?.name || ""}\n예상 ${t.total}점 (LC ${t.lc} · RC ${t.rc})` })),
+  { ref: db.goal ? { value: db.goal.target, label: `목표 ${db.goal.target}` } : null, aria: "모의고사 예상 점수 추이" },
+);
+
+// ---------------------------------------------------------------------------
+// 시험 진행
+// ---------------------------------------------------------------------------
+export async function startTest(type) {
+  const T = TEST_TYPES[type];
+  stopSpeaking();
+  test = { type, T, running: false, blocks: [] };
+  panel.innerHTML = `<div class="card focus-card center">
+    <div class="test-icon big">${icon(T.icon)}</div><h2>${T.name} 준비 중</h2>
+    <p class="hint">AI가 문제를 만들고 정답을 검증하고 있어요. 30초~1분 정도 걸려요.</p>
+    <div class="meter"><i id="genBar" style="width:4%"></i></div><p class="hint" id="genLabel">시작하는 중…</p>
+    <button id="genCancel">취소</button></div>`;
+  $("#genCancel", panel).onclick = () => { test = null; renderExam(panel); };
+
+  // 무료 사용량 제한을 고려해 2개씩만 동시에 요청한다
+  const results = new Array(T.parts.length);
+  let done = 0, next = 0, failed = null;
+  const me = test;
+  const worker = async () => {
+    while (next < T.parts.length && !failed && test === me) {
+      const k = next++;
+      const p = T.parts[k];
+      try { results[k] = await api(p.path, { ...p.body, level: db.settings.level }); }
+      catch (e) { failed = e; return; }
+      done++;
+      const bar = $("#genBar", panel);
+      if (bar) { bar.style.width = `${(done / T.parts.length) * 100}%`; $("#genLabel", panel).textContent = `${p.label} 완성 (${done}/${T.parts.length})`; }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  if (test !== me) return; // 취소됨
+  if (failed) {
+    test = null;
+    panel.innerHTML = `${errorBox(failed)}<div class="row"><button id="tBack">돌아가기</button><button class="primary" id="tRetry">다시 시도</button></div>`;
+    $("#tBack", panel).onclick = () => renderExam(panel);
+    $("#tRetry", panel).onclick = () => startTest(type);
+    return;
+  }
+  run(results);
+}
+
+function run(results) {
+  const { T } = test;
+  panel.innerHTML = `
+    <div class="test-bar"><b>${icon(T.icon)}${T.name}</b><span class="grow"></span>
+      <span class="hint" id="tAnswered"></span><span class="timer" id="tTimer"></span><button class="primary sm" id="tSubmit">제출</button></div>
+    <div class="card"><div class="card-head"><h3>${icon("headphones")}LC · 듣기</h3><span class="hint">${T.maxPlays ? `문제마다 ${T.maxPlays}번까지 들을 수 있어요` : "재생 버튼을 눌러 듣고 답을 고르세요"}</span></div><div id="tLC"></div></div>
+    <div class="card"><div class="card-head"><h3>${icon("book")}RC · 읽기</h3></div><div id="tRC"></div></div>
+    <div class="row center"><button class="primary lg" id="tSubmit2">제출하기</button></div>`;
+  let no = 1;
+  T.parts.forEach((p, k) => {
+    const r = results[k];
+    const add = (b, target) => { b.label = p.label; b.sec = p.sec; test.blocks.push(b); $(target, panel).appendChild(b.el); no += b.count; };
+    if (p.path === "/api/lc/part2") r.items.forEach((it) => add(buildLcBlock("part2", it, { startNo: no, maxPlays: T.maxPlays }), "#tLC"));
+    else if (p.path === "/api/lc/talk") r.sets.forEach((t) => add(buildLcBlock("talk", t, { startNo: no, maxPlays: T.maxPlays }), "#tLC"));
+    else add(rcBlock(r, no), "#tRC");
+  });
+  const total = no - 1;
+  test.running = true;
+  test.end = Date.now() + T.min * 60_000;
+  const tick = () => {
+    if (!test?.running) return;
+    const left = Math.max(0, test.end - Date.now());
+    const m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+    const timer = $("#tTimer", panel);
+    timer.innerHTML = `${icon("clock")}${m}:${String(s).padStart(2, "0")}`;
+    timer.classList.toggle("warn", left < 120_000);
+    $("#tAnswered", panel).textContent = `${$$("input:checked", panel).length} / ${total} 답함`;
+    if (!left) { toast("시간이 끝나 자동으로 제출했어요"); finish(); }
+  };
+  test.timer = setInterval(tick, 500);
+  tick();
+  const submit = async () => {
+    const answered = $$("input:checked", panel).length;
+    if (answered < total && !(await confirmDialog({ title: "제출할까요?", body: `아직 ${total - answered}문제를 풀지 않았어요. 안 푼 문제는 오답으로 처리돼요.`, ok: "제출" }))) return;
+    finish();
+  };
+  $("#tSubmit", panel).onclick = submit;
+  $("#tSubmit2", panel).onclick = submit;
+}
+
+function finish() {
+  if (!test?.running) return;
+  clearInterval(test.timer);
+  test.running = false;
+  stopSpeaking();
+  const { T, type } = test;
+  const parts = {};
+  const sec = { lc: { ok: 0, n: 0 }, rc: { ok: 0, n: 0 } };
+  for (const b of test.blocks) {
+    const p = (parts[b.label] ||= { ok: 0, n: 0 });
+    for (const r of b.grade()) { p.n++; sec[b.sec].n++; if (r.ok) { p.ok++; sec[b.sec].ok++; } }
+  }
+  const lc = estSection(sec.lc.ok / Math.max(1, sec.lc.n));
+  const rc = estSection(sec.rc.ok / Math.max(1, sec.rc.n));
+  const prev = latestScore();
+  const rec = { date: Date.now(), type, lc, rc, total: lc + rc, parts };
+  db.tests.push(rec);
+  save();
+  logActivity("test");
+  gainXP(type === "mock" ? 80 : 50, T.name);
+  test = null;
+
+  const weak = Object.entries(parts).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n)[0];
+  const summary = document.createElement("div");
+  summary.className = "card result-card";
+  summary.innerHTML = `
+    <div class="hint">${T.name} 결과 · 예상 점수</div>
+    <div class="big-num">${rec.total}<small>점</small></div>
+    <div class="result-sub">LC <b>${lc}</b> · RC <b>${rc}</b>${prev != null ? ` · 지난번보다 <b class="${rec.total >= prev ? "up" : "down"}">${rec.total >= prev ? "+" : ""}${rec.total - prev}</b>` : ""}</div>
+    <p class="hint small">정답률로 계산한 대략적인 점수예요. 실제 토익 점수와 다를 수 있어요.</p>
+    <div class="part-bars">${Object.entries(parts).map(([name, p]) => {
+      const v = pct(p.ok, p.n);
+      return `<div class="pbar"><span>${esc(name)}</span><div class="meter"><i style="width:${v}%" class="${v < 60 ? "low" : ""}"></i></div><b>${p.ok}/${p.n}</b></div>`;
+    }).join("")}</div>
+    <div class="alert">${icon("info")}<div>가장 약한 파트는 <b>${esc(weak[0])}</b>예요. 아래 해설을 확인하고, 연습 탭에서 이 파트를 집중해서 풀어 보세요.</div></div>
+    <div id="goalAfter"></div>
+    <div class="row center"><button id="rMenu">모의고사 메뉴</button><button class="primary" id="rHome">홈으로</button></div>`;
+  $(".test-bar", panel).replaceWith(summary);
+  $("#tSubmit2", panel).remove();
+  $("#rMenu", summary).onclick = () => renderExam(panel);
+  $("#rHome", summary).onclick = () => (location.hash = "#/home");
+  if (type === "level" || !db.goal) renderGoalForm($("#goalAfter", summary), rec.total);
+  window.scrollTo(0, 0);
+  celebrate("🏁", `예상 ${rec.total}점`, `LC ${lc} · RC ${rc}`);
+}
+
+// ---------------------------------------------------------------------------
+// 🎯 목표와 하루 학습량 추천
+// ---------------------------------------------------------------------------
+export function recommendPlan(current, target, dateStr) {
+  const daysLeft = Math.max(1, Math.ceil((new Date(dateStr) - Date.now()) / DAY));
+  const gap = Math.max(0, target - (current ?? target - 150));
+  const perWeek = (gap / daysLeft) * 7; // 일주일에 올려야 할 점수
+  const tier = perWeek > 25 ? 3 : perWeek > 12 ? 2 : perWeek > 5 ? 1 : 0;
+  const base = current ?? 600;
+  return {
+    daysLeft, gap,
+    words: [10, 15, 20, 25][tier], rc: [5, 10, 15, 20][tier], lc: [3, 6, 9, 12][tier], speaking: 5,
+    level: base < 550 ? "basic" : base < 780 ? "intermediate" : "advanced",
+    note: ["여유 있는 계획이에요", "꾸준히 하면 충분해요", "조금 빡빡해요. 하루도 빠지지 말고!", "아주 도전적인 목표예요. 기간을 늘리는 것도 고려해 보세요"][tier],
+  };
+}
+
+export function goalStatus() {
+  const g = db.goal;
+  if (!g) return null;
+  const cur = latestScore();
+  return { ...g, cur, days: Math.ceil((new Date(g.date) - Date.now()) / DAY), progress: cur ? Math.min(100, Math.round((cur / g.target) * 100)) : 0 };
+}
+
+function renderGoalCard(box) {
+  const g = goalStatus();
+  if (!g) {
+    box.innerHTML = `<div class="card-head"><h3>${icon("target")}목표</h3></div><p class="hint">목표 점수와 시험 날짜를 정하면 하루 학습량을 추천해 드려요.</p><div id="goalForm"></div>`;
+    renderGoalForm($("#goalForm", box), latestScore(), () => renderExam(panel));
+    return;
+  }
+  box.innerHTML = `<div class="card-head"><h3>${icon("target")}목표</h3><button class="sm ghost" id="goalEdit">${icon("pen")}수정</button></div>
+    <div class="goal-nums"><div><span>목표</span><b>${g.target}</b></div><div><span>시험까지</span><b>${g.days >= 0 ? `D-${g.days}` : "종료"}</b></div><div><span>최근 예상</span><b>${g.cur ?? "–"}</b></div></div>
+    <div class="meter"><i style="width:${g.progress}%"></i></div>
+    <p class="hint">하루 단어 ${db.daily.count}개 · RC ${db.settings.plan.rc} · LC ${db.settings.plan.lc} · 회화 ${db.settings.plan.speaking}문장 · ${LEVELS[db.settings.level]}</p>
+    <div id="goalForm"></div>`;
+  $("#goalEdit", box).onclick = () => renderGoalForm($("#goalForm", box), g.cur, () => renderExam(panel));
+}
+
+export function renderGoalForm(box, current, onSaved) {
+  const def = new Date(Date.now() + 90 * DAY).toLocaleDateString("sv-SE");
+  const target = db.goal?.target || Math.min(990, Math.ceil(((current ?? 600) + 150) / 50) * 50);
+  box.innerHTML = `<div class="goal-form">
+    <div class="row wrap">
+      <label class="field"><span class="field-label">목표 점수</span><input type="number" id="gTarget" min="300" max="990" step="5" value="${target}"></label>
+      <label class="field"><span class="field-label">시험 날짜</span><input type="date" id="gDate" value="${db.goal?.date || def}"></label>
+    </div>
+    <div id="gPlan"></div></div>`;
+  const calc = () => {
+    const t = Math.max(300, Math.min(990, +$("#gTarget", box).value || 0));
+    const plan = recommendPlan(current, t, $("#gDate", box).value || def);
+    $("#gPlan", box).innerHTML = `<div class="plan">
+      <p class="hint">D-${plan.daysLeft} · ${current != null ? `현재 약 ${current}점, 목표까지 <b>${plan.gap}점</b>` : "레벨 테스트를 보면 더 정확해져요"} · ${plan.note}</p>
+      <div class="plan-grid">
+        <div><span>하루 단어</span><b>${plan.words}개</b></div><div><span>RC</span><b>${plan.rc}문제</b></div>
+        <div><span>LC</span><b>${plan.lc}문제</b></div><div><span>회화</span><b>${plan.speaking}문장</b></div>
+        <div><span>난이도</span><b>${LEVELS[plan.level]}</b></div></div>
+      <button class="primary wide" id="gSave">${icon("check")}이 계획으로 시작</button></div>`;
+    $("#gSave", box).onclick = () => {
+      db.goal = { target: t, date: $("#gDate", box).value || def, set: Date.now() };
+      Object.assign(db.daily, { count: plan.words, level: plan.level });
+      db.settings.level = plan.level;
+      db.settings.plan = { rc: plan.rc, lc: plan.lc, speaking: plan.speaking };
+      save();
+      celebrate("🎯", "목표 설정 완료", `${t}점 · D-${plan.daysLeft}`);
+      if (onSaved) onSaved();
+      else box.innerHTML = `<div class="alert alert-good">${icon("check")}<div>목표 ${t}점, 하루 단어 ${plan.words}개 · RC ${plan.rc} · LC ${plan.lc}문제로 설정했어요.</div></div>`;
+    };
+  };
+  $("#gTarget", box).oninput = calc;
+  $("#gDate", box).onchange = calc;
+  calc();
+}

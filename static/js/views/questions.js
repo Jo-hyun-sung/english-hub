@@ -1,0 +1,157 @@
+// 토익 문제 공통: 보기 그리기 · 채점 표시 · 기록 · 🚩 신고
+import { db, save, today, logActivity, emit } from "../core/store.js";
+import { $, $$, esc, icon, ABCD } from "../core/dom.js";
+
+export const PART_LABEL = { lc2: "LC Part 2", lc3: "LC Part 3", lc4: "LC Part 4", 5: "RC Part 5", 6: "RC Part 6", 7: "RC Part 7" };
+
+let seq = 0;
+export const uid = (p = "q") => `${p}${++seq}`;
+
+export const choicesHtml = (name, choices, { textless = false } = {}) =>
+  `<div class="choices ${textless ? "choices-row" : ""}">${choices.map((c, j) => `
+    <label class="choice"><input type="radio" name="${name}" value="${j}">
+      <span class="letter">${ABCD[j]}</span>${textless ? "" : `<span class="ctext">${esc(c)}</span>`}</label>`).join("")}</div>`;
+
+export const questionHtml = (no, q, name, { tag = q.category, textless = false, title = q.question } = {}) => `
+  <div class="q">
+    <div class="q-head"><span class="q-no">${no}</span><div class="q-text">${esc(title)}</div>${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div>
+    ${choicesHtml(name, q.choices, { textless })}
+    <div class="explain hidden"></div>
+  </div>`;
+
+export const picked = (root, name) => {
+  const el = root.querySelector(`input[name="${name}"]:checked`);
+  return el ? +el.value : -1;
+};
+
+/** 채점 결과를 문제 상자에 표시한다 */
+export function markQuestion(box, q, pick, extra = "") {
+  const ok = pick === q.answer_index;
+  $$(".choice", box).forEach((c, j) => {
+    c.classList.toggle("correct", j === q.answer_index);
+    c.classList.toggle("wrong", j === pick && !ok);
+    c.querySelector("input").disabled = true;
+  });
+  box.classList.add(ok ? "is-ok" : "is-bad");
+  $(".q-no", box).innerHTML = icon(ok ? "check" : "x");
+  const ex = $(".explain", box);
+  ex.innerHTML = `<div><b>정답 ${ABCD[q.answer_index]}</b>${pick < 0 ? " · 답을 고르지 않았어요" : ""}</div><div>${esc(q.explanation_ko)}</div>${extra}`;
+  ex.classList.remove("hidden");
+  return ok;
+}
+
+/** 정답/오답 기록 (section: rc | lc). 신고하면 되돌릴 수 있게 기록 정보를 돌려준다 */
+export function recordToeic(q, ok, passage = "", section = "rc") {
+  const t = db.toeic;
+  t.total++; if (ok) t.correct++;
+  const sec = (t[section] ||= { correct: 0, total: 0 });
+  sec.total++; if (ok) sec.correct++;
+  const c = (t.cats[q.category] ||= { correct: 0, total: 0 });
+  c.total++; if (ok) c.correct++;
+  const d = (db.days[today()] ||= {});
+  d[`${section}_total`] = (d[`${section}_total`] || 0) + 1;
+  if (ok) d[`${section}_ok`] = (d[`${section}_ok`] || 0) + 1;
+  let wrongId = null;
+  if (!ok) {
+    wrongId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    db.wrong.unshift({ ...q, passage, section, id: wrongId, date: Date.now() });
+    db.wrong = db.wrong.slice(0, 200);
+  }
+  logActivity(ok ? "toeic_ok" : "toeic");
+  emit("toeic");
+  return { section, wrongId, day: today() };
+}
+
+/** 🚩 이상한 문제 신고: 통계·오답 노트에서 빼고 신고 목록에 남긴다 */
+export function reportQuestion(q, ok, rec) {
+  const dec = (o, k) => { if (o && o[k] > 0) o[k]--; };
+  dec(db.toeic, "total"); if (ok) dec(db.toeic, "correct");
+  const sec = db.toeic[rec?.section]; dec(sec, "total"); if (ok) dec(sec, "correct");
+  const c = db.toeic.cats[q.category]; dec(c, "total"); if (ok) dec(c, "correct");
+  if (c && c.total === 0) delete db.toeic.cats[q.category];
+  const d = db.days[rec?.day];
+  if (d) { dec(d, `${rec.section}_total`); if (ok) dec(d, `${rec.section}_ok`); }
+  if (rec?.wrongId) db.wrong = db.wrong.filter((w) => w.id !== rec.wrongId);
+  db.reported.unshift({ question: q.question, choices: q.choices, answer_index: q.answer_index, date: Date.now() });
+  db.reported = db.reported.slice(0, 100);
+  save();
+  emit("toeic");
+}
+
+export function addReportLink(box, q, ok, rec) {
+  const ex = $(".explain", box);
+  const b = document.createElement("button");
+  b.className = "link report";
+  b.innerHTML = `${icon("flag")}문제가 이상해요`;
+  b.onclick = () => {
+    reportQuestion(q, ok, rec);
+    b.outerHTML = `<span class="hint">신고했어요. 이 문제는 통계와 오답 노트에서 뺐어요.</span>`;
+  };
+  ex.appendChild(b);
+}
+
+export const verifiedBadge = (v) => (v
+  ? `<span class="badge badge-good">${icon("check")}AI 정답 검증</span>`
+  : `<span class="badge">검증 안 됨</span>`);
+
+/** 결과 요약 줄 */
+export const scoreLine = (ok, n) =>
+  `<div class="score-line"><b>${n}문제 중 ${ok}문제 정답</b><span class="score-pct ${ok / n >= 0.8 ? "good" : ok / n < 0.5 ? "bad" : ""}">${Math.round((ok / n) * 100)}%</span></div>`;
+
+/**
+ * RC 문제 세트를 그린다 (연습 · 오답 노트).
+ * opts.onAnswer(q, ok, set) → 기록 정보(rec) / opts.actions: [[label, fn, primary?]]
+ */
+export function renderQuestionSet(container, set, { onAnswer, retry = false, head = "", actions = [] } = {}) {
+  const id = uid("rc");
+  const n = set.questions.length;
+  container.innerHTML = `<div class="card qset">
+    ${head ? `<div class="qset-head">${head}</div>` : ""}
+    ${set.passage ? `<div class="passage">${esc(set.passage)}</div>` : ""}
+    ${set.questions.map((q, i) => questionHtml(i + 1, q, `${id}-${i}`, { title: q.question })).join("")}
+    <div class="qset-foot"><span class="hint answered">0 / ${n} 답함</span><span class="grow"></span><button class="primary submit">${retry ? "다시 채점" : "채점하기"}</button></div>
+  </div>`;
+  const root = container.firstElementChild;
+  const count = () => ($(".answered", root).textContent = `${$$("input:checked", root).length} / ${n} 답함`);
+  root.addEventListener("change", count);
+  $(".submit", root).onclick = () => {
+    const picks = set.questions.map((_, i) => picked(root, `${id}-${i}`));
+    if (picks.includes(-1)) {
+      const first = picks.indexOf(-1);
+      $$(".q", root)[first].scrollIntoView({ behavior: "smooth", block: "center" });
+      $$(".q", root)[first].classList.add("need");
+      setTimeout(() => $$(".q", root)[first]?.classList.remove("need"), 1200);
+      return;
+    }
+    let correct = 0;
+    set.questions.forEach((q, i) => {
+      const box = $$(".q", root)[i];
+      const ok = markQuestion(box, q, picks[i]);
+      if (ok) correct++;
+      const rec = onAnswer?.(q, ok, set);
+      if (rec && !retry) addReportLink(box, q, ok, rec);
+    });
+    const foot = $(".qset-foot", root);
+    foot.innerHTML = scoreLine(correct, n) + `<span class="grow"></span>` +
+      actions.map(([label, , primary], k) => `<button data-act="${k}" class="${primary ? "primary" : ""}">${label}</button>`).join("");
+    $$("[data-act]", foot).forEach((b) => (b.onclick = () => actions[+b.dataset.act][1]()));
+    if (!retry && correct === n && n >= 3) logActivity("perfect");
+  };
+}
+
+/** 모의고사용 RC 블록 — 채점은 시험 끝에 한꺼번에 */
+export function rcBlock(set, startNo) {
+  const el = document.createElement("div");
+  el.className = "block";
+  const id = uid("rc");
+  el.innerHTML = `${set.passage ? `<div class="passage">${esc(set.passage)}</div>` : ""}
+    ${set.questions.map((q, i) => questionHtml(startNo + i, q, `${id}-${i}`, { tag: "" })).join("")}`;
+  const grade = () => set.questions.map((q, i) => {
+    const box = $$(".q", el)[i];
+    const pick = picked(el, `${id}-${i}`);
+    const ok = markQuestion(box, q, pick, `<span class="tag">${esc(q.category)}</span>`);
+    recordToeic(q, ok, set.passage, "rc");
+    return { q, ok };
+  });
+  return { el, grade, count: set.questions.length };
+}

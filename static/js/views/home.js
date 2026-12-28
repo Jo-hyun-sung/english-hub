@@ -1,0 +1,115 @@
+// 🏠 홈: 오늘의 학습 코스 · 목표 · 이번 주 요약
+import { db, today, dayStats, dayKey, streak, DAY, on } from "../core/store.js";
+import { $, $$, esc, icon, pct } from "../core/dom.js";
+import { register, go, currentView } from "../core/router.js";
+import { claimQuest, QUEST_XP } from "../core/progress.js";
+import { dueWords } from "../core/srs.js";
+import { barChart } from "../core/charts.js";
+import { goalStatus } from "./exam.js";
+import { startPractice, startExam } from "./toeic.js";
+import { exportData } from "./settings.js";
+
+let sec;
+register("home", {
+  title: "홈",
+  init(el) { sec = el; },
+  enter: render,
+});
+for (const evt of ["activity", "words", "toeic"]) on(evt, () => currentView() === "home" && render());
+
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+
+export function courseSteps() {
+  const plan = db.settings.plan, d = dayStats(), set = db.daily.sets[today()];
+  const due = dueWords().length;
+  const rc = d.rc_total || 0, lc = d.lc_total || 0, spk = d.speaking || 0;
+  return [
+    { id: "daily", icon: "layers", title: `오늘의 단어 ${db.daily.count}개`, desc: "카드로 외우고 퀴즈로 확인",
+      done: !!set?.done, meta: set ? (set.done ? "" : set.stage === "quiz" ? "퀴즈 중" : `${set.i + 1} / ${set.words.length}`) : "", go: () => go("words", "daily") },
+    { id: "review", icon: "repeat", title: "단어 복습", desc: db.words.length ? "잊어버릴 때쯤 다시 보기" : "외운 단어가 생기면 열려요",
+      done: db.words.length > 0 && due === 0, meta: db.words.length && due ? `${due}개 남음` : "", go: () => go("words", "review") },
+    { id: "rc", icon: "clipboard", title: `토익 RC ${plan.rc}문제`, desc: "Part 5 단문 빈칸",
+      done: rc >= plan.rc, meta: `${Math.min(rc, plan.rc)} / ${plan.rc}`, go: () => startPractice("5", plan.rc - Math.min(rc, plan.rc) || plan.rc) },
+    { id: "lc", icon: "headphones", title: `토익 LC ${plan.lc}문제`, desc: "Part 2 질문-응답 듣기",
+      done: lc >= plan.lc, meta: `${Math.min(lc, plan.lc)} / ${plan.lc}`, go: () => startPractice("lc2", plan.lc - Math.min(lc, plan.lc) || plan.lc) },
+    { id: "output", icon: "message", title: `회화 ${plan.speaking}문장`, desc: "또는 지문 1개 해석 — 오늘의 단어 써 보기",
+      done: spk >= plan.speaking || (d.reading || 0) >= 1, meta: `${Math.min(spk, plan.speaking)} / ${plan.speaking}`, go: () => go("speaking") },
+  ];
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 6 ? "늦은 밤에도 열공이네요" : h < 12 ? "좋은 아침이에요" : h < 18 ? "좋은 오후예요" : "좋은 저녁이에요";
+}
+
+function render() {
+  const steps = courseSteps();
+  steps.forEach((s) => s.done && claimQuest(s.id, steps.length));
+  const done = steps.filter((s) => s.done).length;
+  const next = steps.find((s) => !s.done);
+  const st = streak();
+  const now = new Date();
+  const R = 26, C = 2 * Math.PI * R;
+
+  const g = goalStatus();
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const o = 6 - i, k = dayKey(o), min = Math.round(((db.days[k] || {}).sec || 0) / 60);
+    return { label: o === 0 ? "오늘" : WD[new Date(k).getDay()], value: min, now: o === 0, tip: `${k}\n${min}분 공부` };
+  });
+  const weekMin = week.reduce((a, d) => a + d.value, 0);
+  const acc = pct(db.toeic.correct, db.toeic.total);
+  const showBackup = db.words.length + db.toeic.total > 20 && Date.now() - (db.settings.lastBackup || 0) > 7 * DAY && sessionStorage.getItem("hideBackup") !== today();
+
+  sec.innerHTML = `
+    <header class="page-head">
+      <div><p class="eyebrow">${now.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" })}</p><h1>${greeting()}</h1></div>
+      <div class="streak-pill ${st ? "on" : ""}">${icon("flame")}<b>${st}일</b> 연속</div>
+    </header>
+    ${showBackup ? `<div class="alert alert-warn">${icon("database")}<div class="grow">학습 기록은 이 브라우저에만 저장돼요. ${db.settings.lastBackup ? "마지막 백업이 일주일이 넘었어요." : "아직 백업한 적이 없어요."}</div><button class="sm" id="bkNow">백업하기</button><button class="sm ghost" id="bkLater">나중에</button></div>` : ""}
+    <div class="home-grid">
+      <section class="card course">
+        <div class="course-head">
+          <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R}" class="ring-bg"/><circle cx="32" cy="32" r="${R}" class="ring-fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - done / steps.length)}"/></svg>
+          <div class="ring-label"><b>${done}</b>/${steps.length}</div>
+          <div><h2>오늘의 학습</h2><p class="hint">${next ? `단계마다 +${QUEST_XP} XP · 모두 끝내면 보너스 +50 XP` : "오늘 코스를 모두 끝냈어요!"}</p></div>
+        </div>
+        <ol class="steps">${steps.map((s, i) => `
+          <li class="step ${s.done ? "done" : s === next ? "next" : ""}">
+            <button type="button" data-step="${i}">
+              <span class="step-icon">${icon(s.done ? "check" : s.icon)}</span>
+              <span class="step-text"><b>${esc(s.title)}</b><span>${esc(s.desc)}</span></span>
+              <span class="step-meta">${s.done ? "완료" : esc(s.meta)}</span>
+              ${icon("chevron", "chev")}
+            </button></li>`).join("")}</ol>
+        ${next ? `<button class="primary lg wide" id="courseNext">${icon("play")}이어서 학습하기 · ${esc(next.title)}</button>`
+          : `<div class="all-done">${icon("trophy")}<div><b>오늘의 학습 완료!</b><span>모의고사에 도전하거나 스피드런으로 복습해 보세요.</span></div></div>`}
+      </section>
+      <div class="stack">
+        <section class="card goal-mini">
+          ${g ? `<div class="card-head"><h3>${icon("target")}목표 ${g.target}점</h3><span class="badge badge-accent">${g.days >= 0 ? `D-${g.days}` : "시험 종료"}</span></div>
+              <div class="meter"><i style="width:${g.progress}%"></i></div>
+              <p class="hint">${g.cur ? `최근 예상 <b>${g.cur}점</b> · 목표까지 ${Math.max(0, g.target - g.cur)}점` : "모의고사를 보면 진행률이 보여요"}</p>
+              <button class="sm wide" id="goExam">${icon("flag")}모의고사 보기</button>`
+            : `<div class="card-head"><h3>${icon("target")}목표 정하기</h3></div>
+              <p class="hint">12분짜리 레벨 테스트로 지금 실력을 재고, 목표 점수에 맞는 하루 학습량을 정해요.</p>
+              <button class="primary wide" id="goLevel">레벨 테스트 시작</button>`}
+        </section>
+        <section class="card">
+          <div class="card-head"><h3>이번 주</h3><a href="#/records" class="link">기록 ${icon("chevron")}</a></div>
+          <div class="week-total"><b>${weekMin}</b>분 공부</div>
+          ${barChart(week, { aria: "최근 7일 공부 시간(분)", height: 130 })}
+          <div class="mini-stats">
+            <div><span>단어</span><b>${db.words.length}</b></div>
+            <div><span>복습 대기</span><b>${dueWords().length}</b></div>
+            <div><span>토익 정답률</span><b>${acc != null ? `${acc}%` : "–"}</b></div>
+          </div>
+        </section>
+      </div>
+    </div>`;
+  $$("[data-step]", sec).forEach((b) => (b.onclick = () => steps[+b.dataset.step].go()));
+  $("#courseNext", sec)?.addEventListener("click", () => next.go());
+  $("#goLevel", sec)?.addEventListener("click", () => startExam("level"));
+  $("#goExam", sec)?.addEventListener("click", () => go("toeic", "exam"));
+  $("#bkNow", sec)?.addEventListener("click", () => { exportData(); render(); });
+  $("#bkLater", sec)?.addEventListener("click", () => { sessionStorage.setItem("hideBackup", today()); render(); });
+}

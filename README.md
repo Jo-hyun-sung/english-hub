@@ -1,0 +1,105 @@
+# English Hub
+
+**AI와 함께 토익 · 회화 · 영문 해석 · 단어를 매일 공부하는 웹 앱**
+
+하루 학습 코스 하나만 따라가면 단어 → 복습 → 토익 RC/LC → 회화(또는 해석)를 끝낼 수 있게 설계했습니다. 문제와 대화는 Google Gemini(무료 티어)로 만들고, AI가 만든 문제는 **다른 AI 호출이 직접 풀어 보고 정답이 맞을 때만** 보여 줍니다.
+
+| 홈 · 오늘의 학습 | 토익 연습 (채점 후) |
+|---|---|
+| ![홈](docs/home.png) | ![토익](docs/toeic.png) |
+| **AI 회화 · 자동 교정** | **영문 해석 · 내 해석 채점** |
+| ![회화](docs/speaking.png) | ![해석](docs/reading.png) |
+| **오늘의 단어** | **기록 (다크 모드)** |
+| ![단어](docs/words.png) | ![기록](docs/records-dark.png) |
+
+<p align="center"><img src="docs/mobile.png" width="260" alt="모바일 화면"></p>
+
+## 주요 기능
+
+- **홈 · 오늘의 학습**: 5단계 코스, 다음에 할 일 버튼 하나, 단계별 XP, 목표 점수 D-day, 주간 공부 시간
+- **단어**: AI가 고른 오늘의 단어 → 카드 → 퀴즈(틀리면 다시 출제) → 간격 반복 복습(SM-2 변형), 단어장 검색, 60초 스피드런
+- **토익**
+  - LC Part 2·3·4: 브라우저 음성으로 화자별 목소리, 자막, 속도 조절
+  - RC Part 5·6·7: 난이도와 집중 유형을 고를 수 있음
+  - 받아쓰기: 단어 단위 비교
+  - 레벨 테스트 · 미니 모의고사: 타이머, 예상 점수, 파트별 분석, 목표에 맞춘 학습량 추천
+  - 오답 노트, 약점 유형 보스전
+- **회화**: 상황별 롤플레이(스트리밍 응답), 🎤 음성 입력, 보낸 문장 자동 교정, 오늘의 단어 미션, 대화 기록, 표현 노트
+- **해석**: 끊어 읽기와 문장 성분 색 표시, 직독직해, 문법 포인트, 내 해석 AI 채점, 오늘의 단어로 지문 만들기
+- **기록**: 지난주 대비 KPI, 7일 공부 시간, 12주 학습 잔디, 유형별 정답률과 약점 바로 연습, 점수 추이, 배지 18개
+- **어디서나**: 화면의 영어 단어를 더블클릭하면 뜻 찾기 → 단어장 저장. 라이트/다크/시스템 테마, 모바일 하단 탭, 키보드 단축키
+
+## 구조
+
+```
+english-hub/
+├─ app/                      FastAPI 백엔드
+│  ├─ main.py                앱 생성, /api/health, 정적 파일
+│  ├─ llm.py                 Gemini 호출: 모델 자동 대체, 타임아웃, 오류 → 한국어 HTTP 응답
+│  ├─ schemas.py             요청/응답 pydantic 모델 (입력 길이 제한 포함)
+│  ├─ prompts.py             모든 프롬프트
+│  ├─ verify.py              생성된 문제를 두 번째 AI 호출로 풀어 보고 검증
+│  └─ routers/               conversation · reading · toeic · vocabulary
+├─ static/                   프레임워크 없는 프론트엔드 (ES 모듈)
+│  ├─ index.html
+│  ├─ css/app.css            디자인 토큰, 공통 컴포넌트, 라이트·다크
+│  ├─ css/views.css          화면별 스타일
+│  └─ js/
+│     ├─ main.js             시작점
+│     ├─ core/               store(localStorage) · router(#/view/tab) · api · ui · speech · srs · progress · charts · icons
+│     └─ views/              home · words · toeic(+questions, listening, exam, boss) · speaking · reading · records · settings · lookup
+├─ tests/                    pytest (가짜 LLM으로 API 계약 검증)
+└─ scripts/check_models.py   사용 가능한 Gemini 모델 목록
+```
+
+```
+브라우저 ──fetch/stream──▶ FastAPI 라우터 ──▶ llm.ask_json(스키마) ──▶ Gemini
+   │                              │                    └─ 실패 시 다음 모델로 대체
+   │                              └─ verify.py: 정답 검증용 호출 ──▶ Gemini
+   └─ localStorage (학습 기록, 서버에는 저장 안 함)
+```
+
+### AI 문제 검증
+
+LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 개입니다. 그래서:
+
+1. 생성 호출이 구조화된 JSON(response schema)으로 문제를 만듭니다.
+2. 검증 호출은 정답을 모르는 상태에서 같은 문제를 풉니다.
+3. 두 답이 같은 문제만 남깁니다. 남은 문제가 절반보다 적으면 검증 배지 없이 원래 문제를 보여 줍니다.
+4. 그래도 이상한 문제는 사용자가 🚩 신고할 수 있고, 신고한 문제는 통계와 오답 노트에서 빠집니다.
+
+## 기술 스택
+
+- **백엔드**: Python 3.13, FastAPI, google-genai, pydantic, uv
+- **프론트엔드**: Vanilla JS (ES 모듈, 빌드 단계 없음), SVG 차트·아이콘 직접 구현, Web Speech API(TTS/STT), Pretendard
+- **테스트**: pytest + httpx(백엔드 12개), Playwright로 실제 브라우저 E2E 확인
+
+## 실행
+
+1. https://aistudio.google.com/apikey 에서 무료 API 키를 만듭니다.
+2. PowerShell에서 키를 사용자 환경 변수로 저장합니다 (한 번만 하면 되고, 저장한 뒤 터미널을 새로 엽니다):
+   ```powershell
+   [Environment]::SetEnvironmentVariable("GEMINI_API_KEY", "여기에_키", "User")
+   ```
+3. `start.bat`을 실행합니다. 직접 실행하려면 `uv run uvicorn app.main:app --port 8765`을 입력합니다. 그다음 http://localhost:8765 에 접속합니다.
+   - 휴대폰에서 쓰려면 `start_mobile.bat`을 실행하고, 같은 와이파이에서 화면에 나온 주소로 접속합니다.
+
+기본 모델은 `gemini-3.5-flash-lite`입니다(응답 3~6초). 혼잡하면 3.1-flash-lite → 3.6-flash → 3.5-flash 순서로 자동 대체됩니다. 다른 모델을 쓰려면 `uv run python scripts/check_models.py`로 목록을 보고 `GEMINI_MODEL`을 설정하세요.
+
+## 테스트
+
+```bash
+uv run pytest
+```
+
+실제 API를 부르지 않고 가짜 LLM으로 다음을 확인합니다.
+- 각 엔드포인트의 응답 형태
+- 정답 검증에서 문제를 버리는 로직
+- 오류 코드 변환과 입력 검증(422)
+- 스트리밍 응답
+
+## 데이터와 개인정보
+
+- 학습 기록은 **브라우저 localStorage에만** 저장되고 서버에는 저장하지 않습니다. 설정에서 백업 파일(JSON)로 내보내거나 불러올 수 있습니다.
+- API 키는 서버의 환경 변수에만 있고 브라우저로 보내지 않습니다.
+- Gemini 무료 티어에서는 입력한 내용이 Google 서비스 개선에 쓰일 수 있으니 개인정보는 입력하지 마세요.
