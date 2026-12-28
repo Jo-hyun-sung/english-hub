@@ -13,12 +13,14 @@ class FakeLLM:
     def __init__(self):
         self.replies: dict[str, list] = {}
         self.calls: list[tuple[str, str]] = []
+        self.images: list[list] = []
 
     def on(self, schema_name: str, *replies):
         self.replies.setdefault(schema_name, []).extend(replies)
 
-    async def ask_json(self, system, prompt, schema, thinking="MINIMAL"):
+    async def ask_json(self, system, prompt, schema, thinking="MINIMAL", images=()):
         self.calls.append((schema.__name__, prompt))
+        self.images.append(list(images))
         queue = self.replies.get(schema.__name__)
         if not queue:
             raise AssertionError(f"no fake reply for {schema.__name__}")

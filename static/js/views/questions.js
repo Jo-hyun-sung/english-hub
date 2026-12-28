@@ -1,8 +1,11 @@
 // 토익 문제 공통: 보기 그리기 · 채점 표시 · 기록 · 🚩 신고
 import { db, save, today, logActivity, emit } from "../core/store.js";
 import { $, $$, esc, icon, ABCD } from "../core/dom.js";
+import { addMistakeWord } from "../core/srs.js";
+import { toast } from "../core/ui.js";
+import { matchLesson } from "../data/grammar.js";
 
-export const PART_LABEL = { lc2: "LC Part 2", lc3: "LC Part 3", lc4: "LC Part 4", 5: "RC Part 5", 6: "RC Part 6", 7: "RC Part 7" };
+export const PART_LABEL = { lc1: "LC Part 1", lc2: "LC Part 2", lc3: "LC Part 3", lc4: "LC Part 4", 5: "RC Part 5", 6: "RC Part 6", 7: "RC Part 7" };
 
 let seq = 0;
 export const uid = (p = "q") => `${p}${++seq}`;
@@ -35,7 +38,10 @@ export function markQuestion(box, q, pick, extra = "") {
   box.classList.add(ok ? "is-ok" : "is-bad");
   $(".q-no", box).innerHTML = icon(ok ? "check" : "x");
   const ex = $(".explain", box);
-  ex.innerHTML = `<div><b>정답 ${ABCD[q.answer_index]}</b>${pick < 0 ? " · 답을 고르지 않았어요" : ""}</div><div>${esc(q.explanation_ko)}</div>${extra}`;
+  // 문법 유형 문제를 틀렸으면 관련 레슨으로 (유형 이름으로만 찾아서 엉뚱한 연결을 줄인다)
+  const lesson = !ok && matchLesson(q.category);
+  const learn = lesson ? `<a class="link small g-qlink" href="#/grammar/${lesson.id}">${icon("book")}헷갈린다면: 문법 레슨 ${lesson.no} · ${esc(lesson.title)}</a>` : "";
+  ex.innerHTML = `<div><b>정답 ${ABCD[q.answer_index]}</b>${pick < 0 ? " · 답을 고르지 않았어요" : ""}</div><div>${esc(q.explanation_ko)}</div>${learn}${extra}`;
   ex.classList.remove("hidden");
   return ok;
 }
@@ -56,10 +62,40 @@ export function recordToeic(q, ok, passage = "", section = "rc") {
     wrongId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     db.wrong.unshift({ ...q, passage, section, id: wrongId, date: Date.now() });
     db.wrong = db.wrong.slice(0, 200);
+    addMistakeWord(q);
   }
+  if (section === "lc") adaptRate(ok);
   logActivity(ok ? "toeic_ok" : "toeic");
   emit("toeic");
   return { section, wrongId, day: today() };
+}
+
+/**
+ * 🎧 듣기 속도 자동 조절: 최근 LC 8~10문제 정답률이 85% 이상이면 0.1배 빠르게, 40% 이하면 0.1배 느리게 (0.8~1.2배).
+ * 바꾼 뒤에는 기록을 비워서 새 속도로 다시 8문제 이상 푼 뒤에 판단한다.
+ */
+export function nextRate(rate, recent) {
+  if (recent.length < 8) return rate;
+  const acc = recent.reduce((a, b) => a + b, 0) / recent.length;
+  const cur = Math.round(rate * 10) / 10;
+  if (acc >= 0.85 && cur < 1.2) return Math.round((cur + 0.1) * 10) / 10;
+  if (acc <= 0.4 && cur > 0.8) return Math.round((cur - 0.1) * 10) / 10;
+  return rate;
+}
+
+function adaptRate(ok) {
+  if (db.settings.autoRate === false) return;
+  const recent = (db.lcRecent ||= []);
+  recent.push(ok ? 1 : 0);
+  if (recent.length > 10) recent.shift();
+  const before = db.settings.rate, after = nextRate(before, recent);
+  if (after === before) return;
+  db.settings.rate = after;
+  db.lcRecent = [];
+  save();
+  setTimeout(() => toast(after > before
+    ? `🎧 LC 정답률이 높아서 듣기 속도를 ${after.toFixed(1)}배로 올렸어요`
+    : `🎧 조금 어려워 보여서 듣기 속도를 ${after.toFixed(1)}배로 낮췄어요`, "good"), 900);
 }
 
 /** 🚩 이상한 문제 신고: 통계·오답 노트에서 빼고 신고 목록에 남긴다 */

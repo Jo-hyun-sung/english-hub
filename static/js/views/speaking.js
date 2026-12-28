@@ -8,6 +8,7 @@ import { speak, stopSpeaking, listen, canListen, micAllowed } from "../core/spee
 import { gainXP } from "../core/progress.js";
 import { todaysWords } from "../core/srs.js";
 import { mountShadow } from "../core/shadow.js";
+import { renderPron } from "./pron.js";
 
 const SCENARIOS = [
   ["cafe", "☕", "카페 주문", "ordering coffee at a cafe (you are the barista)"],
@@ -34,10 +35,11 @@ register("speaking", {
     sec = el;
     el.innerHTML = `
       ${pageHead("회화", "상황을 고르면 AI가 상대역을 맡아요. 내가 보낸 문장은 바로 교정돼요.")}
-      ${tabsHtml([["talk", "대화하기"], ["logs", "대화 기록"], ["notes", "표현 노트"]])}
+      ${tabsHtml([["talk", "대화하기"], ["logs", "대화 기록"], ["notes", "표현 노트"], ["pron", "발음 연습"]])}
       <div data-panel="talk"><div id="talkBox"></div></div>
       <div data-panel="logs"><div id="logsBox"></div></div>
-      <div data-panel="notes"><div id="notesBox"></div></div>`;
+      <div data-panel="notes"><div id="notesBox"></div></div>
+      <div data-panel="pron"><div id="pronBox"></div></div>`;
     $$(".tabs [data-tab]", el).forEach((b) => (b.onclick = () => go("speaking", b.dataset.tab)));
     renderTalk();
   },
@@ -46,6 +48,7 @@ register("speaking", {
     showTab(sec, tab);
     if (tab === "logs") renderLogs();
     if (tab === "notes") renderNotes();
+    if (tab === "pron") renderPron($("#pronBox", sec));
     if (tab === "talk" && chat) $("#chatInput", sec)?.focus();
   },
   leave() { recog?.stop(); stopSpeaking(); },

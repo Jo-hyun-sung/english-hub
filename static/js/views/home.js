@@ -2,12 +2,13 @@
 import { db, today, dayStats, dayKey, streak, DAY, on } from "../core/store.js";
 import { $, $$, esc, icon, pct } from "../core/dom.js";
 import { register, go, currentView } from "../core/router.js";
-import { claimQuest, QUEST_XP } from "../core/progress.js";
+import { claimQuest, QUEST_XP, nickname, editNickname } from "../core/progress.js";
 import { dueWords } from "../core/srs.js";
 import { barChart } from "../core/charts.js";
 import { goalStatus } from "./exam.js";
 import { startPractice, startExam } from "./toeic.js";
 import { exportData } from "./settings.js";
+import { renderTodayPlan } from "./plan.js";
 
 let sec;
 register("home", {
@@ -15,7 +16,7 @@ register("home", {
   init(el) { sec = el; },
   enter: render,
 });
-for (const evt of ["activity", "words", "toeic"]) on(evt, () => currentView() === "home" && render());
+for (const evt of ["activity", "words", "toeic", "profile", "plan"]) on(evt, () => currentView() === "home" && render());
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -32,8 +33,8 @@ export function courseSteps() {
       done: rc >= plan.rc, meta: `${Math.min(rc, plan.rc)} / ${plan.rc}`, go: () => startPractice("5", plan.rc - Math.min(rc, plan.rc) || plan.rc) },
     { id: "lc", icon: "headphones", title: `토익 LC ${plan.lc}문제`, desc: "Part 2 질문-응답 듣기",
       done: lc >= plan.lc, meta: `${Math.min(lc, plan.lc)} / ${plan.lc}`, go: () => startPractice("lc2", plan.lc - Math.min(lc, plan.lc) || plan.lc) },
-    { id: "output", icon: "message", title: `회화 ${plan.speaking}문장`, desc: "또는 지문 1개 해석 — 오늘의 단어 써 보기",
-      done: spk >= plan.speaking || (d.reading || 0) >= 1, meta: `${Math.min(spk, plan.speaking)} / ${plan.speaking}`, go: () => go("speaking") },
+    { id: "output", icon: "message", title: `회화 ${plan.speaking}문장`, desc: "또는 지문 해석·영작 1개 — 오늘의 단어 써 보기",
+      done: spk >= plan.speaking || (d.reading || 0) >= 1 || (d.writing || 0) >= 1, meta: `${Math.min(spk, plan.speaking)} / ${plan.speaking}`, go: () => go("speaking") },
   ];
 }
 
@@ -62,7 +63,8 @@ function render() {
 
   sec.innerHTML = `
     <header class="page-head">
-      <div><p class="eyebrow">${now.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" })}</p><h1>${greeting()}</h1></div>
+      <div><p class="eyebrow">${now.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" })}</p><h1>${greeting()}${nickname() ? `, <span class="nick">${esc(nickname())}</span>님` : ""}</h1>
+        ${nickname() ? "" : `<button class="link nick-set" id="nickSet">${icon("pen")}닉네임을 정하면 이름으로 불러 드려요</button>`}</div>
       <div class="streak-pill ${st ? "on" : ""}">${icon("flame")}<b>${st}일</b> 연속</div>
     </header>
     ${showBackup ? `<div class="alert alert-warn">${icon("database")}<div class="grow">학습 기록은 이 브라우저에만 저장돼요. ${db.settings.lastBackup ? "마지막 백업이 일주일이 넘었어요." : "아직 백업한 적이 없어요."}</div><button class="sm" id="bkNow">백업하기</button><button class="sm ghost" id="bkLater">나중에</button></div>` : ""}
@@ -85,6 +87,7 @@ function render() {
           : `<div class="all-done">${icon("trophy")}<div><b>오늘의 학습 완료!</b><span>모의고사에 도전하거나 스피드런으로 복습해 보세요.</span></div></div>`}
       </section>
       <div class="stack">
+        <section class="card plan-card" id="homePlan"></section>
         <section class="card goal-mini">
           ${g ? `<div class="card-head"><h3>${icon("target")}목표 ${g.target}점</h3><span class="badge badge-accent">${g.days >= 0 ? `D-${g.days}` : "시험 종료"}</span></div>
               <div class="meter"><i style="width:${g.progress}%"></i></div>
@@ -106,8 +109,10 @@ function render() {
         </section>
       </div>
     </div>`;
+  renderTodayPlan($("#homePlan", sec), render);
   $$("[data-step]", sec).forEach((b) => (b.onclick = () => steps[+b.dataset.step].go()));
   $("#courseNext", sec)?.addEventListener("click", () => next.go());
+  $("#nickSet", sec)?.addEventListener("click", editNickname);
   $("#goLevel", sec)?.addEventListener("click", () => startExam("level"));
   $("#goExam", sec)?.addEventListener("click", () => go("toeic", "exam"));
   $("#bkNow", sec)?.addEventListener("click", () => { exportData(); render(); });

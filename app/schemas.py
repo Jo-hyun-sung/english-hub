@@ -85,6 +85,7 @@ class Analysis(BaseModel):
 
 class PassageRequest(BaseModel):
     words: list[str] = []
+    grammar: str = Field("", max_length=200)  # 문법 레슨에서 온 경우: 지문에 꼭 들어갈 문법
     level: Level = "intermediate"
     kind: Literal["email", "notice", "article", "story"] = "article"
 
@@ -121,6 +122,8 @@ class ToeicQuestion(BaseModel):
     answer_index: int
     category: str
     explanation_ko: str
+    key_word: str = ""      # 틀리면 단어장에 넣을 핵심 어휘
+    key_word_ko: str = ""
 
 
 class ToeicSet(BaseModel):
@@ -148,6 +151,27 @@ class Part2Item(BaseModel):
     answer_index: int
     category: str
     explanation_ko: str
+    key_word: str = ""
+    key_word_ko: str = ""
+
+
+class Part1Request(BaseModel):
+    image: str = Field(min_length=100, max_length=3_000_000)  # base64 (data URL 머리말 없이)
+    mime: Literal["image/jpeg", "image/png", "image/webp"] = "image/jpeg"
+    level: Level = "intermediate"
+    verify: bool = True
+
+
+class Part1Item(BaseModel):
+    scene_ko: str
+    choices: list[str]
+    choices_ko: list[str]
+    answer_index: int
+    category: str
+    explanation_ko: str
+    key_word: str = ""
+    key_word_ko: str = ""
+    verified: bool = False
 
 
 class Part2Set(BaseModel):
@@ -217,3 +241,132 @@ class DailyRequest(BaseModel):
 
 class DailySet(BaseModel):
     words: list[WordInfo]
+
+
+# --- 주간 플랜 ----------------------------------------------------------------
+class WeakCategory(BaseModel):
+    name: str = Field(max_length=40)
+    accuracy: int = Field(ge=0, le=100)
+    total: int = Field(ge=0)
+
+
+class PlanRequest(BaseModel):
+    level: Level = "intermediate"
+    goal_score: int | None = Field(None, ge=10, le=990)
+    current_score: int | None = Field(None, ge=10, le=990)
+    days_left: int | None = None
+    minutes_last_week: int = Field(0, ge=0)
+    study_days_last_week: int = Field(0, ge=0, le=7)
+    rc_accuracy: int | None = Field(None, ge=0, le=100)
+    lc_accuracy: int | None = Field(None, ge=0, le=100)
+    weak: list[WeakCategory] = Field([], max_length=8)
+    words_total: int = 0
+    words_due: int = 0
+    speaking_lines_last_week: int = 0
+    writings_last_week: int = 0
+    pron_weak: list[str] = Field([], max_length=10)
+    grammar_done: int = Field(0, ge=0)
+    grammar_total: int = Field(0, ge=0)
+    grammar_next: str = Field("", max_length=80)
+
+
+PlanKind = Literal["words", "review", "grammar", "rc", "lc", "dictation", "speaking", "reading", "writing", "pronunciation"]
+
+
+class PlanTask(BaseModel):
+    kind: PlanKind
+    part: str = ""      # rc: 5/6/7, lc: 1/2/3/4
+    count: int = 0
+    focus: str = ""     # 집중 유형 (예: 시제)
+    label_ko: str
+
+
+class PlanDay(BaseModel):
+    day_ko: str
+    tasks: list[PlanTask]
+
+
+class PlanFocus(BaseModel):
+    title_ko: str
+    why_ko: str
+
+
+class WeeklyPlan(BaseModel):
+    headline_ko: str
+    focus: list[PlanFocus]
+    days: list[PlanDay]
+
+
+# --- 영작 -------------------------------------------------------------------
+WritingType = Literal["email", "opinion", "describe", "free"]
+
+
+class WritingTaskRequest(BaseModel):
+    type: WritingType = "email"
+    level: Level = "intermediate"
+    words: list[str] = Field([], max_length=10)
+    grammar: str = Field("", max_length=200)
+
+
+class WritingTask(BaseModel):
+    title_ko: str
+    prompt_en: str
+    prompt_ko: str
+    tips_ko: list[str]
+    min_words: int
+    max_words: int
+
+
+class WritingReviewRequest(BaseModel):
+    type: WritingType = "free"
+    task: str = Field("", max_length=2000)
+    text: str = Field(min_length=1, max_length=4000)
+    level: Level = "intermediate"
+
+
+class WritingIssue(BaseModel):
+    original: str
+    better: str
+    type_ko: str
+    explanation_ko: str
+
+
+class WordUpgrade(BaseModel):
+    basic: str
+    better: str
+    note_ko: str
+
+
+class WritingReview(BaseModel):
+    score: int = Field(ge=0, le=100)
+    level_ko: str
+    summary_ko: str
+    corrected: str
+    issues: list[WritingIssue]
+    upgrades: list[WordUpgrade]
+    structure_ko: str
+    model_answer: str
+
+
+# --- 문법 레슨: 직접 쓴 문장 확인 --------------------------------------------
+class GrammarCheckItem(BaseModel):
+    ko: str = Field(min_length=1, max_length=200)
+    answer: str = Field(min_length=1, max_length=300)
+    model: str = Field("", max_length=300)
+
+
+class GrammarCheckRequest(BaseModel):
+    lesson: str = Field(min_length=1, max_length=80)
+    point: str = Field("", max_length=400)
+    items: list[GrammarCheckItem] = Field(min_length=1, max_length=5)
+
+
+class GrammarCheckResult(BaseModel):
+    ok: bool
+    corrected: str
+    explanation_ko: str
+
+
+class GrammarCheck(BaseModel):
+    results: list[GrammarCheckResult]
+    summary_ko: str

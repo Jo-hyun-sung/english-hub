@@ -134,3 +134,79 @@ DAILY_SYSTEM = (
     "meanings, one short natural example sentence that shows the meaning clearly, and its Korean "
     "translation. Choose a varied mix of parts of speech. Never repeat an excluded word."
 )
+
+# 오답을 단어장으로 이어 주기 위해 모든 문제에 핵심 어휘를 붙인다
+KEY_WORD = (
+    " For every question also give key_word: the single most useful English word or short phrase "
+    "(base form, not a grammar term, not a name) that a learner should memorize from that question, "
+    "and key_word_ko: its Korean meaning in that context."
+)
+
+PART1 = (
+    "This photo is for a TOEIC Part 1 (Photographs) question. Write exactly 4 short spoken statements "
+    "about the photo (each under 14 words, present continuous or present perfect passive like real "
+    "TOEIC: 'A man is ...', 'Some chairs have been stacked ...'). Exactly ONE statement correctly "
+    "describes what is clearly visible; the others use classic traps (wrong action, wrong object, "
+    "something not in the photo, similar-sounding words). If there are no people, describe objects and "
+    "places. scene_ko briefly describes the photo in Korean. choices_ko are Korean translations. "
+    "category in Korean (인물 동작, 사물 상태, 풍경·위치 중 하나). explanation_ko explains in Korean what "
+    "is visible and why each trap is wrong."
+)
+PART1_SOLVER = (
+    "Look at the photo. Which ONE statement correctly describes it? Return the 0-based index in answers."
+)
+
+PLAN_SYSTEM = (
+    "You are a TOEIC and English study coach for a Korean learner. From their study statistics, make a "
+    "realistic 7-day plan starting today (about 20-40 minutes a day; lighter if they studied little "
+    "last week). Prioritize their weakest areas, keep daily vocabulary every day, and mix input "
+    "(reading/listening) with output (speaking/writing). Write all *_ko text in friendly Korean.\n"
+    "- headline_ko: one encouraging sentence summarizing the week's strategy.\n"
+    "- focus: 2-3 priorities with a concrete reason based on the numbers.\n"
+    "- days: exactly 7 entries; day_ko like '1일차'. Each day has 2-4 tasks.\n"
+    "Task kinds: words (today's words, count=word count), review (spaced repetition), "
+    "grammar (one beginner grammar lesson, count=1; use it more if grammar_done is low or RC grammar "
+    "categories are weak; grammar_next names the next lesson), "
+    "rc (part 5/6/7, count=questions, focus=category name in Korean if targeting a weakness), "
+    "lc (part 1/2/3/4, count=questions), dictation (count=sentences), speaking (count=sentences), "
+    "reading (count=passages), writing (count=1), pronunciation (count=words). "
+    "label_ko is a short task title like 'Part 5 시제 집중 10문제'."
+)
+
+WRITING_TYPES = {
+    "email": "a TOEIC Writing-style email task: a short business email the learner must answer, "
+             "listing 2-3 things the reply must do (e.g. ask a question, make a suggestion)",
+    "opinion": "a TOEIC Writing-style opinion essay question on an everyday work or life topic",
+    "describe": "a task to describe a common everyday or workplace scene/situation in a few sentences",
+    "free": "a short diary-style prompt about the learner's day or plans",
+}
+WRITING_TASK_SYSTEM = (
+    "You create English writing tasks for Korean learners. title_ko is a short Korean title. prompt_en "
+    "is the full task in English (for email tasks, include the email to reply to). prompt_ko is a "
+    "Korean translation. tips_ko gives 2-3 concrete tips. min_words/max_words fit the task and level."
+)
+WRITING_REVIEW_SYSTEM = (
+    "You are an English writing tutor for Korean learners. Review the learner's text (for the given "
+    "task, if any). Write all *_ko fields in friendly Korean.\n"
+    "- score: 0-100 (task completion, grammar, vocabulary, organization) relative to the level.\n"
+    "- level_ko: estimated CEFR level, e.g. 'B1 (중급)'.\n"
+    "- summary_ko: 2-3 sentences of overall feedback.\n"
+    "- corrected: the whole text rewritten with minimal corrections that keep the learner's meaning.\n"
+    "- issues: up to 6 most important fixes; 'original' quotes the learner's words exactly; type_ko "
+    "is the error type (관사, 시제, 전치사, 어순, 어휘, 문장 연결 등).\n"
+    "- upgrades: up to 4 plain words/phrases the learner used and more natural or advanced alternatives.\n"
+    "- structure_ko: feedback on organization and task completion.\n"
+    "- model_answer: a natural model answer at a slightly higher level than the learner."
+)
+
+GRAMMAR_CHECK_SYSTEM = (
+    "You check English sentences written by a Korean learner who is still weak at grammar, as practice "
+    "for one grammar lesson. Each item has the Korean meaning, the learner's English, and one model "
+    "answer (other correct answers are fine). For each item, in the same order:\n"
+    "- ok: true if the sentence is grammatically correct and roughly means the Korean (ignore small "
+    "word-choice differences, capitalization and a missing final period).\n"
+    "- corrected: the learner's sentence with the minimum fixes (identical if ok).\n"
+    "- explanation_ko: 1-2 friendly sentences in easy Korean. Focus on the lesson's grammar point; "
+    "explain the rule simply, no jargon without explanation. If ok, briefly praise what they did right.\n"
+    "summary_ko: one encouraging Korean sentence about what to remember."
+)

@@ -1,9 +1,9 @@
 // 동기 부여 장치: XP · 레벨 · 배지 · 오늘의 코스 보상 · 공부 시간 측정
 import { db, save, on, today, streak, emit } from "./store.js";
 import { $, esc, icon } from "./dom.js";
-import { celebrate, floatXP, toast } from "./ui.js";
+import { celebrate, floatXP, toast, promptDialog } from "./ui.js";
 
-const XP_BY_ACTIVITY = { word: 5, review: 5, speaking: 10, reading: 15, toeic: 3, toeic_ok: 15, perfect: 30 };
+const XP_BY_ACTIVITY = { word: 5, review: 5, speaking: 10, reading: 15, toeic: 3, toeic_ok: 15, perfect: 30, writing: 25, plan_task: 10, grammar: 15 };
 export const QUEST_XP = 30;
 const TITLES = [
   [1, "🥚", "알"], [3, "🐣", "병아리"], [5, "🐥", "새싹 학습자"], [8, "🦉", "부엉이 박사"],
@@ -25,7 +25,7 @@ export function gainXP(amount, reason = "") {
   save();
   floatXP(`+${amount} XP${reason ? ` · ${reason}` : ""}`);
   const after = levelInfo();
-  if (after.lv > before) celebrate(after.emoji, `레벨 ${after.lv} 달성!`, after.title);
+  if (after.lv > before) celebrate(after.emoji, `${nickname() ? `${nickname()}님, ` : ""}레벨 ${after.lv} 달성!`, after.title);
   renderProfile();
   checkBadges();
 }
@@ -82,17 +82,46 @@ export function checkBadges() {
 // ---------------------------------------------------------------------------
 // 사이드바 프로필
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 닉네임: 레벨 칭호(알·병아리…)와 별개로 내가 정하는 이름
+// ---------------------------------------------------------------------------
+export const NICK_MAX = 12;
+export const nickname = () => (db.settings.nickname || "").trim();
+
+/** 닉네임을 묻고 저장한다. 빈칸으로 저장하면 닉네임을 지운다. 바뀌면 true */
+export async function editNickname() {
+  const v = await promptDialog({
+    title: nickname() ? "닉네임 바꾸기" : "닉네임 정하기",
+    body: `홈 인사와 프로필에 이 이름으로 불러 드려요. 레벨 칭호는 그대로 함께 보여요. (최대 ${NICK_MAX}자, 비우면 삭제)`,
+    value: nickname(), placeholder: "예: 현성", maxLength: NICK_MAX,
+  });
+  if (v === null || v === nickname()) return false;
+  db.settings.nickname = v.slice(0, NICK_MAX);
+  save();
+  renderProfile();
+  emit("profile");
+  toast(v ? `반가워요, ${v}님!` : "닉네임을 지웠어요", "good");
+  return true;
+}
+
 export function renderProfile() {
   const L = levelInfo();
   const s = streak();
+  const nick = nickname();
   const box = $("#profile");
-  if (box) box.innerHTML = `
+  if (box) {
+    box.innerHTML = `
     <div class="pf-top">
       <span class="pf-avatar" aria-hidden="true">${L.emoji}</span>
-      <div class="pf-name"><span><b>Lv.${L.lv}</b> ${esc(L.title)}</span><small>${L.rest} / ${L.need} XP</small></div>
+      <div class="pf-name">
+        <button type="button" class="pf-nick ${nick ? "" : "empty"}" id="pfNick" title="닉네임 ${nick ? "바꾸기" : "정하기"}">${nick ? esc(nick) : "닉네임 정하기"}${icon("pen")}</button>
+        <span class="pf-level"><b>Lv.${L.lv}</b> ${esc(L.title)} · ${L.rest}/${L.need} XP</span>
+      </div>
       <span class="pf-streak ${s ? "on" : ""}" title="연속 학습">${icon("flame")}${s}</span>
     </div>
     <div class="meter"><i style="width:${(L.rest / L.need) * 100}%"></i></div>`;
+    $("#pfNick", box).onclick = editNickname;
+  }
   const m = $("#mStreak");
   if (m) m.innerHTML = `${icon("flame")}${s}`;
 }

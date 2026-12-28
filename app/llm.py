@@ -6,7 +6,7 @@
 """
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import TypeVar
 
 from fastapi import HTTPException
@@ -77,9 +77,12 @@ def to_http(e: Exception) -> HTTPException:
     return HTTPException(500, f"알 수 없는 오류: {e}")
 
 
-async def ask_json(system: str, prompt: str, schema: type[T], thinking: str | None = "MINIMAL") -> T:
-    """구조화된 JSON 응답을 받아 Pydantic 객체로 돌려준다."""
+async def ask_json(system: str, prompt: str, schema: type[T], thinking: str | None = "MINIMAL",
+                   images: Sequence[tuple[bytes, str]] = ()) -> T:
+    """구조화된 JSON 응답을 받아 Pydantic 객체로 돌려준다. images=[(바이트, MIME)]를 주면 사진도 함께 보낸다."""
     c = client()
+    if images:
+        prompt = [*(types.Part.from_bytes(data=b, mime_type=m) for b, m in images), prompt]
     json_kw = dict(response_mime_type="application/json", response_schema=schema)
     resp = None
     for i, model in enumerate(MODELS):

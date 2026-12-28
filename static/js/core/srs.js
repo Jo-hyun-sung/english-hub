@@ -64,3 +64,37 @@ export function todaysWords(n = 10) {
   const set = Object.entries(db.daily.sets).filter(([k]) => k.startsWith(new Date().toLocaleDateString("sv-SE"))).flatMap(([, s]) => s.words);
   return (set.length ? set : db.words.slice(0, n)).map((w) => w.word);
 }
+
+// ---------------------------------------------------------------------------
+// 틀린 토익 문제의 핵심 어휘를 단어장으로 (내일부터 복습)
+// ---------------------------------------------------------------------------
+let mistakeQueue = [], mistakeTimer = null;
+
+/** 문제의 빈칸에 정답을 넣어 예문을 만든다 (빈칸이 없으면 문제 그대로) */
+export function exampleFromQuestion(q) {
+  const answer = q.choices?.[q.answer_index] || "";
+  const text = String(q.question || "").replace(/^\[[^\]]+\]\s*/, "");
+  const filled = /-{3,}/.test(text) && answer ? text.replace(/(\(\d+\)\s*)?-{3,}/, answer) : text;
+  return filled.length > 220 ? filled.slice(0, 217) + "…" : filled;
+}
+
+/** 오답의 key_word를 단어장에 넣는다. 이미 있거나 설정에서 껐으면 넣지 않는다. 넣었으면 true */
+export function addMistakeWord(q) {
+  const word = String(q.key_word || "").trim();
+  if (!word || word.length > 60 || db.settings.mistakeWords === false || hasWord(word)) return false;
+  db.words.unshift({
+    word, part_of_speech: "", meaning_ko: q.key_word_ko || "", example_en: exampleFromQuestion(q), example_ko: "",
+    source: "토익 오답", ease: 2.5, interval: 0, reps: 0, due: Date.now() + DAY, added: Date.now(),
+  });
+  save();
+  emit("words");
+  // 한 세트에서 여러 개가 들어오면 알림 하나로 묶는다
+  mistakeQueue.push(word);
+  clearTimeout(mistakeTimer);
+  mistakeTimer = setTimeout(() => {
+    const list = mistakeQueue.slice(0, 3).map((w) => `'${w}'`).join(", ") + (mistakeQueue.length > 3 ? " 등" : "");
+    toast(`틀린 문제 단어 ${mistakeQueue.length}개를 단어장에 넣었어요: ${list}`, "good");
+    mistakeQueue = [];
+  }, 700);
+  return true;
+}

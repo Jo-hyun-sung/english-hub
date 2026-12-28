@@ -124,3 +124,105 @@ def test_chat_review_requires_learner_lines(client, fake):
     r = client.post("/api/chat-review", json={"scenario": "cafe", "messages": [
         {"role": "assistant", "content": "Hi"}, {"role": "assistant", "content": "Hello?"}]})
     assert r.status_code == 422 and not fake.calls
+
+
+# --- Part 1 (사진) ----------------------------------------------------------
+import base64 as _b64
+
+PHOTO = _b64.b64encode(b"\xff\xd8\xff" + b"x" * 200).decode()
+
+
+def _p1(answer=2):
+    return {"scene_ko": "책상", "choices": ["A", "B", "C", "D"], "choices_ko": ["가", "나", "다", "라"],
+            "answer_index": answer, "category": "사물 상태", "explanation_ko": "설명",
+            "key_word": "stack", "key_word_ko": "쌓다"}
+
+
+def test_part1_sends_photo_and_verifies(client, fake):
+    fake.on("Part1Item", _p1(2))
+    fake.on("Solved", {"answers": [2]})
+    r = client.post("/api/lc/part1", json={"image": PHOTO})
+    assert r.status_code == 200 and r.json()["verified"] is True and r.json()["key_word"] == "stack"
+    assert fake.images[0][0][1] == "image/jpeg" and fake.images[1], "생성과 검증 모두 사진을 받아야 한다"
+
+
+def test_part1_rejects_when_solver_disagrees(client, fake):
+    fake.on("Part1Item", _p1(2))
+    fake.on("Solved", {"answers": [0]})
+    assert client.post("/api/lc/part1", json={"image": PHOTO}).status_code == 502
+
+
+def test_part1_bad_base64(client, fake):
+    assert client.post("/api/lc/part1", json={"image": "!" * 200}).status_code == 422 and not fake.calls
+
+
+# --- 주간 플랜 ----------------------------------------------------------------
+def test_weekly_plan_sanitizes_tasks(client, fake):
+    task = lambda **k: {"label_ko": "할 일", "kind": "rc", "part": "", "count": 0, "focus": ""} | k
+    fake.on("WeeklyPlan", {
+        "headline_ko": "이번 주는 시제!", "focus": [{"title_ko": "시제", "why_ko": "정답률 40%"}] * 5,
+        "days": [{"day_ko": "월", "tasks": [task(part="Part 5", count=99, focus="시제"), task(kind="lc", part="9"),
+                                            task(kind="words", count=10, part="5", focus="x")]}] * 9,
+    })
+    r = client.post("/api/weekly-plan", json={"rc_accuracy": 55, "weak": [{"name": "시제", "accuracy": 40, "total": 10}]})
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["days"]) == 7 and body["days"][0]["day_ko"] == "1일차" and len(body["focus"]) == 3
+    rc, lc, words = body["days"][0]["tasks"]
+    assert (rc["part"], rc["count"], rc["focus"]) == ("5", 10, "시제")
+    assert lc["part"] == "2"            # 없는 파트는 기본값으로
+    assert (words["part"], words["focus"]) == ("", "")
+    assert '"rc_accuracy":55' in fake.calls[0][1]
+
+
+# --- 영작 -------------------------------------------------------------------
+def test_writing_task_clamps_word_range(client, fake):
+    fake.on("WritingTask", {"title_ko": "이메일", "prompt_en": "Reply", "prompt_ko": "답장", "tips_ko": [],
+                            "min_words": 2, "max_words": 5})
+    body = client.post("/api/writing-task", json={"type": "email", "words": ["allocate"]}).json()
+    assert body["min_words"] == 10 and body["max_words"] == 20
+    assert "allocate" in fake.calls[0][1]
+
+
+def test_writing_review(client, fake):
+    fake.on("WritingReview", {"score": 70, "level_ko": "B1", "summary_ko": "좋아요", "corrected": "I went.",
+                              "issues": [{"original": "I go", "better": "I went", "type_ko": "시제", "explanation_ko": "과거"}] * 9,
+                              "upgrades": [], "structure_ko": "구성", "model_answer": "..."})
+    r = client.post("/api/writing-review", json={"text": "Yesterday I go to the office early."})
+    assert r.status_code == 200 and len(r.json()["issues"]) == 6
+    assert client.post("/api/writing-review", json={"text": "hi"}).status_code == 422
+
+
+def test_rc_prompt_asks_for_key_word(client, fake):
+    q = {"question": "x -------", "choices": list("abcd"), "answer_index": 0, "category": "어휘", "explanation_ko": "e",
+         "key_word": "postpone", "key_word_ko": "연기하다"}
+    fake.on("ToeicSet", {"passage": "", "questions": [q]})
+    r = client.post("/api/toeic", json={"part": "5", "count": 1, "verify": False})
+    assert r.json()["questions"][0]["key_word"] == "postpone" and "key_word" in fake.calls[0][1]
+
+
+def test_grammar_check(client, fake):
+    fake.on("GrammarCheck", {"results": [
+        {"ok": False, "corrected": "She goes to work by bus.", "explanation_ko": "주어가 3인칭 단수라 goes예요."},
+        {"ok": True, "corrected": "I went home.", "explanation_ko": "과거형을 잘 썼어요."}], "summary_ko": "좋아요!"})
+    r = client.post("/api/grammar-check", json={"lesson": "기본 시제", "point": "3인칭 단수 -s", "items": [
+        {"ko": "그녀는 버스로 출근한다.", "answer": "She go to work by bus.", "model": "She goes to work by bus."},
+        {"ko": "나는 집에 갔다.", "answer": "I went home.", "model": "I went home."}]})
+    assert r.status_code == 200
+    assert [x["ok"] for x in r.json()["results"]] == [False, True]
+    assert "She go to work" in fake.calls[-1][1] and "기본 시제" in fake.calls[-1][1]
+
+
+def test_grammar_check_count_mismatch(client, fake):
+    fake.on("GrammarCheck", {"results": [], "summary_ko": "?"})
+    r = client.post("/api/grammar-check", json={"lesson": "x", "items": [{"ko": "가", "answer": "a"}]})
+    assert r.status_code == 502
+
+
+def test_grammar_passage_and_task_prompts(client, fake):
+    fake.on("Passage", {"title": "t", "passage": "p"})
+    client.post("/api/reading-passage", json={"grammar": "관계대명사 who/which"})
+    assert "관계대명사 who/which" in fake.calls[-1][1]
+    fake.on("WritingTask", {"title_ko": "t", "prompt_en": "p", "prompt_ko": "p", "tips_ko": [], "min_words": 30, "max_words": 60})
+    client.post("/api/writing-task", json={"type": "free", "grammar": "현재완료"})
+    assert "현재완료" in fake.calls[-1][1]

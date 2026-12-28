@@ -1,9 +1,11 @@
 // ⚙️ 설정: 학습량 · 음성 · 화면 · 데이터 백업 · 휴대폰 접속
-import { db, save, KEY, today, LEVELS, on } from "../core/store.js";
+import { db, save, KEY, today, LEVELS, on, emit } from "../core/store.js";
+import { levelInfo, nickname, renderProfile, NICK_MAX } from "../core/progress.js";
 import { $, $$, esc, icon } from "../core/dom.js";
 import { register } from "../core/router.js";
 import { pageHead, segmented, toast, confirmDialog, applyTheme } from "../core/ui.js";
 import { speakLines, VOICES, canListen, micAllowed } from "../core/speech.js";
+import { remindSupported, enableReminder, disableReminder, showReminder, syncReminderState } from "../core/remind.js";
 
 let sec;
 register("settings", {
@@ -58,11 +60,18 @@ function render() {
     ${pageHead("설정")}
     <div class="settings">
       <section class="card">
+        <div class="card-head"><h3>${icon("award")}프로필</h3><span class="hint">Lv.${levelInfo().lv} ${esc(levelInfo().title)} · 총 ${db.xp} XP</span></div>
+        <form class="set-row" id="nickForm"><div><b>닉네임</b><p class="hint">홈 인사와 프로필에 보여요. 레벨 칭호(${esc(levelInfo().title)})는 그대로 함께 보여요.</p></div>
+          <div class="row"><input id="setNick" maxlength="${NICK_MAX}" placeholder="예: 현성" value="${esc(nickname())}" autocomplete="off"><button class="sm primary">저장</button></div></form>
+      </section>
+
+      <section class="card">
         <div class="card-head"><h3>${icon("target")}하루 학습량</h3><span class="hint">홈의 ‘오늘의 학습’ 코스에 쓰여요</span></div>
         <div class="set-row"><div><b>난이도</b><p class="hint">토익 문제 · 지문 · 받아쓰기</p></div><div id="setLevel"></div></div>
         <div class="set-row"><div><b>하루 단어</b><p class="hint">내일 받는 단어부터 적용</p></div><div id="setWords"></div></div>
         <div class="set-row"><div><b>토익 RC · LC</b><p class="hint">하루 문제 수</p></div>
           <div class="row"><label class="num">RC<input type="number" id="setRc" min="1" max="50" value="${s.plan.rc}"></label><label class="num">LC<input type="number" id="setLc" min="1" max="50" value="${s.plan.lc}"></label></div></div>
+        <div class="set-row"><div><b>틀린 문제 단어 자동 저장</b><p class="hint">토익에서 틀린 문제의 핵심 단어를 단어장에 넣고 내일부터 복습해요</p></div><label class="switch"><input type="checkbox" id="setMistake" ${s.mistakeWords !== false ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>회화</b><p class="hint">하루 문장 수</p></div><label class="num"><input type="number" id="setSpk" min="1" max="50" value="${s.plan.speaking}">문장</label></div>
         <p class="hint small">토익 &gt; 모의고사에서 목표 점수를 정하면 알맞은 학습량을 자동으로 추천해요.</p>
       </section>
@@ -70,11 +79,22 @@ function render() {
       <section class="card">
         <div class="card-head"><h3>${icon("volume")}음성</h3><button class="sm" id="voiceTest">${icon("play")}목소리 들어보기</button></div>
         <div class="set-row"><div><b>읽기 속도</b><p class="hint">LC · 단어 발음 · 회화</p></div><div class="row"><input type="range" id="setRate" min="0.6" max="1.2" step="0.05" value="${s.rate}"><b id="rateVal" class="num-val">${s.rate}×</b></div></div>
+        <div class="set-row"><div><b>LC 속도 자동 조절</b><p class="hint">최근 LC 정답률이 85% 이상이면 0.1배 빠르게, 40% 이하면 느리게 (0.8~1.2배)</p></div><label class="switch"><input type="checkbox" id="setAutoRate" ${s.autoRate !== false ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>회화 답변 읽어 주기</b></div><label class="switch"><input type="checkbox" data-set="autoRead" ${s.autoRead ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>말하기가 끝나면 바로 보내기</b><p class="hint">🎤 음성 입력 후 자동 전송</p></div><label class="switch"><input type="checkbox" data-set="autoSend" ${s.autoSend ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>LC 자막 기본으로 켜기</b></div><label class="switch"><input type="checkbox" data-set="subtitles" ${s.subtitles ? "checked" : ""}><span></span></label></div>
         <p class="hint small">${VOICES.length ? `영어 목소리 ${VOICES.length}개 사용 가능.` : "영어 목소리를 찾지 못했어요. Windows 설정 › 시간 및 언어 › 음성에서 영어 음성을 추가하면 더 자연스러워요."}
           ${canListen() ? (micAllowed() ? "🎤 음성 입력 사용 가능." : "🎤 이 주소(http)에서는 음성 입력이 막혀요 (localhost·https에서만 동작).") : "🎤 음성 입력은 Chrome·Edge에서만 돼요."}</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h3>${icon("bell")}학습 알림</h3>${remindSupported() && Notification.permission === "granted" ? `<button class="sm ghost" id="remindTest">${icon("play")}테스트</button>` : ""}</div>
+        ${remindSupported() ? `
+        <div class="set-row"><div><b>공부 안 한 날 알려 주기</b><p class="hint">정한 시간이 지나도 오늘 공부 기록이 없으면 하루 한 번 알려요</p></div>
+          <label class="switch"><input type="checkbox" id="setRemind" ${s.remind?.on ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>알림 시간</b></div><input type="time" id="setRemindTime" value="${esc(s.remind?.time || "20:00")}"></div>
+        <p class="hint small">브라우저 한계: 앱이나 탭이 열려 있으면(최소화 포함) 정확히 알려 드려요. 창을 닫은 상태에서는 <b>설치한 앱</b>(Chrome·Edge)에서만, 브라우저가 정한 간격으로 가끔 확인해요. 서버(start.bat)가 꺼져 있어도 알림은 와요.</p>`
+        : `<p class="hint">이 브라우저나 주소에서는 알림을 쓸 수 없어요. Chrome·Edge에서 <b>localhost</b> 또는 https 주소로 열어 주세요.</p>`}
       </section>
 
       <section class="card">
@@ -113,12 +133,41 @@ function render() {
       <p class="hint center small">English Hub v3 · FastAPI + Google Gemini · 기록은 이 브라우저에만 저장돼요</p>
     </div>`;
 
+  $("#nickForm", sec).onsubmit = (e) => {
+    e.preventDefault();
+    const v = $("#setNick", sec).value.trim().slice(0, NICK_MAX);
+    if (v === nickname()) return;
+    db.settings.nickname = v;
+    save();
+    renderProfile();
+    emit("profile");
+    toast(v ? `닉네임을 '${v}'(으)로 정했어요` : "닉네임을 지웠어요", "good");
+  };
   segmented($("#setLevel", sec), Object.entries(LEVELS), s.level, (v) => { s.level = v; save(); });
   segmented($("#setWords", sec), [5, 10, 15, 20, 30].map((n) => [n, `${n}개`]), db.daily.count, (v) => { db.daily.count = +v; save(); });
   segmented($("#setTheme", sec), [["system", `${icon("monitor")}시스템`], ["light", `${icon("sun")}라이트`], ["dark", `${icon("moon")}다크`]], s.theme, (v) => { s.theme = v; save(); applyTheme(); });
   for (const [id, key] of [["#setRc", "rc"], ["#setLc", "lc"], ["#setSpk", "speaking"]]) {
     $(id, sec).onchange = (e) => { s.plan[key] = Math.max(1, Math.min(50, +e.target.value || 1)); e.target.value = s.plan[key]; save(); toast("하루 학습량을 바꿨어요"); };
   }
+  const remindToggle = $("#setRemind", sec);
+  if (remindToggle) {
+    remindToggle.onchange = async (e) => {
+      if (e.target.checked) {
+        const r = await enableReminder($("#setRemindTime", sec).value);
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (!r.ok) e.target.checked = false;
+        else render();
+      } else { disableReminder(); toast("알림을 껐어요"); }
+    };
+    $("#setRemindTime", sec).onchange = (e) => {
+      (s.remind ||= { on: false, time: "20:00", last: "" }).time = e.target.value || "20:00";
+      save(); syncReminderState();
+      if (s.remind.on) toast(`매일 ${s.remind.time} 이후에 확인할게요`);
+    };
+    $("#remindTest", sec)?.addEventListener("click", () => showReminder(true));
+  }
+  $("#setAutoRate", sec).onchange = (e) => { s.autoRate = e.target.checked; save(); };
+  $("#setMistake", sec).onchange = (e) => { s.mistakeWords = e.target.checked; save(); };
   $("#setRate", sec).oninput = (e) => { s.rate = +e.target.value; $("#rateVal", sec).textContent = `${s.rate}×`; save(); };
   $$("[data-set]", sec).forEach((c) => (c.onchange = () => { s[c.dataset.set] = c.checked; save(); }));
   $("#voiceTest", sec).onclick = () => speakLines([{ speaker: "W", text: "Hello! Welcome to English Hub." }, { speaker: "M", text: "Let's study English together every day." }]);

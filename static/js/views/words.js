@@ -285,7 +285,7 @@ function renderList() {
   const days = (w) => Math.ceil((w.due - Date.now()) / 86_400_000);
   $("#wBody", sec).innerHTML = rows.slice(0, 300).map((w) => `<tr>
       <td><button class="icon-btn sm" data-say="${esc(w.word)}" title="발음">${icon("volume")}</button><b>${esc(w.word)}</b></td>
-      <td>${esc(w.meaning_ko)}</td><td class="hint hide-sm">${esc(w.part_of_speech || "")}</td>
+      <td>${esc(w.meaning_ko)}${w.source ? ` <span class="tag tag-src">${esc(w.source)}</span>` : ""}</td><td class="hint hide-sm">${esc(w.part_of_speech || "")}</td>
       <td class="hint">${days(w) <= 0 ? `<span class="badge badge-accent">오늘</span>` : `${days(w)}일 후`}</td>
       <td class="right"><button class="icon-btn sm" data-del="${esc(w.word)}" title="삭제">${icon("trash")}</button></td></tr>`).join("")
     || `<tr><td colspan="5" class="hint center">${db.words.length ? "검색 결과가 없어요" : "아직 단어가 없어요. 위에서 추가하거나 오늘의 단어를 받아 보세요."}</td></tr>`;

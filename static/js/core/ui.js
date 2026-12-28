@@ -94,6 +94,26 @@ export function confirmDialog({ title, body = "", ok = "확인", cancel = "취�
   });
 }
 
+/** 한 줄 입력 대화상자. 확인하면 입력값(앞뒤 공백 제거), 취소하면 null */
+export function promptDialog({ title, body = "", value = "", placeholder = "", maxLength = 20, ok = "저장" }) {
+  const dlg = $("#dialog");
+  dlg.innerHTML = `
+    <form method="dialog" class="dlg">
+      <h3>${esc(title)}</h3>
+      ${body ? `<p>${body}</p>` : ""}
+      <input id="dlgInput" autocomplete="off" maxlength="${maxLength}" placeholder="${esc(placeholder)}" value="${esc(value)}">
+      <div class="dlg-actions">
+        <button value="cancel" type="submit">취소</button>
+        <button value="ok" type="submit" class="primary" id="dlgOk">${esc(ok)}</button>
+      </div>
+    </form>`;
+  return new Promise((resolve) => {
+    dlg.onclose = () => resolve(dlg.returnValue === "ok" ? $("#dlgInput").value.trim() : null);
+    dlg.showModal();
+    $("#dlgInput").select();
+  });
+}
+
 export function celebrate(emoji, title, sub = "") {
   const el = $("#celebrate");
   el.innerHTML = `<div class="celebrate-card"><div class="c-emoji">${emoji}</div><div class="c-title">${esc(title)}</div>${sub ? `<div class="c-sub">${esc(sub)}</div>` : ""}</div>`;

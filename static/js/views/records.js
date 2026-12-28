@@ -7,6 +7,7 @@ import { barChart, heatmap } from "../core/charts.js";
 import { BADGES, levelInfo } from "../core/progress.js";
 import { scoreChart } from "./exam.js";
 import { startPractice } from "./toeic.js";
+import { renderWeekPlan } from "./plan.js";
 
 let sec;
 register("records", {
@@ -76,6 +77,7 @@ function render() {
       <div class="kpi"><span>토익 정답률</span><b>${accNow ?? "–"}<small>${accNow != null ? `% · ${now.rc + now.lc}문제` : ""}</small></b><div class="kpi-sub">${delta(accNow, accPrev, "%p")}</div></div>
       <div class="kpi"><span>새로 외운 단어</span><b>${now.words}<small>개</small></b><div class="kpi-sub">${delta(now.words, prev.words, "개")}</div></div>
     </div>
+    <section class="card plan-week" id="weekPlan"></section>
     <div class="grid-2 wide-left">
       <div class="card"><div class="card-head"><h3>최근 7일 공부 시간</h3><span class="hint">분</span></div>
         ${barChart(week.map((d) => ({ label: d.label, value: d.min, now: d.o === 0, tip: `${d.k} (${WD[new Date(d.k).getDay()]})\n공부 ${d.min}분 · 토익 ${d.q}문제${d.q ? ` (정답률 ${pct(d.ok, d.q)}%)` : ""}` })),
@@ -102,5 +104,6 @@ function render() {
       <div class="badges">${BADGES.map(([id, emoji, name, desc]) => `
         <div class="badge-item ${db.badges[id] ? "got" : ""}" title="${esc(desc)}"><span class="b-emoji">${emoji}</span><b>${esc(name)}</b><small>${esc(desc)}</small></div>`).join("")}</div>
     </div>`;
+  renderWeekPlan($("#weekPlan", sec), render);
   $$("[data-focus]", sec).forEach((b) => (b.onclick = () => startPractice("5", 5, b.dataset.focus)));
 }

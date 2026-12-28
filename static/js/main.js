@@ -6,8 +6,10 @@ import { health } from "./core/api.js";
 import { applyTheme } from "./core/ui.js";
 import { renderProfile, checkBadges } from "./core/progress.js";
 import { installChartTips } from "./core/charts.js";
+import { startReminders } from "./core/remind.js";
 import "./views/home.js";
 import "./views/words.js";
+import "./views/grammar.js";
 import "./views/toeic.js";
 import "./views/speaking.js";
 import "./views/reading.js";
@@ -47,5 +49,5 @@ addEventListener("appinstalled", () => { window.installPrompt = null; emit("inst
 
 // 앱 설치(PWA)와 오프라인 실행. 개발 중 캐시 문제를 피하려고 localhost에서도 네트워크 우선 전략을 쓴다.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname))) {
-  navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("서비스 워커 등록 실패", e));
+  navigator.serviceWorker.register("/sw.js").then(startReminders).catch((e) => console.warn("서비스 워커 등록 실패", e));
 }

@@ -15,6 +15,8 @@ const part2Lines = (it) => [
   ...it.choices.map((c, j) => ({ speaker: "M", text: `${"ABC"[j]}. ${c}` })),
 ];
 
+const part1Lines = (it) => it.choices.map((c, j) => ({ speaker: "M", text: `${"ABCD"[j]}. ${c}` }));
+
 /** 재생 버튼. maxPlays를 주면 재생 횟수를 제한한다 (모의고사) */
 export function playButton(lines, { label = "듣기", maxPlays = 0, onLine } = {}) {
   const btn = document.createElement("button");
@@ -42,14 +44,23 @@ export function playButton(lines, { label = "듣기", maxPlays = 0, onLine } = {
   return btn;
 }
 
-/** LC 블록. kind: part2 | talk → { el, grade(record), answered(), count, subtitles(on) } */
+/** LC 블록. kind: part1 | part2 | talk → { el, grade(record), answered(), count, subtitles(on) } */
 export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles = false } = {}) {
   const el = document.createElement("div");
   el.className = "block lc";
   const id = uid("lc");
   let qs;
-  if (kind === "part2") {
-    qs = [{ question: data.question, choices: data.choices, answer_index: data.answer_index, category: data.category, explanation_ko: data.explanation_ko }];
+  if (kind === "part1") {
+    qs = [{ question: `[사진] ${data.scene_ko}`, choices: data.choices, answer_index: data.answer_index, category: data.category,
+      explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko }];
+    el.innerHTML = `
+      <div class="lc-top"><span class="play-slot"></span><span class="hint">사진을 보고, 들려주는 네 문장 중 사진을 맞게 설명한 것을 고르세요</span></div>
+      <img class="p1-photo" src="${data.photoUrl}" alt="Part 1 문제 사진">
+      <div class="script ${subtitles ? "" : "hidden"}">${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
+      ${questionHtml(startNo, qs[0], `${id}-0`, { title: "사진을 가장 잘 묘사한 문장은?", textless: true })}`;
+    el.querySelector(".play-slot").appendChild(playButton(part1Lines(data), { maxPlays }));
+  } else if (kind === "part2") {
+    qs = [{ question: data.question, choices: data.choices, answer_index: data.answer_index, category: data.category, explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko }];
     el.innerHTML = `
       <div class="lc-top"><span class="play-slot"></span><span class="hint">질문을 듣고 가장 알맞은 응답을 고르세요</span></div>
       <div class="script ${subtitles ? "" : "hidden"}"><div class="line"><b>Q</b> ${esc(data.question)}</div>${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
@@ -77,14 +88,17 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles 
     // 대본·해석 공개
     const sc = $(".script", el);
     sc.classList.remove("hidden");
-    if (kind === "part2") {
+    if (kind === "part1") {
+      sc.innerHTML = `<div class="hint small">${esc(data.scene_ko)}</div>` +
+        data.choices.map((c, j) => `<div class="line ${j === data.answer_index ? "answer" : ""}"><b>${ABCD[j]}</b> ${esc(c)} <span class="ko">${esc(data.choices_ko?.[j] || "")}</span></div>`).join("");
+    } else if (kind === "part2") {
       sc.innerHTML = `<div class="line"><b>Q</b> ${esc(data.question)} <span class="ko">${esc(data.question_ko)}</span></div>` +
         data.choices.map((c, j) => `<div class="line ${j === data.answer_index ? "answer" : ""}"><b>${ABCD[j]}</b> ${esc(c)} <span class="ko">${esc(data.choices_ko?.[j] || "")}</span></div>`).join("");
     } else {
       sc.insertAdjacentHTML("beforeend", `<details class="ko-block"><summary>해석 보기</summary><div>${esc(data.script_ko).replace(/\n/g, "<br>")}</div></details>`);
     }
     if (record) {
-      const script = kind === "part2" ? "" : data.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
+      const script = kind !== "talk" ? "" : data.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
       results.forEach((r) => {
         const rec = recordToeic({ ...r.q, question: kind === "part2" ? `[듣기] ${data.question}` : r.q.question }, r.ok, script, "lc");
         addReportLink(r.box, r.q, r.ok, rec);
@@ -96,12 +110,18 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles 
 }
 
 /** LC 연습 문제 만들기 (토익 > 연습) */
-export async function generateLC(area, part, count, { again, home } = {}) {
+export async function generateLC(area, part, count, { again, home, photos } = {}) {
   stopSpeaking();
-  area.innerHTML = loadingCard("듣기 대본과 문제를 만들고 정답을 검증하는 중…", "보통 5~15초 걸려요");
+  if (part === "lc1" && !photos) return part1Picker(area, count, { again, home });
+  area.innerHTML = loadingCard(part === "lc1" ? "사진을 보고 문제를 만들고, 다른 AI가 사진을 보며 정답을 검증하는 중…" : "듣기 대본과 문제를 만들고 정답을 검증하는 중…",
+    part === "lc1" ? "사진 한 장에 5~10초쯤 걸려요" : "보통 5~15초 걸려요");
   let blocks, verified;
   try {
-    if (part === "lc2") {
+    if (part === "lc1") {
+      const items = await part1Items(photos, area);
+      verified = true;
+      blocks = items.map((it, i) => buildLcBlock("part1", it, { startNo: i + 1, subtitles: db.settings.subtitles }));
+    } else if (part === "lc2") {
       const res = await api("/api/lc/part2", { count, level: db.settings.level });
       verified = res.verified;
       blocks = res.items.map((it, i) => buildLcBlock("part2", it, { startNo: i + 1, subtitles: db.settings.subtitles }));
@@ -111,7 +131,7 @@ export async function generateLC(area, part, count, { again, home } = {}) {
       let no = 1;
       blocks = res.sets.map((t) => { const b = buildLcBlock("talk", t, { startNo: no, subtitles: db.settings.subtitles }); no += b.count; return b; });
     }
-  } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home }), home); return; }
+  } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home, photos }), home); return; }
 
   area.innerHTML = `<div class="card qset">
     <div class="qset-head">${verifiedBadge(verified)}<span class="tag">${PART_LABEL[part]}</span><span class="grow"></span>
@@ -126,7 +146,7 @@ export async function generateLC(area, part, count, { again, home } = {}) {
   count_();
   root.addEventListener("change", count_);
   $("#subToggle", root).onchange = (e) => { db.settings.subtitles = e.target.checked; save(); blocks.forEach((b) => b.setSubs(e.target.checked)); };
-  segmented($("#rateSeg", root), [["0.8", "0.8×"], ["0.9", "0.9×"], ["1", "1.0×"], ["1.1", "1.1×"]], String(db.settings.rate), (v) => { db.settings.rate = +v; save(); });
+  segmented($("#rateSeg", root), [["0.8", "0.8×"], ["0.9", "0.9×"], ["1", "1.0×"], ["1.1", "1.1×"], ["1.2", "1.2×"]], String(Math.round(db.settings.rate * 10) / 10), (v) => { db.settings.rate = +v; db.lcRecent = []; save(); });
   $(".submit", root).onclick = () => {
     if (!blocks.every((b) => b.answered())) return toast("모든 문제에 답해 주세요");
     stopSpeaking();
@@ -137,6 +157,75 @@ export async function generateLC(area, part, count, { again, home } = {}) {
     $("#lcAgain", foot)?.addEventListener("click", again);
     $("#lcHome", foot)?.addEventListener("click", home);
     if (ok === results.length && ok >= 3) logActivity("perfect");
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 📷 Part 1 사진 묘사: 샘플 사진(무료 사진 서비스) 또는 내 사진으로 문제를 만든다
+// ---------------------------------------------------------------------------
+const SAMPLE_URL = (seed) => `https://picsum.photos/seed/${seed}/960/640`;
+
+/** 이미지를 긴 변 1024px JPEG로 줄인다 (전송량 · 무료 한도 절약) */
+async function toJpeg(blob) {
+  const bmp = await createImageBitmap(blob);
+  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+  canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const url = canvas.toDataURL("image/jpeg", 0.85);
+  return { url, b64: url.split(",")[1], mime: "image/jpeg" };
+}
+
+async function samplePhoto() {
+  const res = await fetch(SAMPLE_URL(Math.random().toString(36).slice(2, 10)));
+  if (!res.ok) throw new Error("샘플 사진을 불러오지 못했어요. 인터넷 연결을 확인하세요.");
+  return toJpeg(await res.blob());
+}
+
+/** photos: [{ file } | { sample: true }] → 검증된 문제 목록. 샘플은 애매하면 다른 사진으로 최대 2번 바꾼다 */
+async function part1Items(photos, area) {
+  let done = 0;
+  const label = () => { const h = $(".loading-card .hint", area); if (h) h.textContent = `${done} / ${photos.length}장 완료`; };
+  const one = async (p) => {
+    for (let attempt = 0; attempt < (p.sample ? 3 : 1); attempt++) {
+      const img = p.sample ? await samplePhoto() : await toJpeg(p.file);
+      try {
+        const item = await api("/api/lc/part1", { image: img.b64, mime: img.mime, level: db.settings.level });
+        done++; label();
+        return { ...item, photoUrl: img.url };
+      } catch (e) {
+        if (!p.sample || attempt === 2 || !/애매|502|혼잡/.test(e.message)) throw e;
+      }
+    }
+  };
+  // 무료 한도를 생각해 두 장씩 동시에 만든다
+  const out = [];
+  for (let i = 0; i < photos.length; i += 2) {
+    const batch = await Promise.allSettled(photos.slice(i, i + 2).map(one));
+    batch.forEach((r) => r.status === "fulfilled" && out.push(r.value));
+    if (!out.length && i + 2 >= photos.length) throw batch.find((r) => r.status === "rejected").reason;
+  }
+  if (!out.length) throw new Error("문제를 만들지 못했어요. 다시 시도하세요.");
+  if (out.length < photos.length) toast(`${photos.length - out.length}장은 정답이 애매해서 뺐어요`);
+  return out;
+}
+
+function part1Picker(area, count, opts) {
+  area.innerHTML = `<div class="card p1-pick">
+    <div class="p1-hero">${icon("camera")}</div>
+    <h3>Part 1 · 사진 묘사</h3>
+    <p class="hint">사진을 보고 네 문장을 들은 뒤, 사진을 맞게 설명한 문장을 골라요. AI가 사진을 직접 보고 문제를 만들고, 다른 AI 호출이 같은 사진으로 정답을 한 번 더 확인해요.</p>
+    <div class="row center wrap">
+      <button class="primary" id="p1Sample">${icon("sparkles")}샘플 사진으로 ${count}문제</button>
+      <label class="btn" for="p1File">${icon("upload")}내 사진으로 만들기</label>
+      <input type="file" id="p1File" accept="image/*" multiple class="hidden">
+    </div>
+    <p class="hint small">샘플 사진은 무료 사진 서비스(picsum.photos)에서 무작위로 가져와요. 내 사진은 문제를 만들 때만 Gemini로 보내고 저장하지 않아요. 얼굴·개인 정보가 보이는 사진은 피하세요.</p>
+  </div>`;
+  $("#p1Sample", area).onclick = () => generateLC(area, "lc1", count, { ...opts, photos: Array.from({ length: count }, () => ({ sample: true })) });
+  $("#p1File", area).onchange = (e) => {
+    const files = [...e.target.files].filter((f) => f.type.startsWith("image/")).slice(0, 5);
+    if (!files.length) return toast("사진 파일을 골라 주세요");
+    generateLC(area, "lc1", files.length, { ...opts, photos: files.map((file) => ({ file })) });
   };
 }
 

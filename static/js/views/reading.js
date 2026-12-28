@@ -2,8 +2,10 @@
 import { db, logActivity } from "../core/store.js";
 import { $, $$, esc, icon, shuffle } from "../core/dom.js";
 import { api } from "../core/api.js";
-import { register } from "../core/router.js";
-import { pageHead, segmented, showError, loadingCard, busy, toast } from "../core/ui.js";
+import { register, go } from "../core/router.js";
+import { renderWriting } from "./writing.js";
+import { matchLesson } from "../data/grammar.js";
+import { pageHead, tabsHtml, showTab, segmented, showError, loadingCard, busy, toast } from "../core/ui.js";
 import { addWord, todaysWords } from "../core/srs.js";
 
 const SAMPLES = [
@@ -14,14 +16,16 @@ const SAMPLES = [
 ];
 const ROLES = { subject: "주어", verb: "동사", object: "목적어", complement: "보어", modifier: "수식어", connector: "연결어" };
 const KINDS = { article: "기사", email: "이메일", notice: "공지", story: "이야기" };
-let sec, kind = "article";
+let sec, kind = "article", tab = "read";
 
 register("reading", {
-  title: "해석",
+  title: "읽기 · 쓰기",
   init(el) {
     sec = el;
     el.innerHTML = `
-      ${pageHead("영문 해석", "문장을 의미 단위로 끊어 읽고, 직독직해와 문법 포인트까지 한 번에 봐요.")}
+      ${pageHead("읽기 · 쓰기", "영문을 끊어 읽고 직독직해하거나, 직접 영어로 쓰고 AI 첨삭을 받아요.")}
+      ${tabsHtml([["read", "해석"], ["write", "영작"]])}
+      <div data-panel="read">
       <div class="card">
         <div class="row between wrap">
           <div class="row wrap"><div id="kindSeg"></div><button id="passageBtn">${icon("wand")}오늘의 단어로 지문 만들기</button></div>
@@ -40,36 +44,65 @@ register("reading", {
         <div class="row end"><button class="primary" id="gradeBtn">채점하기</button></div>
         <div id="gradeResult"></div>
       </div>
-      <div id="analysis"></div>`;
+      <div id="analysis"></div>
+      </div>
+      <div data-panel="write"><div id="writeBox"></div></div>`;
+    $$(".tabs [data-tab]", el).forEach((b) => (b.onclick = () => go("reading", b.dataset.tab)));
     segmented($("#kindSeg", el), Object.entries(KINDS), kind, (v) => (kind = v));
     const text = $("#readText", el);
     text.oninput = () => ($("#charCount", el).textContent = `${text.value.length} / 2000자`);
-    $("#sampleBtn", el).onclick = () => { text.value = SAMPLES[Math.floor(Math.random() * SAMPLES.length)]; text.oninput(); $("#passageTitle", el).classList.add("hidden"); };
+    $("#sampleBtn", el).onclick = () => { lessonFocus = null; text.value = SAMPLES[Math.floor(Math.random() * SAMPLES.length)]; text.oninput(); $("#passageTitle", el).classList.add("hidden"); };
     $("#passageBtn", el).onclick = makePassage;
     $("#tryBtn", el).onclick = () => { $("#translateBox", el).classList.toggle("hidden"); $("#myTranslation", el).focus(); };
     $("#analyzeBtn", el).onclick = analyze;
     $("#gradeBtn", el).onclick = grade;
   },
-  enter() {},
+  enter(t) {
+    tab = t || tab;
+    showTab(sec, tab);
+    if (tab === "write") renderWriting($("#writeBox", sec));
+  },
 });
 
+let lessonFocus = null; // 문법 레슨에서 만든 지문이면 그 레슨
+
+/** 문법 레슨 → 그 문법이 들어간 지문을 만들어 해석 화면으로 */
+export function grammarPassage(lesson) {
+  go("reading", "read");
+  return makePassage({ lesson });
+}
+
 /** 홈 코스에서 바로 지문을 만들 때 */
-export async function makePassage() {
+export async function makePassage({ lesson = null } = {}) {
   const btn = $("#passageBtn", sec);
   busy(btn, true, "만드는 중…");
+  if (lesson) $("#analysis", sec).innerHTML = loadingCard(`'${lesson.title}' 문법이 들어간 지문을 만드는 중…`, "보통 3~8초 걸려요");
   try {
-    const words = shuffle(todaysWords(8)).slice(0, 6);
-    const p = await api("/api/reading-passage", { words, level: db.settings.level, kind });
+    const words = lesson ? [] : shuffle(todaysWords(8)).slice(0, 6);
+    const grammar = lesson ? `${lesson.title} — ${lesson.summary}` : "";
+    const p = await api("/api/reading-passage", { words, level: db.settings.level, kind, grammar });
+    lessonFocus = lesson;
     $("#readText", sec).value = p.passage;
     $("#readText", sec).oninput();
     const t = $("#passageTitle", sec);
-    t.innerHTML = `${icon("book")}${esc(p.title)}${words.length ? `<span class="hint small">오늘의 단어 ${words.length}개 포함</span>` : ""}`;
+    t.innerHTML = `${icon("book")}${esc(p.title)}${words.length ? `<span class="hint small">오늘의 단어 ${words.length}개 포함</span>` : ""}`
+      + (lesson ? `<a class="badge badge-accent" href="#/grammar/${lesson.id}">문법 레슨 ${lesson.no} · ${esc(lesson.title)}</a>` : "");
     t.classList.remove("hidden");
+    if (lesson) {
+      $("#analysis", sec).innerHTML = `<div class="alert alert-info g-callout">${icon("sparkles")}<div>
+        <b>이 지문에서 '${esc(lesson.title)}'을(를) 찾아보세요.</b> ${esc(lesson.read.tip)}
+        <div class="hint small">먼저 [내가 먼저 해석하기]로 직접 해석해 보고, [구조 분석]으로 끊어 읽기와 핵심 문법을 확인하세요.</div></div></div>`;
+      $("#gradeResult", sec).innerHTML = "";
+      $("#myTranslation", sec).value = "";
+      return;
+    }
     $("#analysis", sec).innerHTML = "";
     $("#gradeResult", sec).innerHTML = "";
     $("#myTranslation", sec).value = "";
-  } catch (e) { toast(e.message, "bad"); }
-  finally { busy(btn, false); }
+  } catch (e) {
+    toast(e.message, "bad");
+    if (lesson) $("#analysis", sec).innerHTML = "";
+  } finally { busy(btn, false); }
 }
 
 async function analyze() {
@@ -94,7 +127,10 @@ async function analyze() {
         <div class="card"><h3>자연스러운 해석</h3><p class="reveal" tabindex="0" title="눌러서 보기">${esc(a.natural_translation)}</p><p class="hint small">먼저 스스로 해석해 본 뒤 눌러서 확인하세요</p></div>
       </div>
       <div class="grid-2">
-        <div class="card"><h3>핵심 문법</h3>${a.grammar_points.map((g) => `<div class="gp"><b>${esc(g.point)}</b><p>${esc(g.explanation_ko)}</p></div>`).join("")}</div>
+        <div class="card"><h3>핵심 문법</h3>${a.grammar_points.map((g) => {
+          const l = matchLesson(`${g.point} ${g.explanation_ko}`);
+          return `<div class="gp"><b>${esc(g.point)}</b><p>${esc(g.explanation_ko)}</p>${l ? `<a class="link small" href="#/grammar/${l.id}">${icon("book")}레슨 ${l.no} · ${esc(l.title)} 배우기</a>` : ""}</div>`;
+        }).join("")}${lessonFocus ? `<a class="btn sm g-back" href="#/grammar/${lessonFocus.id}">${icon("left")}'${esc(lessonFocus.title)}' 레슨으로 돌아가기</a>` : ""}</div>
         <div class="card"><h3>외울 단어</h3><div class="kw-list">${a.key_words.map((k, i) => `<div class="kw"><div><b>${esc(k.word)}</b><span>${esc(k.meaning_ko)}</span></div><button class="icon-btn sm" data-kw="${i}" title="단어장에 추가">${icon("plus")}</button></div>`).join("")}</div></div>
       </div>`;
     $(".reveal", out).onclick = (e) => e.currentTarget.classList.add("shown");

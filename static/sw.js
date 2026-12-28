@@ -1,7 +1,7 @@
 // English Hub 서비스 워커
 // - 화면 파일(HTML·CSS·JS·아이콘)은 "네트워크 우선, 실패하면 캐시"로 내보내 항상 최신을 쓰되 오프라인에서도 열리게 한다.
 // - /api 요청은 AI 응답이라 절대 캐시하지 않는다.
-const CACHE = "english-hub-v3.1";
+const CACHE = "english-hub-v3.3";
 const SHELL = ["/", "/static/css/app.css", "/static/css/views.css", "/static/js/main.js", "/manifest.webmanifest", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -11,7 +11,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== STATE_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -40,5 +40,43 @@ self.addEventListener("fetch", (e) => {
       if (e.request.mode === "navigate") return cache.match("/");
       throw new Error("offline");
     }
+  })());
+});
+
+// ---------------------------------------------------------------------------
+// 🔔 학습 알림 (설치한 앱의 Periodic Background Sync). 상태는 페이지가 Cache Storage에 복사해 둔다.
+// ---------------------------------------------------------------------------
+const STATE_CACHE = "english-hub-state";
+const STATE_URL = "/__remind-state";
+const localDay = (d = new Date()) => d.toLocaleDateString("sv-SE");
+
+async function remindIfNeeded() {
+  const cache = await caches.open(STATE_CACHE);
+  const res = await cache.match(STATE_URL);
+  if (!res) return;
+  const st = await res.json();
+  const now = new Date(), day = localDay(now);
+  const [h, m] = (st.time || "20:00").split(":").map(Number);
+  if (!st.on || st.last === day || st.studied === day || now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
+  await self.registration.showNotification(st.title || "English Hub", {
+    body: st.body || "오늘 공부를 아직 안 했어요.", tag: "study-reminder",
+    icon: "/static/icons/icon-192.png", badge: "/static/icons/icon-192.png", data: { url: "/#/home" },
+  });
+  st.last = day;
+  await cache.put(STATE_URL, new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
+}
+
+self.addEventListener("periodicsync", (e) => {
+  if (e.tag === "study-reminder") e.waitUntil(remindIfNeeded());
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = e.notification.data?.url || "/";
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) { await win.focus(); return win.navigate(url).catch(() => {}); }
+    return self.clients.openWindow(url);
   })());
 });
