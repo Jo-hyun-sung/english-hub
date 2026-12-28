@@ -3,10 +3,11 @@
 import { db, save, today, logActivity } from "../core/store.js";
 import { $, $$, esc, icon, shuffle, ABCD } from "../core/dom.js";
 import { api } from "../core/api.js";
-import { toast, errorBox, loadingCard, segmented, empty } from "../core/ui.js";
+import { toast, showError, loadingCard, segmented, empty } from "../core/ui.js";
 import { speak, speakLines, stopSpeaking } from "../core/speech.js";
 import { gainXP } from "../core/progress.js";
 import { todaysWords } from "../core/srs.js";
+import { diffWords } from "../core/textdiff.js";
 import { uid, questionHtml, picked, markQuestion, recordToeic, addReportLink, verifiedBadge, scoreLine, PART_LABEL } from "./questions.js";
 
 const part2Lines = (it) => [
@@ -95,7 +96,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles 
 }
 
 /** LC 연습 문제 만들기 (토익 > 연습) */
-export async function generateLC(area, part, count, { again } = {}) {
+export async function generateLC(area, part, count, { again, home } = {}) {
   stopSpeaking();
   area.innerHTML = loadingCard("듣기 대본과 문제를 만들고 정답을 검증하는 중…", "보통 5~15초 걸려요");
   let blocks, verified;
@@ -110,7 +111,7 @@ export async function generateLC(area, part, count, { again } = {}) {
       let no = 1;
       blocks = res.sets.map((t) => { const b = buildLcBlock("talk", t, { startNo: no, subtitles: db.settings.subtitles }); no += b.count; return b; });
     }
-  } catch (e) { area.innerHTML = errorBox(e); return; }
+  } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home }), home); return; }
 
   area.innerHTML = `<div class="card qset">
     <div class="qset-head">${verifiedBadge(verified)}<span class="tag">${PART_LABEL[part]}</span><span class="grow"></span>
@@ -132,8 +133,9 @@ export async function generateLC(area, part, count, { again } = {}) {
     const results = blocks.flatMap((b) => b.grade());
     const ok = results.filter((r) => r.ok).length;
     const foot = $(".qset-foot", root);
-    foot.innerHTML = `${scoreLine(ok, results.length)}<span class="grow"></span>${again ? `<button class="primary" id="lcAgain">${icon("repeat")}새 문제</button>` : ""}`;
+    foot.innerHTML = `${scoreLine(ok, results.length)}<span class="grow"></span>${home ? `<button id="lcHome">${icon("left")}파트 선택</button>` : ""}${again ? `<button class="primary" id="lcAgain">${icon("repeat")}새 문제</button>` : ""}`;
     $("#lcAgain", foot)?.addEventListener("click", again);
+    $("#lcHome", foot)?.addEventListener("click", home);
     if (ok === results.length && ok >= 3) logActivity("perfect");
   };
 }
@@ -141,25 +143,6 @@ export async function generateLC(area, part, count, { again } = {}) {
 // ---------------------------------------------------------------------------
 // ✍️ 받아쓰기
 // ---------------------------------------------------------------------------
-const normWords = (s) => s.toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
-
-/** 정답과 입력을 LCS로 맞춰 맞은/빠진/잘못 쓴 단어를 표시한다 */
-export function diffWords(target, typed) {
-  const a = normWords(target), b = normWords(typed);
-  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--)
-    for (let j = b.length - 1; j >= 0; j--)
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const out = [];
-  let i = 0, j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) { out.push({ t: "ok", w: a[i] }); i++; j++; }
-    else if (j < b.length && (i >= a.length || dp[i][j + 1] >= dp[i + 1][j])) { out.push({ t: "extra", w: b[j] }); j++; }
-    else { out.push({ t: "miss", w: a[i] }); i++; }
-  }
-  return { parts: out, score: a.length ? Math.round((dp[0][0] / a.length) * 100) : 0 };
-}
-
 let dict = null;
 
 export function renderDictationIntro(box) {
@@ -181,7 +164,7 @@ async function startDictation(box, count) {
     dict = { items: res.sentences, i: 0, scores: [], count };
     renderDictation(box);
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    showError(box, e, () => startDictation(box, count), () => renderDictationIntro(box));
   }
 }
 

@@ -29,7 +29,7 @@ export function schedule(w, q) {
   if (q < 3) return { reps: 0, interval: 0, ease: w.ease, due: Date.now() + 60_000 };
   const reps = w.reps + 1;
   let interval = reps === 1 ? 1 : reps === 2 ? 3 : Math.round(w.interval * w.ease);
-  if (q === 5) interval = Math.round(interval * 1.3) || 2;
+  if (q === 5) interval = Math.max(interval + 1, Math.round(interval * 1.3)); // "쉬움"은 항상 "알아요"보다 길게
   const ease = Math.max(1.3, w.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
   return { reps, interval, ease, due: Date.now() + interval * DAY };
 }

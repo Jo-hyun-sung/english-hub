@@ -1,10 +1,21 @@
 // 서버 API 호출
-export async function api(path, body) {
-  const res = await fetch(path, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
+
+/** fetch 자체가 실패하면(오프라인 · 서버 꺼짐) 이해하기 쉬운 메시지로 바꾼다 */
+async function post(path, body) {
+  let res;
+  try {
+    res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error(navigator.onLine === false
+      ? "인터넷 연결이 끊겼어요. 연결되면 다시 시도해 주세요."
+      : "서버에 연결할 수 없어요. start.bat 창이 켜져 있는지 확인해 주세요.");
+  }
   if (!res.ok) throw new Error(await errorText(res));
-  return res.json();
+  return res;
+}
+
+export async function api(path, body) {
+  return (await post(path, body)).json();
 }
 
 async function errorText(res) {
@@ -18,10 +29,7 @@ async function errorText(res) {
 
 /** 텍스트 스트림을 받으면서 onText(지금까지의 전체 텍스트)를 부른다 */
 export async function stream(path, body, onText) {
-  const res = await fetch(path, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(await errorText(res));
+  const res = await post(path, body);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let text = "";

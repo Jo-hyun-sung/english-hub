@@ -1,11 +1,11 @@
 """🗣️ 회화: 롤플레이 대화(스트리밍) + 문장 교정"""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from google.genai import types
 
 from app import llm, prompts
-from app.schemas import ChatRequest, Correction, CorrectRequest
+from app.schemas import ChatRequest, ChatReview, ChatReviewRequest, Correction, CorrectRequest
 
 router = APIRouter(prefix="/api", tags=["conversation"])
 
@@ -31,3 +31,21 @@ async def correct(req: CorrectRequest):
         f"Conversation context: {req.context or '(none)'}\nLearner's sentence: {req.sentence}",
         Correction,
     )
+
+
+@router.post("/chat-review", response_model=ChatReview)
+async def chat_review(req: ChatReviewRequest):
+    if not any(m.role == "user" for m in req.messages):
+        raise HTTPException(422, "학습자가 말한 문장이 없어요.")
+    transcript = "\n".join(f"{'LEARNER' if m.role == 'user' else 'PARTNER'}: {m.content}" for m in req.messages)
+    review = await llm.ask_json(
+        prompts.CHAT_REVIEW_SYSTEM,
+        f"Situation: {req.scenario}\nLevel: {req.level}\n"
+        f"Target words: {', '.join(req.target_words[:10]) or '(none)'}\n\nConversation:\n{transcript}",
+        ChatReview,
+        thinking="LOW",
+    )
+    # 목표 단어는 모델 판단 대신 실제 문장에서 다시 확인한다
+    said = " ".join(m.content.lower() for m in req.messages if m.role == "user")
+    review.words_used = [w for w in req.target_words if w.lower() in said]
+    return review

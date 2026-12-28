@@ -99,3 +99,28 @@ def test_gemini_errors_become_korean_messages():
     e = errors.APIError(503, {"error": {"message": "overloaded", "status": "UNAVAILABLE"}})
     assert llm.to_http(e).status_code == 503
     assert llm._retryable(e)
+
+
+def _review(**kw):
+    base = {"score": 72, "summary_ko": "좋아요", "strengths_ko": ["자연스러운 인사"],
+            "fixes": [{"original": "a ice", "better": "an iced", "point_ko": "관사"}],
+            "next_expressions": ["Could I get...?"], "words_used": ["hallucinated"]}
+    return base | kw
+
+
+def test_chat_review_recomputes_target_words(client, fake):
+    fake.on("ChatReview", _review())
+    r = client.post("/api/chat-review", json={
+        "scenario": "cafe", "target_words": ["allocate", "budget"],
+        "messages": [{"role": "assistant", "content": "Hi! What can I get you?"},
+                     {"role": "user", "content": "We need to Allocate more time, a ice latte please."}]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["words_used"] == ["allocate"]  # 모델이 말한 단어가 아니라 실제로 쓴 단어
+    assert "LEARNER: We need to" in fake.calls[0][1]
+
+
+def test_chat_review_requires_learner_lines(client, fake):
+    r = client.post("/api/chat-review", json={"scenario": "cafe", "messages": [
+        {"role": "assistant", "content": "Hi"}, {"role": "assistant", "content": "Hello?"}]})
+    assert r.status_code == 422 and not fake.calls

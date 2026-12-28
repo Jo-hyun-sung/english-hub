@@ -34,3 +34,18 @@ health().then((h) => {
       : "<code>start.bat</code>으로 서버를 실행했는지 확인하세요."}</div>`;
   b.classList.remove("hidden");
 });
+
+// 오프라인 안내
+const syncOnline = () => $("#offlineBanner").classList.toggle("hidden", navigator.onLine);
+addEventListener("online", syncOnline);
+addEventListener("offline", syncOnline);
+syncOnline();
+
+// 설치 버튼(설정 화면)에서 쓰도록 설치 요청 이벤트를 보관해 둔다
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.installPrompt = e; emit("installable"); });
+addEventListener("appinstalled", () => { window.installPrompt = null; emit("installable"); });
+
+// 앱 설치(PWA)와 오프라인 실행. 개발 중 캐시 문제를 피하려고 localhost에서도 네트워크 우선 전략을 쓴다.
+if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname))) {
+  navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("서비스 워커 등록 실패", e));
+}

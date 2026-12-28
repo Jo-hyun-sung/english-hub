@@ -14,7 +14,7 @@ from app.routers import conversation, reading, toeic, vocabulary
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="English Hub", version="3.0.0",
+app = FastAPI(title="English Hub", version="3.1.0",
               description="토익 · 회화 · 영문 해석 · 단어를 AI로 공부하는 웹 앱")
 for r in (conversation.router, reading.router, toeic.router, vocabulary.router):
     app.include_router(r)
@@ -32,3 +32,15 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/", include_in_schema=False)
 async def index():
     return FileResponse(STATIC / "index.html")
+
+
+# PWA: 서비스 워커는 사이트 전체(/)를 다루도록 루트 경로에서 내보낸다
+@app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+async def manifest():
+    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")

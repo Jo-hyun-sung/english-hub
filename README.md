@@ -1,5 +1,12 @@
 # English Hub
 
+[![CI](https://github.com/Jo-hyun-sung/english-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Jo-hyun-sung/english-hub/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google%20Gemini-free%20tier-4285F4?logo=google&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 **AI와 함께 토익 · 회화 · 영문 해석 · 단어를 매일 공부하는 웹 앱**
 
 하루 학습 코스 하나만 따라가면 단어 → 복습 → 토익 RC/LC → 회화(또는 해석)를 끝낼 수 있게 설계했습니다. 문제와 대화는 Google Gemini(무료 티어)로 만들고, AI가 만든 문제는 **다른 AI 호출이 직접 풀어 보고 정답이 맞을 때만** 보여 줍니다.
@@ -25,9 +32,13 @@
   - 레벨 테스트 · 미니 모의고사: 타이머, 예상 점수, 파트별 분석, 목표에 맞춘 학습량 추천
   - 오답 노트, 약점 유형 보스전
 - **회화**: 상황별 롤플레이(스트리밍 응답), 🎤 음성 입력, 보낸 문장 자동 교정, 오늘의 단어 미션, 대화 기록, 표현 노트
+  - **대화 리포트**: 대화를 끝내면 점수, 잘한 점, 고쳐 말할 문장, 다음에 써 볼 표현을 정리해 줘요. 미션 단어 사용 여부는 AI 판단이 아니라 실제 문장에서 다시 확인해요.
+  - **🎤 따라 말하기(쉐도잉)**: 리포트, 표현 노트, 단어 카드 예문을 말하면 음성 인식 결과를 단어 단위로 비교해 점수를 매겨요.
 - **해석**: 끊어 읽기와 문장 성분 색 표시, 직독직해, 문법 포인트, 내 해석 AI 채점, 오늘의 단어로 지문 만들기
-- **기록**: 지난주 대비 KPI, 7일 공부 시간, 12주 학습 잔디, 유형별 정답률과 약점 바로 연습, 점수 추이, 배지 18개
+- **기록**: 지난주 대비 KPI, 7일 공부 시간, 1년 학습 잔디, 유형별 정답률과 약점 바로 연습, 점수 추이, 배지 18개
 - **어디서나**: 화면의 영어 단어를 더블클릭하면 뜻 찾기 → 단어장 저장. 라이트/다크/시스템 테마, 모바일 하단 탭, 키보드 단축키
+- **앱 설치(PWA)**: 바탕화면이나 홈 화면에 설치할 수 있어요. 서비스 워커가 화면 파일을 캐시해서 오프라인에서도 단어 복습과 기록을 볼 수 있어요(AI 응답은 캐시하지 않음).
+- **오류에 강하게**: Gemini가 혼잡하면 다른 모델로 자동 대체하고, 그래도 실패하면 [다시 시도] 버튼을 보여 줘요. 오프라인이 되면 안내 배너가 떠요.
 
 ## 구조
 
@@ -46,9 +57,11 @@ english-hub/
 │  ├─ css/views.css          화면별 스타일
 │  └─ js/
 │     ├─ main.js             시작점
-│     ├─ core/               store(localStorage) · router(#/view/tab) · api · ui · speech · srs · progress · charts · icons
+│     ├─ core/               store(localStorage) · router(#/view/tab) · api · ui · speech · srs · textdiff · shadow · progress · charts · icons
 │     └─ views/              home · words · toeic(+questions, listening, exam, boss) · speaking · reading · records · settings · lookup
-├─ tests/                    pytest (가짜 LLM으로 API 계약 검증)
+│  ├─ sw.js · manifest.webmanifest · icons/   PWA
+├─ tests/                    pytest(가짜 LLM으로 API 계약 검증) · tests/js(프론트 순수 로직 node:test)
+├─ .github/workflows/ci.yml  push마다 백엔드·프론트 테스트 자동 실행
 └─ scripts/check_models.py   사용 가능한 Gemini 모델 목록
 ```
 
@@ -72,7 +85,7 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 
 - **백엔드**: Python 3.13, FastAPI, google-genai, pydantic, uv
 - **프론트엔드**: Vanilla JS (ES 모듈, 빌드 단계 없음), SVG 차트·아이콘 직접 구현, Web Speech API(TTS/STT), Pretendard
-- **테스트**: pytest + httpx(백엔드 12개), Playwright로 실제 브라우저 E2E 확인
+- **테스트**: pytest + httpx(백엔드 14개), node:test(프론트 로직 8개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
 
 ## 실행
 
@@ -89,17 +102,25 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 ## 테스트
 
 ```bash
-uv run pytest
+uv run pytest                          # 백엔드
+node --test tests/js/*.test.mjs        # 프론트엔드 순수 로직 (Node 22+)
 ```
 
-실제 API를 부르지 않고 가짜 LLM으로 다음을 확인합니다.
-- 각 엔드포인트의 응답 형태
-- 정답 검증에서 문제를 버리는 로직
-- 오류 코드 변환과 입력 검증(422)
-- 스트리밍 응답
+- **백엔드**: 실제 API를 부르지 않고 가짜 LLM으로 확인합니다.
+  - 각 엔드포인트의 응답 형태
+  - 정답 검증에서 문제를 버리는 로직
+  - 대화 리포트의 미션 단어 재확인
+  - 오류 코드 변환, 입력 검증(422), 스트리밍 응답
+- **프론트엔드**: 받아쓰기·따라 말하기 채점(LCS 단어 비교)과 간격 반복 일정 계산을 확인합니다.
+  - 이 테스트에서 '쉬움'과 '알아요'의 첫 복습 간격이 같던 버그를 찾아 고쳤습니다.
+- push할 때마다 GitHub Actions가 두 테스트와 모든 JS 모듈 문법 검사를 실행합니다.
 
 ## 데이터와 개인정보
 
 - 학습 기록은 **브라우저 localStorage에만** 저장되고 서버에는 저장하지 않습니다. 설정에서 백업 파일(JSON)로 내보내거나 불러올 수 있습니다.
 - API 키는 서버의 환경 변수에만 있고 브라우저로 보내지 않습니다.
 - Gemini 무료 티어에서는 입력한 내용이 Google 서비스 개선에 쓰일 수 있으니 개인정보는 입력하지 마세요.
+
+## 라이선스
+
+MIT

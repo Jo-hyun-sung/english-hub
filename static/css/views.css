@@ -507,3 +507,37 @@ details[open] > summary .chev { transform: rotate(90deg); }
   .set-row { flex-direction: column; align-items: flex-start; }
 }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- 따라 말하기 ---------- */
+.shadow { margin-top: 10px; }
+.shadow-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.shadow-btns .listening { background: var(--bad); border-color: var(--bad); color: #fff; animation: micPulse 1.2s infinite; }
+.shadow-res:not(:empty) { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.shadow-score { font-size: 13.5px; margin-bottom: 2px; }
+.shadow-score.good b { color: var(--good); }
+.shadow-score.mid b { color: var(--warn); }
+.shadow-score.low b { color: var(--bad); }
+.diff.small { font-size: 15px; line-height: 1.7; margin: 2px 0; }
+
+/* ---------- 대화 리포트 ---------- */
+.report { padding: 26px; }
+.report-head { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; }
+.report-head h2 { margin: 2px 0 6px; }
+.report-sum { color: var(--text-2); margin: 0; }
+.report-grid { padding: 18px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.report-grid h3, .rv-h { margin-bottom: 10px; }
+.rv-h { margin-top: 22px; }
+.rv-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.rv-item { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.rv-item .note-right { margin: 2px 0 6px; }
+.rv-item .row { margin: 0; }
+.rv-expr { font-size: 15.5px; }
+.log-review { display: flex; gap: 10px; align-items: flex-start; margin: 0 20px 4px; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; color: var(--text-2); }
+.log-review .score-pct { flex-shrink: 0; }
+details.log summary .badge { margin-left: -4px; }
+@media (max-width: 720px) {
+  .report { padding: 18px; }
+  .report-head { flex-direction: column; text-align: center; }
+  .rv-list { grid-template-columns: 1fr; }
+}
+.quiz-left { margin-top: 10px; }

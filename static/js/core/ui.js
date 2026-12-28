@@ -15,6 +15,15 @@ export const loadingCard = (msg, sub = "") =>
 export const errorBox = (e) =>
   `<div class="alert alert-bad">${icon("alert")}<div>${esc(e?.message || e)}</div></div>`;
 
+/** 오류 안내 + [다시 시도] 버튼. 서버 혼잡(503)처럼 잠깐 뒤 다시 하면 되는 경우가 많다 */
+export function showError(box, e, retry, back) {
+  box.innerHTML = `<div class="alert alert-bad err-retry">${icon("alert")}<div class="grow">${esc(e?.message || e)}</div>
+    ${back ? `<button class="sm ghost" data-err="back">${icon("left")}돌아가기</button>` : ""}
+    ${retry ? `<button class="sm" data-err="retry">${icon("repeat")}다시 시도</button>` : ""}</div>`;
+  box.querySelector('[data-err="retry"]')?.addEventListener("click", retry);
+  box.querySelector('[data-err="back"]')?.addEventListener("click", back);
+}
+
 /** 버튼을 '작업 중' 상태로 바꿨다가 되돌린다 */
 export function busy(btn, on, label = "") {
   if (!btn) return;
@@ -111,4 +120,4 @@ export function applyTheme(theme) {
   const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
-matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyTheme());
+globalThis.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyTheme());

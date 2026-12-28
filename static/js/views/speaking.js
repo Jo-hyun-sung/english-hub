@@ -3,10 +3,11 @@ import { db, save, logActivity, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shuffle, h } from "../core/dom.js";
 import { api, stream } from "../core/api.js";
 import { register, go } from "../core/router.js";
-import { pageHead, tabsHtml, showTab, segmented, empty, celebrate, toast } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, segmented, empty, celebrate, toast, loadingCard, showError } from "../core/ui.js";
 import { speak, stopSpeaking, listen, canListen, micAllowed } from "../core/speech.js";
 import { gainXP } from "../core/progress.js";
 import { todaysWords } from "../core/srs.js";
+import { mountShadow } from "../core/shadow.js";
 
 const SCENARIOS = [
   ["cafe", "☕", "카페 주문", "ordering coffee at a cafe (you are the barista)"],
@@ -122,7 +123,7 @@ function renderChat() {
     if (m.role === "user") { const f = chat.fixes.find((x) => x.original === m.content); if (f) fixNote(b, f); }
   }
   renderMission();
-  $("#endChat", box).onclick = () => { saveChat(); recog?.stop(); stopSpeaking(); chat = null; renderTalk(); };
+  $("#endChat", box).onclick = endChat;
   $("#chatForm", box).onsubmit = (e) => { e.preventDefault(); send($("#chatInput", box).value); };
   $("#micBtn", box).onclick = toggleMic;
   if (!canListen() || !micAllowed()) $("#micBtn", box).classList.add("hidden");
@@ -211,11 +212,89 @@ async function send(text) {
   reply();
 }
 
-function saveChat() {
-  if (!chat || chat.messages.length < 2) return;
-  const rec = { id: chat.id, date: Date.now(), label: `${chat.emoji} ${chat.label}`, messages: chat.messages, fixes: chat.fixes };
-  db.chats = [rec, ...db.chats.filter((c) => c.id !== chat.id)].slice(0, 30);
+function saveChat(c = chat) {
+  if (!c || c.messages.length < 2) return null;
+  const old = db.chats.find((x) => x.id === c.id);
+  const rec = { id: c.id, date: Date.now(), label: `${c.emoji} ${c.label}`, messages: c.messages, fixes: c.fixes, review: old?.review };
+  db.chats = [rec, ...db.chats.filter((x) => x.id !== c.id)].slice(0, 30);
   save();
+  return rec;
+}
+
+// ---------------------------------------------------------------------------
+// 대화 리포트: 대화를 끝내면 AI가 전체 대화를 돌아본다
+// ---------------------------------------------------------------------------
+async function endChat() {
+  recog?.stop();
+  stopSpeaking();
+  const c = chat;
+  chat = null;
+  const lines = c.messages.filter((m) => m.role === "user").length;
+  const rec = saveChat(c);
+  if (!rec || !lines) return renderTalk();
+  const box = $("#talkBox", sec);
+  box.innerHTML = `<div class="card">${loadingCard("대화를 돌아보는 중…", `내가 말한 ${lines}문장을 분석하고 있어요`)}</div>`;
+  try {
+    const review = await api("/api/chat-review", {
+      scenario: c.scenario, level: c.level, messages: c.messages.slice(-60), target_words: c.target_words,
+    });
+    rec.review = review;
+    save();
+    gainXP(5 + Math.round(review.score / 10), "대화 리포트");
+    renderReport(box, c, review);
+  } catch (e) {
+    showError(box, e, () => { chat = c; endChat(); }, renderTalk);
+  }
+}
+
+function addExpression(text, scene) {
+  if (db.expressions.some((x) => x.corrected === text)) return false;
+  db.expressions.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), original: "", corrected: text,
+    explanation_ko: "대화 리포트에서 추천받은 표현", alternatives: [], scene, date: Date.now() });
+  save();
+  return true;
+}
+
+function renderReport(box, c, r) {
+  const lines = c.messages.filter((m) => m.role === "user").length;
+  const fixed = c.fixes.filter((f) => !f.is_natural).length;
+  box.innerHTML = `<div class="card report">
+    <div class="report-head">
+      <div class="score-ring" style="--p:${r.score}"><b>${r.score}</b><small>점</small></div>
+      <div class="grow"><p class="eyebrow">${esc(c.emoji)} ${esc(c.label)} · ${lines}문장 · 교정 ${fixed}개</p><h2>대화 리포트</h2><p class="report-sum">${esc(r.summary_ko)}</p></div>
+    </div>
+    <div class="grid-2 report-grid">
+      <section><h3>${icon("sparkles")}잘한 점</h3><ul class="tips">${r.strengths_ko.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>
+      <section><h3>${icon("target")}미션 단어</h3>${c.target_words.length
+        ? `<div class="chips">${c.target_words.map((w) => `<span class="mchip ${r.words_used.includes(w) ? "ok" : ""}">${r.words_used.includes(w) ? icon("check") : ""}${esc(w)}</span>`).join("")}</div>
+           <p class="hint small">${r.words_used.length} / ${c.target_words.length}개를 대화에서 썼어요</p>`
+        : `<p class="hint">이번 대화는 미션 없이 진행했어요.</p>`}</section>
+    </div>
+    ${r.fixes.length ? `<h3 class="rv-h">${icon("pen")}고쳐 말해 보기</h3>
+      <div class="rv-list">${r.fixes.map((f, i) => `<div class="rv-item">
+        <div class="note-wrong">${esc(f.original)}</div>
+        <div class="note-right">${esc(f.better)}</div>
+        <span class="tag">${esc(f.point_ko)}</span>
+        <div data-rshadow="f${i}"></div></div>`).join("")}</div>` : ""}
+    <h3 class="rv-h">${icon("message")}다음에 써 볼 표현</h3>
+    <div class="rv-list">${r.next_expressions.map((x, i) => `<div class="rv-item">
+      <div class="row between"><b class="rv-expr">${esc(x)}</b><button class="sm ghost" data-addx="${i}">${icon("plus")}노트에 추가</button></div>
+      <div data-rshadow="x${i}"></div></div>`).join("")}</div>
+    <div class="row between wrap mt">
+      <button id="rvLogs">${icon("list")}대화 기록 보기</button>
+      <button class="primary" id="rvNew">${icon("repeat")}새 대화 시작</button>
+    </div>
+  </div>`;
+  r.fixes.forEach((f, i) => mountShadow($(`[data-rshadow="f${i}"]`, box), f.better));
+  r.next_expressions.forEach((x, i) => mountShadow($(`[data-rshadow="x${i}"]`, box), x));
+  $$("[data-addx]", box).forEach((b) => (b.onclick = () => {
+    const ok = addExpression(r.next_expressions[+b.dataset.addx], c.label);
+    b.disabled = true;
+    b.innerHTML = `${icon("check")}${ok ? "추가됨" : "이미 있어요"}`;
+  }));
+  $("#rvLogs", box).onclick = () => go("speaking", "logs");
+  $("#rvNew", box).onclick = renderTalk;
+  if (r.score >= 80) celebrate("🗣️", `대화 ${r.score}점!`, "자연스럽게 잘 이어 갔어요");
 }
 
 // 🎯 미션: 오늘의 단어를 대화에서 써 보기
@@ -262,7 +341,8 @@ function renderLogs() {
   if (!db.chats.length) { box.innerHTML = `<div class="card">${empty("message", "아직 저장된 대화가 없어요", "대화를 하면 자동으로 저장돼요 (최근 30개).")}</div>`; return; }
   box.innerHTML = db.chats.map((c, i) => `
     <details class="card log">
-      <summary><b>${esc(c.label)}</b><span class="hint">${new Date(c.date).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${c.messages.filter((m) => m.role === "user").length}문장 · 교정 ${c.fixes.filter((f) => !f.is_natural).length}개</span>${icon("chevron", "chev")}</summary>
+      <summary><b>${esc(c.label)}</b>${c.review ? `<span class="badge badge-accent">${c.review.score}점</span>` : ""}<span class="hint">${new Date(c.date).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${c.messages.filter((m) => m.role === "user").length}문장 · 교정 ${c.fixes.filter((f) => !f.is_natural).length}개</span>${icon("chevron", "chev")}</summary>
+      ${c.review ? `<div class="log-review"><span class="score-pct ${c.review.score >= 80 ? "good" : c.review.score < 60 ? "bad" : ""}">${c.review.score}점</span><span>${esc(c.review.summary_ko)}</span></div>` : ""}
       <div class="chat-log static">${c.messages.map((m) => {
         const f = m.role === "user" ? c.fixes.find((x) => x.original === m.content) : null;
         return `<div class="msg ${m.role === "user" ? "me" : "ai"}"><div class="bubble">${esc(m.content)}</div>${f && !f.is_natural ? `<div class="fix">${icon("pen")}<div><b>${esc(f.corrected)}</b><div>${esc(f.explanation_ko)}</div></div></div>` : ""}</div>`;
@@ -274,17 +354,23 @@ function renderLogs() {
 
 function renderNotes() {
   const box = $("#notesBox", sec);
-  if (!db.expressions.length) { box.innerHTML = `<div class="card">${empty("pen", "표현 노트가 비어 있어요", "회화에서 교정받은 문장이 자동으로 모여요. 틀린 문장 → 고친 문장을 소리 내어 따라 읽어 보세요.")}</div>`; return; }
-  box.innerHTML = `<p class="hint">교정받은 표현 ${db.expressions.length}개 · 고친 문장을 소리 내어 따라 읽고, 익혔으면 ‘외웠어요’를 눌러 주세요.</p>
+  if (!db.expressions.length) { box.innerHTML = `<div class="card">${empty("pen", "표현 노트가 비어 있어요", "회화에서 교정받은 문장이 자동으로 모여요. 🎤 따라 말하기로 고친 문장을 입에 붙여 보세요.")}</div>`; return; }
+  box.innerHTML = `<p class="hint">교정받은 표현 ${db.expressions.length}개 · 고친 문장을 🎤 따라 말하기로 연습하고, 익혔으면 ‘외웠어요’를 눌러 주세요.</p>
     <div class="notes-grid">${db.expressions.map((x) => `
       <div class="card note">
-        <div class="note-wrong">${esc(x.original)}</div>
-        <div class="note-right">${esc(x.corrected)}<button class="icon-btn sm" data-say="${esc(x.corrected)}">${icon("volume")}</button></div>
+        ${x.original ? `<div class="note-wrong">${esc(x.original)}</div>` : ""}
+        <div class="note-right">${esc(x.corrected)}</div>
         <p class="hint">${esc(x.explanation_ko)}</p>
+        <div data-nshadow="${esc(x.id)}"></div>
         ${x.alternatives?.length ? `<div class="alts">다른 표현 · ${x.alternatives.map(esc).join(" / ")}</div>` : ""}
         <div class="row between"><span class="hint small">${esc(x.scene || "")} · ${new Date(x.date).toLocaleDateString("ko-KR")}</span><button class="sm" data-done="${esc(x.id)}">${icon("check")}외웠어요</button></div>
       </div>`).join("")}</div>`;
-  $$("[data-say]", box).forEach((b) => (b.onclick = () => speak(b.dataset.say)));
+  for (const x of db.expressions) {
+    let rewarded = false;
+    mountShadow($(`[data-nshadow="${CSS.escape(x.id)}"]`, box), x.corrected, {
+      onScore: (sc) => { if (sc >= 90 && !rewarded) { rewarded = true; gainXP(2, "따라 말하기"); } },
+    });
+  }
   $$("[data-done]", box).forEach((b) => (b.onclick = () => {
     db.expressions = db.expressions.filter((x) => x.id !== b.dataset.done);
     save();

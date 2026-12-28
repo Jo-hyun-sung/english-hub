@@ -3,7 +3,7 @@ import { db, logActivity } from "../core/store.js";
 import { $, $$, esc, icon, shuffle } from "../core/dom.js";
 import { api } from "../core/api.js";
 import { register } from "../core/router.js";
-import { pageHead, segmented, errorBox, loadingCard, busy, toast } from "../core/ui.js";
+import { pageHead, segmented, showError, loadingCard, busy, toast } from "../core/ui.js";
 import { addWord, todaysWords } from "../core/srs.js";
 
 const SAMPLES = [
@@ -104,7 +104,7 @@ async function analyze() {
       b.disabled = true;
       b.innerHTML = icon("check");
     }));
-  } catch (e) { out.innerHTML = errorBox(e); }
+  } catch (e) { showError(out, e, analyze); }
   finally { busy(btn, false); }
 }
 
@@ -123,6 +123,6 @@ async function grade() {
       <div class="grow"><p>${esc(g.feedback_ko)}</p>
         ${g.mistakes.length ? `<ul class="mistakes">${g.mistakes.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
         <div class="explain"><b>모범 해석</b><div>${esc(g.model_translation)}</div></div></div></div>`;
-  } catch (e) { out.innerHTML = errorBox(e); }
+  } catch (e) { showError(out, e, grade); }
   finally { busy(btn, false); }
 }

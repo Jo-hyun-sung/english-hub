@@ -175,7 +175,8 @@ kbd {
 .topbar { display: none; }
 
 main { flex: 1; min-width: 0; padding: 32px 40px 80px; }
-#views, #aiBanner { max-width: 1080px; margin: 0 auto; }
+#views, #aiBanner, #offlineBanner { max-width: 1080px; margin: 0 auto; }
+#offlineBanner { margin-bottom: 20px; }
 #aiBanner { margin-bottom: 20px; }
 .view { display: none; animation: viewIn .25s var(--ease); }
 .view.active { display: block; }
@@ -488,3 +489,6 @@ dialog::backdrop { background: rgba(13, 15, 20, .45); backdrop-filter: blur(2px)
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.heatmap-wrap { overflow-x: auto; scrollbar-width: thin; direction: rtl; }
+.heatmap-wrap .heatmap { direction: ltr; }
+.err-retry { align-items: center; }

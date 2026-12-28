@@ -51,8 +51,8 @@ function render() {
     const min = Math.round((d.sec || 0) / 60), q = (d.rc_total || 0) + (d.lc_total || 0), ok = (d.rc_ok || 0) + (d.lc_ok || 0);
     return { k, o, min, q, ok, label: o === 0 ? "오늘" : WD[new Date(k).getDay()] };
   });
-  const days84 = Array.from({ length: 84 }, (_, i) => {
-    const k = dayKey(83 - i), min = Math.round(((db.days[k] || {}).sec || 0) / 60);
+  const daysYear = Array.from({ length: 364 }, (_, i) => {
+    const k = dayKey(363 - i), min = Math.round(((db.days[k] || {}).sec || 0) / 60);
     return { key: k, value: studied(k) ? Math.max(min, 1) : min, tip: `${k}\n${min}분 공부${studied(k) ? "" : min ? " (활동 없음)" : ""}` };
   });
 
@@ -63,7 +63,7 @@ function render() {
   if (lcP != null && rcP != null && Math.abs(lcP - rcP) >= 15) tips.push(`${lcP < rcP ? "LC" : "RC"} 정답률이 상대적으로 낮아요. 그쪽 파트를 집중 공략해 보세요.`);
   if (weak[0]) tips.push(`가장 약한 유형은 '${weak[0].n}' (${weak[0].p}%)예요. 집중 연습이나 보스전으로 공략해 보세요.`);
   if (now.speaking < 10) tips.push("이번 주 회화가 적었어요. 오늘의 단어 미션과 함께 5문장만 말해 보세요.");
-  if (db.expressions.length) tips.push(`표현 노트에 교정받은 표현이 ${db.expressions.length}개 있어요. 소리 내어 따라 읽어 보세요.`);
+  if (db.expressions.length) tips.push(`표현 노트에 교정받은 표현이 ${db.expressions.length}개 있어요. 🎤 따라 말하기로 입에 붙여 보세요.`);
 
   const L = levelInfo();
   const got = BADGES.filter(([id]) => db.badges[id]).length;
@@ -83,7 +83,7 @@ function render() {
       </div>
       <div class="card"><div class="card-head"><h3>이번 주 코멘트</h3></div><ul class="tips">${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
     </div>
-    <div class="card"><div class="card-head"><h3>학습 잔디</h3><span class="hint">최근 12주 · 연속 ${streak()}일</span></div>${heatmap(days84, { aria: "최근 12주 학습 기록" })}</div>
+    <div class="card"><div class="card-head"><h3>학습 잔디</h3><span class="hint">최근 1년 · 공부한 날 ${daysYear.filter((d) => studied(d.key)).length}일 · 연속 ${streak()}일</span></div>${heatmap(daysYear, { aria: "최근 1년 학습 기록" })}</div>
     <div class="grid-2">
       <div class="card"><div class="card-head"><h3>토익 유형별 정답률</h3><span class="hint">누적 · 낮은 순</span></div>
         ${cats.length ? `<div class="cat-list">${cats.slice(0, 10).map((c) => `

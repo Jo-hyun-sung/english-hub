@@ -3,7 +3,7 @@ import { db, save, on, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon } from "../core/dom.js";
 import { api } from "../core/api.js";
 import { register, go } from "../core/router.js";
-import { pageHead, tabsHtml, showTab, segmented, errorBox, loadingCard, empty, confirmDialog } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, segmented, showError, loadingCard, empty, confirmDialog } from "../core/ui.js";
 import { stopSpeaking } from "../core/speech.js";
 import { renderQuestionSet, recordToeic, verifiedBadge, PART_LABEL } from "./questions.js";
 import { generateLC, renderDictationIntro } from "./listening.js";
@@ -99,6 +99,12 @@ function practiceHome() {
   $("#bossStart", sec).onclick = () => startBoss($("#pArea", sec), practiceHome);
 }
 
+/** 결과 화면에서 처음(파트 선택 · 보스전 안내)으로 돌아간다 */
+function backToParts() {
+  practiceHome();
+  $(".part-grid", sec)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
 async function generate() {
   stopBoss();
   const area = $("#pArea", sec);
@@ -107,7 +113,7 @@ async function generate() {
   area.scrollIntoView({ behavior: "smooth", block: "start" });
   try {
     if (state.part.startsWith("lc")) {
-      await generateLC(area, state.part, state.count, { again: generate });
+      await generateLC(area, state.part, state.count, { again: generate, home: backToParts });
       return;
     }
     area.innerHTML = loadingCard("실전형 문제를 만들고 정답을 검증하는 중…", "보통 5~15초 걸려요");
@@ -115,10 +121,10 @@ async function generate() {
     renderQuestionSet(area, set, {
       head: `${verifiedBadge(set.verified)}<span class="tag">${PART_LABEL[state.part]}</span><span class="tag">${LEVELS[db.settings.level]}</span>${state.focus ? `<span class="tag">${esc(state.focus)}</span>` : ""}`,
       onAnswer: (q, ok, s) => recordToeic(q, ok, s.passage, "rc"),
-      actions: [["오답 노트", () => go("toeic", "wrong")], [`${icon("repeat")}새 문제`, generate, true]],
+      actions: [[`${icon("left")}파트 선택`, backToParts], ["오답 노트", () => go("toeic", "wrong")], [`${icon("repeat")}새 문제`, generate, true]],
     });
   } catch (e) {
-    area.innerHTML = errorBox(e);
+    showError(area, e, generate, backToParts);
   } finally {
     btn.disabled = false;
   }

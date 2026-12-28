@@ -1,0 +1,63 @@
+// 프론트엔드 순수 로직 단위 테스트: node --test tests/js
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { diffWords, normWords } from "../../static/js/core/textdiff.js";
+import { schedule, intervalLabel } from "../../static/js/core/srs.js";
+
+const DAY = 86_400_000;
+
+test("normWords: 대소문자·문장부호·숫자를 정리한다", () => {
+  assert.deepEqual(normWords("It's 3 o'clock, OK?"), ["it's", "three", "o'clock", "ok"]);
+  assert.deepEqual(normWords("  "), []);
+  assert.deepEqual(normWords("Room 404"), ["room", "404"]); // 20보다 큰 숫자는 그대로
+});
+
+test("diffWords: 완벽히 같으면 100점", () => {
+  const r = diffWords("The meeting was moved to Friday.", "the meeting was moved to friday");
+  assert.equal(r.score, 100);
+  assert.ok(r.parts.every((p) => p.t === "ok"));
+});
+
+test("diffWords: 빠진 단어와 잘못 쓴 단어를 구분한다", () => {
+  const r = diffWords("I would like an iced americano", "I like a iced americano");
+  assert.deepEqual(r.parts.filter((p) => p.t === "miss").map((p) => p.w), ["would", "an"]);
+  assert.deepEqual(r.parts.filter((p) => p.t === "extra").map((p) => p.w), ["a"]);
+  assert.equal(r.score, Math.round((4 / 6) * 100));
+});
+
+test("diffWords: 음성 인식의 숫자 표기 차이는 맞은 것으로 본다", () => {
+  assert.equal(diffWords("I have two tickets", "I have 2 tickets").score, 100);
+});
+
+test("diffWords: 빈 정답은 0점", () => {
+  assert.equal(diffWords("", "anything").score, 0);
+});
+
+test("schedule: 모름(q<3)이면 1분 뒤 다시, 반복 횟수 초기화", () => {
+  const w = { reps: 4, interval: 20, ease: 2.5 };
+  const s = schedule(w, 1);
+  assert.equal(s.reps, 0);
+  assert.equal(s.interval, 0);
+  assert.equal(intervalLabel(s), "1분");
+  assert.ok(s.due - Date.now() <= 60_000 + 50);
+});
+
+test("schedule: 맞히면 1일 → 3일 → 간격 × ease로 늘어난다", () => {
+  let w = { reps: 0, interval: 0, ease: 2.5 };
+  w = { ...w, ...schedule(w, 4) };
+  assert.equal(w.interval, 1);
+  w = { ...w, ...schedule(w, 4) };
+  assert.equal(w.interval, 3);
+  const before = w.interval * w.ease;
+  w = { ...w, ...schedule(w, 4) };
+  assert.equal(w.interval, Math.round(before));
+  assert.ok(Math.abs(w.due - (Date.now() + w.interval * DAY)) < 1000);
+});
+
+test("schedule: '쉬움'(5)은 간격을 더 늘리고, ease는 1.3 아래로 내려가지 않는다", () => {
+  const w = { reps: 0, interval: 0, ease: 2.5 };
+  assert.ok(schedule(w, 5).interval > schedule(w, 4).interval);
+  let hard = { reps: 2, interval: 3, ease: 1.35 };
+  for (let i = 0; i < 5; i++) hard = { ...hard, ...schedule(hard, 3) };
+  assert.ok(hard.ease >= 1.3);
+});

@@ -1,4 +1,5 @@
 // 📚 단어 화면: 오늘의 단어 · 복습(간격 반복) · 단어장 · 스피드런
+import { mountShadow } from "../core/shadow.js";
 import { db, save, on, today, logActivity, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shuffle } from "../core/dom.js";
 import { api } from "../core/api.js";
@@ -128,7 +129,7 @@ function renderCard(set) {
       <div class="word-big">${esc(w.word)}<button class="icon-btn" id="dSpeak" title="발음 듣기 (Space)">${icon("volume")}</button></div>
       <span class="tag">${esc(w.part_of_speech)}</span>
       <div class="word-mean">${esc(w.meaning_ko)}</div>
-      <div class="example"><button class="icon-btn sm" id="dSpeakEx" title="예문 듣기">${icon("volume")}</button><div>${esc(w.example_en)}<div class="hint">${esc(w.example_ko)}</div></div></div>
+      <div class="example"><button class="icon-btn sm" id="dSpeakEx" title="예문 듣기">${icon("volume")}</button><div class="grow">${esc(w.example_en)}<div class="hint">${esc(w.example_ko)}</div><div id="dShadow"></div></div></div>
     </div>
     <div class="row between">
       <button id="dPrev" ${set.i === 0 ? "disabled" : ""}>${icon("left")}이전</button>
@@ -138,6 +139,7 @@ function renderCard(set) {
   speak(w.word);
   $("#dSpeak", box).onclick = () => speak(w.word);
   $("#dSpeakEx", box).onclick = () => speak(w.example_en);
+  mountShadow($("#dShadow", box), w.example_en, { say: false });
   $("#dPrev", box).onclick = () => { set.i--; save(); renderCard(set); };
   $("#dNext", box).onclick = () => {
     if (set.i < n - 1) { set.i++; save(); renderCard(set); return; }
@@ -162,7 +164,7 @@ function renderQuiz(set) {
   box.innerHTML = `<div class="card focus-card">
     ${stepper(1)}
     <div class="meter thin"><i style="width:${((total - left) / total) * 100}%"></i></div>
-    <p class="hint center">남은 단어 ${left}개 · 틀린 단어는 다시 나와요</p>
+    <p class="hint center quiz-left">남은 단어 ${left}개 · 틀린 단어는 다시 나와요</p>
     <div class="quiz-prompt">${engToKor ? esc(w.word) : esc(w.meaning_ko)}${engToKor ? `<button class="icon-btn" id="qSpeak">${icon("volume")}</button>` : ""}</div>
     <div class="answer-grid">${opts.map((o, j) => `<button class="answer" data-j="${j}"><kbd>${j + 1}</kbd>${esc(engToKor ? o.meaning_ko : o.word)}</button>`).join("")}</div>
     <div id="qFeedback"></div></div>`;

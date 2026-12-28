@@ -6,6 +6,10 @@
   <title>English Hub</title>
   <meta name="description" content="토익 RC·LC, 회화, 영문 해석, 오늘의 단어를 AI와 함께 공부하는 웹 앱" />
   <meta name="theme-color" content="#4f46e5" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="English Hub" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%234f46e5'/><path d='M22 18h22v6H29v5h13v6H29v5h15v6H22z' fill='white'/></svg>" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
@@ -50,6 +54,7 @@
 
     <main id="main">
       <div id="aiBanner" class="alert alert-bad hidden" role="alert"></div>
+      <div id="offlineBanner" class="alert alert-warn hidden" role="status"><i data-icon="alert"></i><div><b>오프라인이에요.</b> 단어 복습·기록 보기는 그대로 되고, AI 기능은 다시 연결되면 쓸 수 있어요.</div></div>
       <div id="views"></div>
     </main>
   </div>

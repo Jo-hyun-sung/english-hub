@@ -1,5 +1,5 @@
 // ⚙️ 설정: 학습량 · 음성 · 화면 · 데이터 백업 · 휴대폰 접속
-import { db, save, KEY, today, LEVELS } from "../core/store.js";
+import { db, save, KEY, today, LEVELS, on } from "../core/store.js";
 import { $, $$, esc, icon } from "../core/dom.js";
 import { register } from "../core/router.js";
 import { pageHead, segmented, toast, confirmDialog, applyTheme } from "../core/ui.js";
@@ -11,6 +11,9 @@ register("settings", {
   init(el) { sec = el; },
   enter: render,
 });
+on("installable", () => sec?.classList.contains("active") && render());
+
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 
 export function exportData() {
   db.settings.lastBackup = Date.now();
@@ -77,6 +80,10 @@ function render() {
       <section class="card">
         <div class="card-head"><h3>${icon("monitor")}화면</h3></div>
         <div class="set-row"><div><b>테마</b></div><div id="setTheme"></div></div>
+        <div class="set-row"><div><b>앱으로 설치</b><p class="hint">${standalone() ? "지금 설치된 앱으로 실행 중이에요." : "바탕화면·홈 화면에서 바로 열고, 인터넷이 끊겨도 단어 복습과 기록은 볼 수 있어요."}</p></div>
+          ${standalone() ? `<span class="badge badge-good">${icon("check")}설치됨</span>`
+            : window.installPrompt ? `<button class="sm primary" id="installBtn">${icon("download")}설치하기</button>`
+            : `<span class="hint small right">Chrome·Edge 주소창 오른쪽의<br>설치 아이콘을 눌러도 돼요</span>`}</div>
       </section>
 
       <section class="card">
@@ -115,6 +122,14 @@ function render() {
   $("#setRate", sec).oninput = (e) => { s.rate = +e.target.value; $("#rateVal", sec).textContent = `${s.rate}×`; save(); };
   $$("[data-set]", sec).forEach((c) => (c.onchange = () => { s[c.dataset.set] = c.checked; save(); }));
   $("#voiceTest", sec).onclick = () => speakLines([{ speaker: "W", text: "Hello! Welcome to English Hub." }, { speaker: "M", text: "Let's study English together every day." }]);
+  $("#installBtn", sec)?.addEventListener("click", async () => {
+    const p = window.installPrompt;
+    window.installPrompt = null;
+    p.prompt();
+    const { outcome } = await p.userChoice;
+    toast(outcome === "accepted" ? "설치했어요! 바탕화면에서 열 수 있어요" : "설치를 취소했어요", outcome === "accepted" ? "good" : undefined);
+    render();
+  });
   $("#exportBtn", sec).onclick = () => { exportData(); render(); };
   $("#importBtn", sec).onclick = () => $("#importFile", sec).click();
   $("#importFile", sec).onchange = (e) => { if (e.target.files[0]) importData(e.target.files[0]); e.target.value = ""; };

@@ -47,6 +47,18 @@ CORRECT_SYSTEM = (
     "fine). 'explanation_ko' explains each fix briefly in Korean (or praises it if correct). "
     "'alternatives' gives 1-3 other natural ways a native speaker would say it."
 )
+CHAT_REVIEW_SYSTEM = (
+    "You are an English speaking coach for Korean learners. Review the LEARNER's lines (role 'user') "
+    "in a role-play conversation. Write all *_ko fields in friendly Korean.\n"
+    "- score: 0-100 for overall communication (fluency, grammar, naturalness, task completion), "
+    "relative to the stated level.\n"
+    "- summary_ko: 2-3 sentences of overall feedback.\n"
+    "- strengths_ko: 1-3 specific things the learner did well.\n"
+    "- fixes: up to 4 of the most useful corrections; 'original' must quote the learner's words exactly, "
+    "'better' is a natural version, 'point_ko' names the pattern (e.g. 관사, 시제, 공손한 표현).\n"
+    "- next_expressions: 3 short natural English phrases useful for this situation next time.\n"
+    "- words_used: which of the target words the learner actually used (empty if none)."
+)
 ANALYZE_SYSTEM = (
     "You are an English reading teacher for Korean students. Analyze the given English text.\n"
     "- chunks: split the text, in order, into sense units (끊어 읽기 단위) covering ALL of the text. "

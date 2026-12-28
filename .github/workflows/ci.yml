@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: 백엔드 테스트 (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --dev
+      - run: uv run pytest -q
+
+  frontend:
+    name: 프론트엔드 검사 (문법 + 단위 테스트)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 모든 모듈 문법 검사
+        run: for f in static/js/**/*.js static/js/*.js static/sw.js; do node --check "$f"; done
+        shell: bash -O globstar {0}
+      - name: 단위 테스트
+        run: node --test tests/js/*.test.mjs

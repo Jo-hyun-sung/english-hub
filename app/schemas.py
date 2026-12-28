@@ -32,6 +32,28 @@ class Correction(BaseModel):
     alternatives: list[str]
 
 
+class ChatReviewRequest(BaseModel):
+    scenario: str = Field(max_length=300)
+    level: str = "intermediate"
+    messages: list[ChatMessage] = Field(min_length=2, max_length=60)
+    target_words: list[str] = []
+
+
+class ChatFix(BaseModel):
+    original: str
+    better: str
+    point_ko: str
+
+
+class ChatReview(BaseModel):
+    score: int = Field(ge=0, le=100)
+    summary_ko: str
+    strengths_ko: list[str]
+    fixes: list[ChatFix]
+    next_expressions: list[str]
+    words_used: list[str]
+
+
 # --- 해석 -------------------------------------------------------------------
 class AnalyzeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)

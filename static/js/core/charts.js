@@ -45,19 +45,32 @@ export function lineChart(points, { min = 0, max = 990, ticks = [0, 250, 500, 75
 
 /** 학습 잔디 (주 단위 열 × 요일 행). days: [{ key, value, tip }] 오래된 순, 일요일 시작 */
 export function heatmap(days, { aria = "" } = {}) {
-  const cell = 13, gap = 3;
+  const cell = 13, gap = 3, step = cell + gap, left = 26, top = 18;
   const first = new Date(days[0].key).getDay();
   const cols = Math.ceil((first + days.length) / 7);
-  const W = 26 + cols * (cell + gap), H = 7 * (cell + gap);
+  const W = left + cols * step, H = top + 7 * step;
   const lv = (v) => (v <= 0 ? 0 : v < 10 ? 1 : v < 20 ? 2 : v < 40 ? 3 : 4);
   const rows = ["일", "", "화", "", "목", "", "토"];
-  return `<svg class="heatmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" style="max-width:${W * 1.6}px">
-    ${rows.map((r, i) => (r ? `<text x="0" y="${i * (cell + gap) + 10}" class="axis">${r}</text>` : "")).join("")}
+  // 달이 바뀌는 열 위에 "n월" 표시 (첫 열이 짧으면 겹치지 않게 건너뛴다)
+  const months = [];
+  let prev = -1, lastCol = -9;
+  days.forEach((d, i) => {
+    const k = first + i, c = Math.floor(k / 7), m = +d.key.slice(5, 7);
+    if (m !== prev && (k % 7 === 0 || i === 0)) {
+      prev = m;
+      if (c - lastCol < 3) return; // 앞 라벨과 너무 가까우면 생략
+      months.push(`<text x="${left + c * step}" y="11" class="axis">${m}월</text>`);
+      lastCol = c;
+    }
+  });
+  return `<div class="heatmap-wrap"><svg class="heatmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" style="min-width:${Math.round(W * 0.9)}px">
+    ${months.join("")}
+    ${rows.map((r, i) => (r ? `<text x="0" y="${top + i * step + 10}" class="axis">${r}</text>` : "")).join("")}
     ${days.map((d, i) => {
       const k = first + i, c = Math.floor(k / 7), r = k % 7;
-      return `<rect x="${26 + c * (cell + gap)}" y="${r * (cell + gap)}" width="${cell}" height="${cell}" rx="3" class="hm l${lv(d.value)}" data-tip="${esc(d.tip)}"/>`;
+      return `<rect x="${left + c * step}" y="${top + r * step}" width="${cell}" height="${cell}" rx="3" class="hm l${lv(d.value)}" data-tip="${esc(d.tip)}"/>`;
     }).join("")}
-  </svg>
+  </svg></div>
   <div class="hm-legend"><span>적게</span>${[0, 1, 2, 3, 4].map((l) => `<i class="hm l${l}"></i>`).join("")}<span>많이 (분)</span></div>`;
 }
 
@@ -74,13 +87,14 @@ export function installChartTips() {
     if (!g) { tip.classList.add("hidden"); return; }
     tip.textContent = g.dataset.tip;
     tip.classList.remove("hidden");
+    place(e);
     g.classList.add("hover");
   });
-  document.addEventListener("mousemove", (e) => {
-    if (tip.classList.contains("hidden")) return;
+  const place = (e) => {
     tip.style.left = `${Math.min(e.pageX + 14, window.scrollX + window.innerWidth - 240)}px`;
     tip.style.top = `${e.pageY + 16}px`;
-  });
+  };
+  document.addEventListener("mousemove", (e) => { if (!tip.classList.contains("hidden")) place(e); });
   const hide = () => tip.classList.add("hidden");
   window.addEventListener("hashchange", hide);
   window.addEventListener("scroll", hide, { passive: true });
