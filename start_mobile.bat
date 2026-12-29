@@ -12,5 +12,5 @@ echo.
 echo  (처음 실행 시 Windows 방화벽 창이 뜨면 "개인 네트워크" 허용을 눌러 주세요)
 echo  이 창을 닫으면 앱이 꺼집니다.
 echo.
-start "" http://localhost:8765
+start "" /b powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0scripts\open_when_ready.ps1"
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8765
