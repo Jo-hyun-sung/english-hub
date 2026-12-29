@@ -4,6 +4,7 @@ import { $, $$, esc, icon, shuffle } from "../core/dom.js";
 import { api } from "../core/api.js";
 import { register, go } from "../core/router.js";
 import { renderWriting } from "./writing.js";
+import { renderLibrary } from "./library.js";
 import { matchLesson } from "../data/grammar.js";
 import { pageHead, tabsHtml, showTab, segmented, showError, loadingCard, busy, toast } from "../core/ui.js";
 import { addWord, todaysWords } from "../core/srs.js";
@@ -23,8 +24,8 @@ register("reading", {
   init(el) {
     sec = el;
     el.innerHTML = `
-      ${pageHead("읽기 · 쓰기", "영문을 끊어 읽고 직독직해하거나, 직접 영어로 쓰고 AI 첨삭을 받아요.")}
-      ${tabsHtml([["read", "해석"], ["write", "영작"]])}
+      ${pageHead("읽기 · 쓰기", "영문을 끊어 읽고 직독직해하거나, 내가 보던 기사·자막으로 읽기 연습을 하고, 직접 영어로 써서 AI 첨삭을 받아요.")}
+      ${tabsHtml([["read", "해석"], ["library", "내 글 · 자막"], ["write", "영작"]])}
       <div data-panel="read">
       <div class="card">
         <div class="row between wrap">
@@ -46,6 +47,7 @@ register("reading", {
       </div>
       <div id="analysis"></div>
       </div>
+      <div data-panel="library"><div id="libBox"></div></div>
       <div data-panel="write"><div id="writeBox"></div></div>`;
     $$(".tabs [data-tab]", el).forEach((b) => (b.onclick = () => go("reading", b.dataset.tab)));
     segmented($("#kindSeg", el), Object.entries(KINDS), kind, (v) => (kind = v));
@@ -61,6 +63,7 @@ register("reading", {
     tab = t || tab;
     showTab(sec, tab);
     if (tab === "write") renderWriting($("#writeBox", sec));
+    if (tab === "library") renderLibrary($("#libBox", sec));
   },
 });
 

@@ -8,7 +8,9 @@ import { gainXP } from "../core/progress.js";
 import { stopSpeaking } from "../core/speech.js";
 import { lineChart } from "../core/charts.js";
 import { buildLcBlock } from "./listening.js";
-import { rcBlock } from "./questions.js";
+import { rcBlock, prediction } from "./questions.js";
+import { weeklyChange, MIN_ANSWERS } from "../core/predict.js";
+import { today } from "../core/store.js";
 
 export const TEST_TYPES = {
   level: {
@@ -39,7 +41,7 @@ export const TEST_TYPES = {
 };
 
 /** 정답률 → 섹션 점수(5~495). 공식 환산표가 아닌 대략적인 추정치다 */
-const estSection = (acc) => Math.max(5, Math.min(495, Math.round((5 + acc * 490) / 5) * 5));
+export const estSection = (acc) => Math.max(5, Math.min(495, Math.round((5 + acc * 490) / 5) * 5));
 export const latestScore = () => (db.tests.length ? db.tests[db.tests.length - 1].total : null);
 export const isTesting = () => !!test?.running;
 
@@ -60,6 +62,7 @@ export function renderExam(root) {
           <button class="${k === "level" ? "primary" : ""} wide" data-start="${k}">${k === "level" ? "테스트 시작" : "모의고사 시작"}</button>
         </div>`).join("")}
       <div class="card goal-card" id="goalCard"></div>
+      <div class="card pred-card">${predictionHtml()}</div>
     </div>
     <div class="card"><div class="card-head"><h3>시험 기록</h3><span class="hint">예상 점수 · 최근 8회</span></div><div id="examHistory"></div></div>`;
   $$("[data-start]", root).forEach((b) => (b.onclick = () => startTest(b.dataset.start)));
@@ -230,7 +233,8 @@ export function recommendPlan(current, target, dateStr) {
 export function goalStatus() {
   const g = db.goal;
   if (!g) return null;
-  const cur = latestScore();
+  const p = prediction();
+  const cur = p.ready ? p.total : latestScore();
   return { ...g, cur, days: Math.ceil((new Date(g.date) - Date.now()) / DAY), progress: cur ? Math.min(100, Math.round((cur / g.target) * 100)) : 0 };
 }
 
@@ -242,11 +246,29 @@ function renderGoalCard(box) {
     return;
   }
   box.innerHTML = `<div class="card-head"><h3>${icon("target")}목표</h3><button class="sm ghost" id="goalEdit">${icon("pen")}수정</button></div>
-    <div class="goal-nums"><div><span>목표</span><b>${g.target}</b></div><div><span>시험까지</span><b>${g.days >= 0 ? `D-${g.days}` : "종료"}</b></div><div><span>최근 예상</span><b>${g.cur ?? "–"}</b></div></div>
+    <div class="goal-nums"><div><span>목표</span><b>${g.target}</b></div><div><span>시험까지</span><b>${g.days >= 0 ? `D-${g.days}` : "종료"}</b></div><div><span>예상 점수</span><b>${g.cur ?? "–"}</b></div></div>
     <div class="meter"><i style="width:${g.progress}%"></i></div>
     <p class="hint">하루 단어 ${db.daily.count}개 · RC ${db.settings.plan.rc} · LC ${db.settings.plan.lc} · 회화 ${db.settings.plan.speaking}문장 · ${LEVELS[db.settings.level]}</p>
     <div id="goalForm"></div>`;
   $("#goalEdit", box).onclick = () => renderGoalForm($("#goalForm", box), g.cur, () => renderExam(panel));
+}
+
+/** 📈 예상 점수 카드 (홈 · 토익) */
+export function predictionHtml({ compact = false } = {}) {
+  const p = prediction();
+  if (!p.ready) {
+    const need = [["LC", p.lc], ["RC", p.rc]].filter(([, s]) => s.score == null).map(([k, s]) => `${k} ${s.need}문제`).join(" · ");
+    return `<div class="pred empty">${icon("trending")}<div><b>예상 점수</b><span>${need} 더 풀면 예상 점수가 나와요. 레벨 테스트를 보면 바로 나와요.</span></div></div>`;
+  }
+  const ch = weeklyChange(db.predHist || {}, today(), p.total);
+  const n = p.lc.n + p.rc.n;
+  return `<div class="pred">
+    <div class="pred-main"><span class="pred-label">${icon("trending")}예상 점수</span>
+      <b class="pred-total">${p.total}</b><span class="pred-range">${p.lo}~${p.hi}</span>
+      ${ch ? `<span class="pred-ch ${ch > 0 ? "up" : "down"}">${ch > 0 ? "▲" : "▼"} ${Math.abs(ch)} <small>이번 주</small></span>` : ""}</div>
+    <div class="pred-secs"><span>LC <b>${p.lc.score}</b></span><span>RC <b>${p.rc.score}</b></span></div>
+    ${compact ? "" : `<p class="hint small">최근에 푼 ${n}문제${db.tests.length ? "와 마지막 시험 결과" : ""}로 계산한 대략적인 값이에요. 많이 풀수록 범위가 좁아져요. 쉬운 난이도로 푼 문제는 조금 낮게 반영해요.</p>`}
+  </div>`;
 }
 
 export function renderGoalForm(box, current, onSaved) {

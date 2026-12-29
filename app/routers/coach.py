@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app import llm, prompts
-from app.schemas import (GrammarCheck, GrammarCheckRequest, PlanRequest, PlanTask, WeeklyPlan, WritingReview, WritingReviewRequest, WritingTask,
+from app.schemas import (GrammarCheck, GrammarCheckRequest, PlanRequest, QuestionAnswer, QuestionAskRequest, PlanTask, WeeklyPlan, WritingReview, WritingReviewRequest, WritingTask,
                          WritingTaskRequest)
 
 router = APIRouter(prefix="/api", tags=["coach"])
@@ -87,4 +87,31 @@ async def grammar_check(req: GrammarCheckRequest):
     )
     if len(res.results) != len(req.items):
         raise HTTPException(502, "확인 결과를 받지 못했어요. 다시 시도하세요.")
+    return res
+
+
+ABCD = "ABCDE"
+
+
+@router.post("/question-ask", response_model=QuestionAnswer)
+async def question_ask(req: QuestionAskRequest):
+    """❓ 틀린 문제에 대해 이어서 질문하기"""
+    if req.answer_index >= len(req.choices):
+        raise HTTPException(422, "정답 번호가 보기 수를 넘어요.")
+    choices = "\n".join(f"({ABCD[i]}) {c}" for i, c in enumerate(req.choices))
+    pick = f"({ABCD[req.picked]})" if 0 <= req.picked < len(req.choices) else "(no answer)"
+    chat = "\n".join(f"{'Learner' if t.role == 'user' else 'Tutor'}: {t.text}" for t in req.history[-8:])
+    prompt = (
+        f"Question type: {req.category or '(unknown)'}\n"
+        + (f"Passage / script:\n{req.context}\n\n" if req.context else "")
+        + f"Question:\n{req.question}\nChoices:\n{choices}\n"
+        f"Official answer: ({ABCD[req.answer_index]})\nLearner picked: {pick}\n"
+        f"Given explanation (Korean): {req.explanation_ko or '(none)'}\n\n"
+        + (f"Chat so far:\n{chat}\n\n" if chat else "")
+        + f"Learner's new message: {req.message}"
+    )
+    res = await llm.ask_json(prompts.QUESTION_ASK_SYSTEM, prompt, QuestionAnswer, thinking="LOW")
+    res.reply_ko = res.reply_ko.strip()[:2000]
+    if not res.reply_ko:
+        raise HTTPException(502, "답을 받지 못했어요. 다시 시도하세요.")
     return res

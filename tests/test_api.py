@@ -267,3 +267,31 @@ def test_user_client_cache_is_bounded(monkeypatch):
         llm._client_for_user(f"AQ.{i:036d}")
     assert len(llm._user_clients) == 3
     assert not any(k.startswith("AQ.") for k in llm._user_clients)  # 키 자체는 보관하지 않는다
+
+
+def test_question_ask_builds_prompt(client, fake):
+    fake.on("QuestionAnswer", {"reply_ko": "  'despite' 뒤에는 명사가 와요.  "})
+    r = client.post("/api/question-ask", json={
+        "question": "_____ the rain, the event continued.", "choices": ["Although", "Despite", "Because", "So"],
+        "answer_index": 1, "picked": 0, "category": "전치사 vs 접속사", "explanation_ko": "명사 앞에는 전치사",
+        "history": [{"role": "user", "text": "왜요?"}, {"role": "tutor", "text": "뒤를 보세요"}],
+        "message": "Although는 왜 안 돼요?"})
+    assert r.status_code == 200 and r.json()["reply_ko"] == "'despite' 뒤에는 명사가 와요."
+    prompt = fake.calls[-1][1]
+    assert "Official answer: (B)" in prompt and "Learner picked: (A)" in prompt
+    assert "Tutor: 뒤를 보세요" in prompt and "Although는 왜 안 돼요?" in prompt
+
+
+def test_question_ask_validates(client, fake):
+    base = {"question": "q", "choices": ["a", "b"], "message": "왜?"}
+    assert client.post("/api/question-ask", json={**base, "answer_index": 3}).status_code == 422
+    assert client.post("/api/question-ask", json={**base, "answer_index": 0, "message": ""}).status_code == 422
+
+
+def test_text_words_drops_words_not_in_text(client, fake):
+    text = "The city council approved the budget after a lengthy debate. Residents welcomed the renovations."
+    w = lambda x: {"word": x, "part_of_speech": "n", "meaning_ko": "뜻", "example_en": "e", "example_ko": "e"}
+    fake.on("DailySet", {"words": [w("approve"), w("budget"), w("renovation"), w("invoice"), w("Budget"), w("debate")]})
+    r = client.post("/api/text-words", json={"text": text, "count": 5, "exclude": ["debate"]})
+    assert r.status_code == 200
+    assert [x["word"] for x in r.json()["words"]] == ["approve", "budget", "renovation"]

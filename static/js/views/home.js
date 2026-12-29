@@ -5,7 +5,7 @@ import { register, go, currentView } from "../core/router.js";
 import { claimQuest, QUEST_XP, nickname, editNickname } from "../core/progress.js";
 import { dueWords } from "../core/srs.js";
 import { barChart } from "../core/charts.js";
-import { goalStatus } from "./exam.js";
+import { goalStatus, predictionHtml } from "./exam.js";
 import { startPractice, startExam } from "./toeic.js";
 import { exportData } from "./settings.js";
 import { renderTodayPlan } from "./plan.js";
@@ -120,9 +120,10 @@ function render() {
         ${starterCard()}
         <section class="card plan-card" id="homePlan"></section>
         <section class="card goal-mini">
+          ${predictionHtml({ compact: true })}
           ${g ? `<div class="card-head"><h3>${icon("target")}목표 ${g.target}점</h3><span class="badge badge-accent">${g.days >= 0 ? `D-${g.days}` : "시험 종료"}</span></div>
               <div class="meter"><i style="width:${g.progress}%"></i></div>
-              <p class="hint">${g.cur ? `최근 예상 <b>${g.cur}점</b> · 목표까지 ${Math.max(0, g.target - g.cur)}점` : "모의고사를 보면 진행률이 보여요"}</p>
+              <p class="hint">${g.cur ? `예상 <b>${g.cur}점</b> · 목표까지 ${Math.max(0, g.target - g.cur)}점` : "문제를 풀거나 모의고사를 보면 진행률이 보여요"}</p>
               <button class="sm wide" id="goExam">${icon("flag")}모의고사 보기</button>`
             : `<div class="card-head"><h3>${icon("target")}목표 정하기</h3></div>
               <p class="hint">12분짜리 레벨 테스트로 지금 실력을 재고, 목표 점수에 맞는 하루 학습량을 정해요.</p>

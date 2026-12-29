@@ -132,3 +132,46 @@ test("pickBuiltinWords: 이미 아는 단어는 빼고, 겹치는 단어는 한 
   const fromTheme = pickBuiltinWords(50, { theme: "office", exclude: office.slice(0, 18) });
   assert.deepEqual(fromTheme.map((w) => w.word).sort(), office.slice(18).sort());
 });
+
+test("예상 점수: 기록이 적으면 안 내고, 시험 기록이 있으면 바로 낸다", async () => {
+  const { predictScore, MIN_ANSWERS } = await import("../../static/js/core/predict.js");
+  const few = Array.from({ length: MIN_ANSWERS - 1 }, () => ({ s: "rc", ok: 1, lv: "intermediate" }));
+  const p = predictScore(few, null);
+  assert.equal(p.ready, false);
+  assert.equal(p.rc.need, 1);
+  const withTest = predictScore([], { lc: 300, rc: 250, date: Date.now() });
+  assert.equal(withTest.ready, true);
+  assert.equal(withTest.total, 550);
+});
+
+test("예상 점수: 최근 문제를 더 크게 반영하고, 쉬운 난이도는 낮게 본다", async () => {
+  const { predictSection } = await import("../../static/js/core/predict.js");
+  const mk = (oks, lv = "intermediate") => oks.map((ok) => ({ s: "lc", ok, lv }));
+  const improving = predictSection(mk([...Array(30).fill(0), ...Array(30).fill(1)]), "lc", null);
+  const declining = predictSection(mk([...Array(30).fill(1), ...Array(30).fill(0)]), "lc", null);
+  assert.ok(improving.score > declining.score + 100, `${improving.score} vs ${declining.score}`);
+  const basic = predictSection(mk(Array(40).fill(1), "basic"), "lc", null);
+  const adv = predictSection(mk(Array(40).fill(1), "advanced"), "lc", null);
+  assert.ok(adv.score > basic.score);
+  assert.ok(basic.lo <= basic.score && basic.score <= basic.hi);
+  // 많이 풀수록 범위가 좁아진다
+  const wide = predictSection(mk([1, 0, 1, 0, 1, 0]), "lc", null);
+  const narrow = predictSection(mk(Array(30).fill(0).map((_, i) => i % 2)), "lc", null);
+  assert.ok(narrow.hi - narrow.lo < wide.hi - wide.lo);
+});
+
+test("가져온 자막 정리: 시간 표시 · [음악] · SRT 번호를 지우고 문장으로 나눈다", async () => {
+  const { cleanImported, splitSentences, knownIn, matchMine } = await import("../../static/js/core/textimport.js");
+  const yt = "0:01\nHey everyone, welcome back.\n0:04\n[Music]\nToday we're talking about budgets.\n1:02:03\nLet's get started!";
+  assert.equal(cleanImported(yt), "Hey everyone, welcome back. Today we're talking about budgets. Let's get started!");
+  const srt = "1\n00:00:01,000 --> 00:00:03,500\nThe meeting was postponed.\n\n2\n00:00:04,000 --> 00:00:06,000\n<i>It will resume</i> on Monday.";
+  assert.equal(cleanImported(srt), "The meeting was postponed. It will resume on Monday.");
+  assert.deepEqual(splitSentences("Hi there. Is it 5 p.m.? \"Yes,\" she said. OK!"), ["Hi there.", "Is it 5 p.m.?", "\"Yes,\" she said.", "OK!"]);
+  const auto = Array.from({ length: 50 }, (_, i) => `w${i}`).join(" ");
+  const chunks = splitSentences(auto);
+  assert.ok(chunks.length >= 2 && chunks.every((c) => c.split(" ").length <= 24));
+  assert.equal(chunks.join(" "), auto);
+  assert.deepEqual(knownIn("The budgets were approved, and shipping delayed.", ["budget", "approve", "ship", "delay", "format"]).sort(), ["approve", "budget", "delay", "ship"]);
+  assert.equal(matchMine("formats", new Set(["form"])), null);
+  assert.equal(matchMine("company’s", new Set(["company"])), "company");
+});

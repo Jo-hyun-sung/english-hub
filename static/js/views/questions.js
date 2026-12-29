@@ -2,8 +2,10 @@
 import { db, save, today, logActivity, emit } from "../core/store.js";
 import { $, $$, esc, icon, ABCD } from "../core/dom.js";
 import { addMistakeWord } from "../core/srs.js";
-import { toast } from "../core/ui.js";
+import { toast, busy } from "../core/ui.js";
+import { api } from "../core/api.js";
 import { matchLesson } from "../data/grammar.js";
+import { predictScore } from "../core/predict.js";
 
 export const PART_LABEL = { lc1: "LC Part 1", lc2: "LC Part 2", lc3: "LC Part 3", lc4: "LC Part 4", 5: "RC Part 5", 6: "RC Part 6", 7: "RC Part 7" };
 
@@ -43,7 +45,69 @@ export function markQuestion(box, q, pick, extra = "") {
   const learn = lesson ? `<a class="link small g-qlink" href="#/grammar/${lesson.id}">${icon("book")}헷갈린다면: 문법 레슨 ${lesson.no} · ${esc(lesson.title)}</a>` : "";
   ex.innerHTML = `<div><b>정답 ${ABCD[q.answer_index]}</b>${pick < 0 ? " · 답을 고르지 않았어요" : ""}</div><div>${esc(q.explanation_ko)}</div>${learn}${extra}`;
   ex.classList.remove("hidden");
+  addAskBox(ex, box, q, pick, ok);
   return ok;
+}
+
+// ---------------------------------------------------------------------------
+// ❓ 이 문제 질문하기: 해설로 부족하면 AI 튜터에게 이어서 묻는다
+// ---------------------------------------------------------------------------
+const QUICK_BAD = ["내 답은 왜 틀렸어요?", "문장 전체를 해석해 주세요", "비슷한 문제 하나 더 내 주세요"];
+const QUICK_OK = ["다른 보기는 왜 안 돼요?", "문장 전체를 해석해 주세요", "비슷한 문제 하나 더 내 주세요"];
+const MAX_TURNS = 5;
+
+/** 같은 화면의 지문·듣기 대본 (질문하는 순간에 읽는다: LC는 채점 뒤에 대본이 바뀐다) */
+const contextOf = (box) => (box.parentElement?.querySelector(":scope > .passage, :scope > .script")?.innerText || "").slice(0, 4000);
+
+function addAskBox(ex, box, q, pick, ok) {
+  const wrap = document.createElement("div");
+  wrap.className = "ask";
+  wrap.innerHTML = `<button class="link ask-open">${icon("message")}${ok ? "더 궁금한 게 있어요" : "이 문제 질문하기"}</button>`;
+  ex.appendChild(wrap);
+  const history = [];
+  $(".ask-open", wrap).onclick = () => {
+    wrap.innerHTML = `<div class="ask-log"></div>
+      <div class="ask-quick">${(ok ? QUICK_OK : QUICK_BAD).map((t) => `<button class="chip-btn" type="button">${t}</button>`).join("")}</div>
+      <form class="ask-form"><input maxlength="400" placeholder="해설에서 이해 안 되는 부분을 물어보세요" aria-label="질문"><button class="sm primary">${icon("send")}</button></form>
+      <p class="hint small">AI 튜터가 이 문제와 지문만 보고 답해요. 최대 ${MAX_TURNS}번까지 물어볼 수 있어요.</p>`;
+    const log = $(".ask-log", wrap), input = $("input", wrap), btn = $(".ask-form button", wrap);
+    const add = (role, text) => {
+      log.insertAdjacentHTML("beforeend", `<div class="ask-msg ${role}">${esc(text).replace(/\n/g, "<br>")}</div>`);
+      return log.lastElementChild;
+    };
+    const send = async (msg) => {
+      msg = msg.trim();
+      if (!msg || btn.disabled) return;
+      if (history.length / 2 >= MAX_TURNS) { toast("이 문제는 여기까지! 레슨이나 오답 노트로 복습해 보세요."); return; }
+      add("user", msg);
+      input.value = "";
+      const wait = add("tutor wait", "생각하는 중…");
+      busy(btn, true);
+      $$(".ask-quick button", wrap).forEach((b) => (b.disabled = true));
+      try {
+        const r = await api("/api/question-ask", {
+          question: q.question, choices: q.choices, answer_index: q.answer_index, picked: pick,
+          category: q.category || "", explanation_ko: q.explanation_ko || "", context: contextOf(box),
+          history: history.slice(-8), message: msg,
+        });
+        wait.classList.remove("wait");
+        wait.innerHTML = esc(r.reply_ko).replace(/\n/g, "<br>");
+        history.push({ role: "user", text: msg }, { role: "tutor", text: r.reply_ko.slice(0, 1500) });
+        logActivity("ask");
+      } catch (e) {
+        wait.remove();
+        log.lastElementChild?.remove();
+        input.value = msg;
+        toast(e.message, "bad");
+      } finally {
+        busy(btn, false);
+        $$(".ask-quick button", wrap).forEach((b) => (b.disabled = false));
+      }
+    };
+    $$(".ask-quick button", wrap).forEach((b) => (b.onclick = () => send(b.textContent)));
+    $(".ask-form", wrap).onsubmit = (e) => { e.preventDefault(); send(input.value); };
+    input.focus();
+  };
 }
 
 /** 정답/오답 기록 (section: rc | lc). 신고하면 되돌릴 수 있게 기록 정보를 돌려준다 */
@@ -65,9 +129,36 @@ export function recordToeic(q, ok, passage = "", section = "rc") {
     addMistakeWord(q);
   }
   if (section === "lc") adaptRate(ok);
+  const stamp = Date.now() + Math.random();
+  (t.recent ||= []).push({ s: section, ok: ok ? 1 : 0, lv: db.settings.level, t: stamp });
+  if (t.recent.length > 300) t.recent.splice(0, t.recent.length - 300);
+  trackPrediction();
   logActivity(ok ? "toeic_ok" : "toeic");
   emit("toeic");
-  return { section, wrongId, day: today() };
+  return { section, wrongId, day: today(), stamp };
+}
+
+// ---------------------------------------------------------------------------
+// 📈 예상 점수
+// ---------------------------------------------------------------------------
+export const prediction = () => predictScore(db.toeic.recent || [], db.tests[db.tests.length - 1] || null);
+
+let predBefore, predTimer;
+/** 문제를 다 채점하고 잠시 뒤 예상 점수가 바뀌었으면 알려 준다 (한 세트에 한 번) */
+function trackPrediction() {
+  if (predBefore === undefined) predBefore = prediction().total;
+  clearTimeout(predTimer);
+  predTimer = setTimeout(() => {
+    const p = prediction();
+    if (p.ready) {
+      (db.predHist ||= {})[today()] = p.total;
+      save();
+      const diff = predBefore == null ? null : p.total - predBefore;
+      if (predBefore == null) toast(`📈 예상 점수가 생겼어요: ${p.total}점 (LC ${p.lc.score} · RC ${p.rc.score})`, "good");
+      else if (Math.abs(diff) >= 5) toast(`📈 예상 점수 ${predBefore} → ${p.total}점 (${diff > 0 ? "+" : ""}${diff})`, diff > 0 ? "good" : "");
+    }
+    predBefore = undefined;
+  }, 2500);
 }
 
 /**
@@ -108,6 +199,7 @@ export function reportQuestion(q, ok, rec) {
   const d = db.days[rec?.day];
   if (d) { dec(d, `${rec.section}_total`); if (ok) dec(d, `${rec.section}_ok`); }
   if (rec?.wrongId) db.wrong = db.wrong.filter((w) => w.id !== rec.wrongId);
+  if (rec?.stamp && db.toeic.recent) db.toeic.recent = db.toeic.recent.filter((r) => r.t !== rec.stamp);
   db.reported.unshift({ question: q.question, choices: q.choices, answer_index: q.answer_index, date: Date.now() });
   db.reported = db.reported.slice(0, 100);
   save();
@@ -148,7 +240,8 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
     <div class="qset-foot"><span class="hint answered">0 / ${n} 답함</span><span class="grow"></span><button class="primary submit">${retry ? "다시 채점" : "채점하기"}</button></div>
   </div>`;
   const root = container.firstElementChild;
-  const count = () => ($(".answered", root).textContent = `${$$("input:checked", root).length} / ${n} 답함`);
+  // 채점 뒤에는 '답함' 표시가 사라지고, 질문 칸 입력도 change 이벤트를 낸다
+  const count = () => { const a = $(".answered", root); if (a) a.textContent = `${$$(".choice input:checked", root).length} / ${n} 답함`; };
   root.addEventListener("change", count);
   $(".submit", root).onclick = () => {
     const picks = set.questions.map((_, i) => picked(root, `${id}-${i}`));

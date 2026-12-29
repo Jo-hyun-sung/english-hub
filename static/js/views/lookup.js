@@ -11,12 +11,17 @@ document.addEventListener("dblclick", async (e) => {
   if (e.target.closest("input, textarea, button, .popover, .sidebar, .dlg")) return;
   const sel = window.getSelection().toString().trim();
   if (!/^[A-Za-z][A-Za-z'\- ]{0,40}$/.test(sel)) return;
+  const context = e.target.closest(".lib-sent, .msg, .chunks, .passage, .q, .card")?.innerText.slice(0, 400) || "";
+  lookupWord(sel, context, e.pageX, e.pageY);
+});
+
+/** 단어 뜻 팝업을 (x, y) 근처에 띄운다. 가져온 글에서는 단어를 한 번 누르면 이걸 부른다 */
+export async function lookupWord(sel, context, x, y) {
   const p = pop();
-  p.style.left = `${Math.max(8, Math.min(e.pageX - 20, window.scrollX + window.innerWidth - 330))}px`;
-  p.style.top = `${e.pageY + 16}px`;
+  p.style.left = `${Math.max(8, Math.min(x - 20, window.scrollX + window.innerWidth - 330))}px`;
+  p.style.top = `${y + 16}px`;
   p.classList.remove("hidden");
   p.innerHTML = spinner(`'${sel}' 찾는 중…`);
-  const context = e.target.closest(".msg, .chunks, .passage, .q, .card")?.innerText.slice(0, 400) || "";
   try {
     const info = await api("/api/word", { word: sel, context });
     const have = hasWord(info.word);
@@ -29,7 +34,7 @@ document.addEventListener("dblclick", async (e) => {
     $("#popSave").onclick = () => { addWord(info); p.classList.add("hidden"); };
     $("#popClose").onclick = () => p.classList.add("hidden");
   } catch (err) { p.innerHTML = errorBox(err); }
-});
+}
 
-document.addEventListener("click", (e) => { if (!e.target.closest(".popover")) pop().classList.add("hidden"); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".popover, .lib-w")) pop().classList.add("hidden"); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop().classList.add("hidden"); });

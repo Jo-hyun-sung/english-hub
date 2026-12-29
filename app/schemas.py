@@ -370,3 +370,33 @@ class GrammarCheckResult(BaseModel):
 class GrammarCheck(BaseModel):
     results: list[GrammarCheckResult]
     summary_ko: str
+
+
+# --- 틀린 문제 질문하기 ---------------------------------------------------------
+class AskTurn(BaseModel):
+    role: Literal["user", "tutor"]
+    text: str = Field(max_length=1500)
+
+
+class QuestionAskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1500)
+    choices: list[str] = Field(min_length=2, max_length=5)
+    answer_index: int = Field(ge=0, le=4)
+    picked: int = Field(-1, ge=-1, le=4)
+    category: str = Field("", max_length=60)
+    explanation_ko: str = Field("", max_length=1500)
+    context: str = Field("", max_length=4000)  # 지문 · 듣기 대본
+    history: list[AskTurn] = Field(default_factory=list, max_length=10)
+    message: str = Field(min_length=1, max_length=400)
+
+
+class QuestionAnswer(BaseModel):
+    reply_ko: str
+
+
+# --- 내 글 가져오기: 글에서 외울 단어 고르기 --------------------------------------
+class TextWordsRequest(BaseModel):
+    text: str = Field(min_length=20, max_length=8000)
+    level: Level = "intermediate"
+    count: int = Field(10, ge=3, le=15)
+    exclude: list[str] = Field(default_factory=list, max_length=400)
