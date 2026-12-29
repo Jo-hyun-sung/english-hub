@@ -28,3 +28,15 @@ jobs:
         shell: bash -O globstar {0}
       - name: 단위 테스트
         run: node --test tests/js/*.test.mjs
+
+  e2e:
+    name: 화면 테스트 (Playwright e2e)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --dev --group e2e
+      - name: 브라우저 설치
+        run: uv run playwright install --with-deps chromium
+      - name: 주요 흐름 e2e (가짜 AI 응답, 키 불필요)
+        run: uv run pytest -m e2e -v
