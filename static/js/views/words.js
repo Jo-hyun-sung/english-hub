@@ -2,12 +2,13 @@
 import { mountShadow } from "../core/shadow.js";
 import { db, save, on, today, logActivity, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shuffle } from "../core/dom.js";
-import { api } from "../core/api.js";
+import { api, aiStatus } from "../core/api.js";
+import { THEMES, themeWords, pickBuiltinWords, ALL_WORDS } from "../data/words.js";
 import { register, go, currentView } from "../core/router.js";
-import { pageHead, tabsHtml, showTab, segmented, errorBox, loadingCard, empty, celebrate, toast, busy } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, segmented, errorBox, loadingCard, empty, celebrate, toast, busy, confirmDialog } from "../core/ui.js";
 import { speak, stopSpeaking } from "../core/speech.js";
 import { gainXP } from "../core/progress.js";
-import { dueWords, addWord, removeWord, gradeWord, schedule, intervalLabel, nextDueText, addLearnedWords } from "../core/srs.js";
+import { dueWords, addWord, removeWord, gradeWord, schedule, intervalLabel, nextDueText, addLearnedWords, addWords } from "../core/srs.js";
 
 let sec, tab = "daily";
 const TOPICS = { toeic: "토익 빈출", conversation: "일상 회화", business: "비즈니스" };
@@ -18,8 +19,9 @@ register("words", {
     sec = el;
     el.innerHTML = `
       ${pageHead("단어", "매일 새 단어를 외우고, 잊어버릴 때쯤 다시 복습해요.")}
-      ${tabsHtml([["daily", "오늘의 단어"], ["review", `복습 <span class="count" id="wDue"></span>`], ["list", "단어장"], ["speed", "스피드런"]])}
+      ${tabsHtml([["daily", "오늘의 단어"], ["review", `복습 <span class="count" id="wDue"></span>`], ["themes", "주제별 단어"], ["list", "단어장"], ["speed", "스피드런"]])}
       <div data-panel="daily"><div id="dailyBox"></div></div>
+      <div data-panel="themes"><div id="themeBox"></div></div>
       <div data-panel="review"><div id="reviewBox"></div></div>
       <div data-panel="list">
         <div class="card">
@@ -42,7 +44,7 @@ register("words", {
     tab = t || tab;
     showTab(sec, tab);
     if (tab !== "speed") stopSpeed();
-    ({ daily: renderDaily, review: renderReview, list: renderList, speed: renderSpeedMenu })[tab]?.();
+    ({ daily: renderDaily, review: renderReview, themes: renderThemes, list: renderList, speed: renderSpeedMenu })[tab]?.();
   },
   leave() { stopSpeed(); stopSpeaking(); },
 });
@@ -78,6 +80,8 @@ function renderDaily() {
 
 function renderDailyStart() {
   const d = db.daily;
+  d.source ||= "builtin";
+  const builtin = d.source === "builtin";
   const st = dailyStats();
   const box = $("#dailyBox", sec);
   box.innerHTML = `<div class="card focus-card daily-start">
@@ -85,33 +89,120 @@ function renderDailyStart() {
     <h2>오늘의 단어 ${d.count}개</h2>
     <p class="hint">카드로 외우고 → 퀴즈로 확인하면 끝! 퀴즈를 다 맞힌 단어는 단어장에 들어가서, 잊어버릴 때쯤 다시 복습하게 돼요.</p>
     <div class="setup-row center">
+      <div class="field"><span class="field-label">단어 고르기</span><div id="dSource"></div></div>
       <div class="field"><span class="field-label">개수</span><div id="dCount"></div></div>
       <div class="field"><span class="field-label">수준</span><div id="dLevel"></div></div>
-      <div class="field"><span class="field-label">주제</span><div id="dTopic"></div></div>
+      ${builtin ? `<div class="field"><span class="field-label">주제</span><select id="dTheme"><option value="">전체 (${ALL_WORDS.length}개)</option>${THEMES.map(([id, name]) => `<option value="${id}" ${d.theme === id ? "selected" : ""}>${name}</option>`).join("")}</select></div>`
+        : `<div class="field"><span class="field-label">주제</span><div id="dTopic"></div></div>`}
     </div>
-    <button class="primary lg" id="dGet">${icon("sparkles")}오늘의 단어 받기</button>
+    <p class="hint small">${builtin ? "📚 앱에 들어 있는 토익 필수 단어에서 바로 골라요. 인터넷·AI 키가 없어도 돼요." : "✨ AI가 수준과 주제에 맞춰 새 단어를 골라요. 이미 외운 단어는 빼요."}</p>
+    <button class="primary lg" id="dGet">${icon(builtin ? "layers" : "sparkles")}오늘의 단어 받기</button>
     ${st.days ? `<p class="hint small">지금까지 ${st.days}일 · ${st.words}개를 외웠어요</p>` : ""}
   </div>`;
   const set = (k, num) => (v) => { d[k] = num ? +v : v; save(); renderDailyStart(); };
+  segmented($("#dSource", box), [["builtin", "📚 토익 필수"], ["ai", "✨ AI 추천"]], d.source, set("source"));
   segmented($("#dCount", box), [5, 10, 15, 20, 30].map((n) => [n, `${n}`]), d.count, set("count", true));
   segmented($("#dLevel", box), Object.entries(LEVELS), d.level, set("level"));
-  segmented($("#dTopic", box), Object.entries(TOPICS), d.topic, set("topic"));
+  if (builtin) $("#dTheme", box).onchange = (e) => { d.theme = e.target.value; save(); };
+  else segmented($("#dTopic", box), Object.entries(TOPICS), d.topic, set("topic"));
   $("#dGet", box).onclick = fetchDaily;
 }
 
+const knownWords = () => db.words.map((w) => w.word).concat(...Object.values(db.daily.sets).map((s) => s.words.map((w) => w.word)));
+
+/** 오늘의 단어 세트를 만든다 (내장 단어 → 바로, AI → 서버) */
+function startSet(words) {
+  db.daily.sets[today()] = { words, i: 0, stage: "learn", queue: [], done: false };
+  save();
+  go("words", "daily");
+  renderDaily();
+}
+
+function builtinSet(theme = db.daily.theme || "") {
+  const words = pickBuiltinWords(db.daily.count, { level: db.daily.level, exclude: knownWords(), theme });
+  if (words.length < 3) {
+    toast(theme ? "이 주제의 단어를 거의 다 외웠어요! 다른 주제를 골라 보세요." : "내장 단어를 거의 다 외웠어요! AI 추천으로 새 단어를 받아 보세요.", "good");
+    return false;
+  }
+  startSet(words);
+  return true;
+}
+
 async function fetchDaily() {
+  if (db.daily.source !== "ai") return builtinSet();
   const box = $("#dailyBox", sec);
+  if (!(await aiStatus()).ready) {
+    toast("AI 키가 없어서 토익 필수 단어에서 골랐어요. 설정에서 키를 넣으면 AI 추천을 쓸 수 있어요.");
+    return builtinSet("");
+  }
   box.innerHTML = loadingCard("오늘의 단어를 고르는 중…", "이미 외운 단어는 빼고 골라요");
   try {
-    const known = db.words.map((w) => w.word).concat(...Object.values(db.daily.sets).map((s) => s.words.map((w) => w.word)));
-    const res = await api("/api/daily-words", { count: db.daily.count, level: db.daily.level, topic: db.daily.topic, exclude: known });
-    db.daily.sets[today()] = { words: res.words, i: 0, stage: "learn", queue: [], done: false };
-    save();
-    renderDaily();
+    const res = await api("/api/daily-words", { count: db.daily.count, level: db.daily.level, topic: db.daily.topic, exclude: knownWords() });
+    startSet(res.words);
   } catch (e) {
-    box.innerHTML = `${errorBox(e)}<div class="row"><button class="primary" id="dRetry">다시 시도</button></div>`;
+    box.innerHTML = `${errorBox(e)}<div class="row"><button class="primary" id="dRetry">다시 시도</button><button id="dBuiltin">${icon("layers")}토익 필수 단어로 하기</button></div>`;
     $("#dRetry", box).onclick = fetchDaily;
+    $("#dBuiltin", box).onclick = () => builtinSet("");
   }
+}
+
+// ---------------------------------------------------------------------------
+// 🗂️ 주제별 단어: 내장 토익 필수 단어를 주제로 골라 외운다
+// ---------------------------------------------------------------------------
+let openTheme = null;
+
+function renderThemes() {
+  const box = $("#themeBox", sec);
+  const known = new Set(db.words.map((w) => w.word.toLowerCase()));
+  if (openTheme) return renderTheme(box, openTheme, known);
+  const total = ALL_WORDS.length, have = ALL_WORDS.filter((w) => known.has(w.word.toLowerCase())).length;
+  box.innerHTML = `<div class="card theme-intro"><div><h3>${icon("layers")}토익 필수 단어 ${total}개</h3>
+      <p class="hint">회사·출장·쇼핑처럼 토익에 자주 나오는 상황별로 골랐어요. 인터넷이나 AI 없이도 바로 외울 수 있어요.</p></div>
+      <div class="theme-total"><b>${have}</b><span>/ ${total} 외움</span></div></div>
+    <div class="theme-grid">${THEMES.map(([id, name, ic, list]) => {
+      const n = list.filter((w) => known.has(w[0].toLowerCase())).length;
+      return `<button class="theme-card" data-theme="${id}">
+        <span class="theme-ic">${icon(ic)}</span><b>${name}</b>
+        <span class="hint small">${list.slice(0, 3).map((w) => w[0]).join(" · ")} …</span>
+        <div class="meter thin"><i style="width:${Math.round((n / list.length) * 100)}%"></i></div>
+        <span class="hint small">${n} / ${list.length}</span></button>`;
+    }).join("")}</div>`;
+  $$("[data-theme]", box).forEach((b) => (b.onclick = () => { openTheme = b.dataset.theme; renderThemes(); }));
+}
+
+function renderTheme(box, id, known) {
+  const [, name, ic] = THEMES.find((t) => t[0] === id);
+  const words = themeWords(id);
+  const left = words.filter((w) => !known.has(w.word.toLowerCase())).length;
+  box.innerHTML = `<div class="card">
+    <div class="card-head"><h3><button class="icon-btn sm" id="thBack" title="주제 목록">${icon("left")}</button>${icon(ic)}${name}</h3>
+      <span class="hint">${words.length - left} / ${words.length} 외움</span></div>
+    <div class="row wrap">
+      <button class="primary" id="thStudy" ${left < 3 ? "disabled" : ""}>${icon("play")}이 주제로 오늘의 단어 ${Math.min(db.daily.count, left)}개</button>
+      <button id="thAll" ${!left ? "disabled" : ""}>${icon("plus")}남은 ${left}개 단어장에 바로 넣기</button>
+    </div>
+    <div class="table-wrap"><table class="table words-table theme-table"><thead><tr><th>단어</th><th>뜻</th><th class="hide-sm">예문</th><th></th></tr></thead><tbody>
+    ${words.map((w, i) => `<tr class="${known.has(w.word.toLowerCase()) ? "known" : ""}">
+      <td><button class="icon-btn sm" data-say="${esc(w.word)}" title="발음">${icon("volume")}</button><b>${esc(w.word)}</b> <span class="hint small">${"★".repeat(w.level)}</span></td>
+      <td>${esc(w.meaning_ko)} <span class="hint small">${esc(w.part_of_speech)}</span></td>
+      <td class="hide-sm"><span class="ex-en">${esc(w.example_en)}</span><span class="hint small">${esc(w.example_ko)}</span></td>
+      <td class="right">${known.has(w.word.toLowerCase()) ? `<span class="badge badge-good">${icon("check")}</span>` : `<button class="icon-btn sm" data-add="${i}" title="단어장에 추가">${icon("plus")}</button>`}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+  $("#thBack", box).onclick = () => { openTheme = null; renderThemes(); };
+  $$("[data-say]", box).forEach((b) => (b.onclick = () => speak(b.dataset.say)));
+  $$("[data-add]", box).forEach((b) => (b.onclick = () => { addWord(words[+b.dataset.add]); renderThemes(); }));
+  $("#thStudy", box).onclick = async () => {
+    if (dailyToday() && !dailyToday().done && !(await confirmDialog({ title: "새로 시작할까요?", body: "진행 중인 오늘의 단어가 있어요. 이 주제로 새로 시작하면 지금 세트는 기록으로 옮겨져요.", ok: "새로 시작" }))) return;
+    if (dailyToday()) db.daily.sets[`${today()}#${Date.now()}`] = dailyToday();
+    delete db.daily.sets[today()];
+    builtinSet(id);
+  };
+  $("#thAll", box).onclick = () => {
+    const add = words.filter((w) => !known.has(w.word.toLowerCase()));
+    const n = addWords(add);
+    toast(`${n}개를 단어장에 넣었어요. 복습에서 외워 보세요.`, "good");
+    renderThemes();
+  };
 }
 
 const stepper = (n) => `<div class="stepper">${["외우기", "퀴즈", "완료"].map((s, i) =>

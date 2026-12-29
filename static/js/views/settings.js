@@ -5,6 +5,8 @@ import { $, $$, esc, icon } from "../core/dom.js";
 import { register } from "../core/router.js";
 import { pageHead, segmented, toast, confirmDialog, applyTheme } from "../core/ui.js";
 import { speakLines, VOICES, canListen, micAllowed } from "../core/speech.js";
+import { renderAiConnect } from "./aiconnect.js";
+import { restartWelcome } from "./welcome.js";
 import { remindSupported, enableReminder, disableReminder, showReminder, syncReminderState } from "../core/remind.js";
 
 let sec;
@@ -63,6 +65,12 @@ function render() {
         <div class="card-head"><h3>${icon("award")}프로필</h3><span class="hint">Lv.${levelInfo().lv} ${esc(levelInfo().title)} · 총 ${db.xp} XP</span></div>
         <form class="set-row" id="nickForm"><div><b>닉네임</b><p class="hint">홈 인사와 프로필에 보여요. 레벨 칭호(${esc(levelInfo().title)})는 그대로 함께 보여요.</p></div>
           <div class="row"><input id="setNick" maxlength="${NICK_MAX}" placeholder="예: 현성" value="${esc(nickname())}" autocomplete="off"><button class="sm primary">저장</button></div></form>
+        <div class="set-row"><div><b>처음 안내 다시 보기</b><p class="hint">목표·수준을 다시 고르고 맞춤 시작 가이드를 받아요. 학습 기록은 그대로예요.</p></div><button class="sm" id="reWelcome">${icon("repeat")}다시 보기</button></div>
+      </section>
+
+      <section class="card" id="aiCard">
+        <div class="card-head"><h3>${icon("sparkles")}AI 연결</h3><span class="hint">Gemini 무료 키</span></div>
+        <div id="aiConnect"></div>
       </section>
 
       <section class="card">
@@ -166,6 +174,8 @@ function render() {
     };
     $("#remindTest", sec)?.addEventListener("click", () => showReminder(true));
   }
+  renderAiConnect($("#aiConnect", sec));
+  $("#reWelcome", sec).onclick = restartWelcome;
   $("#setAutoRate", sec).onchange = (e) => { s.autoRate = e.target.checked; save(); };
   $("#setMistake", sec).onchange = (e) => { s.mistakeWords = e.target.checked; save(); };
   $("#setRate", sec).oninput = (e) => { s.rate = +e.target.value; $("#rateVal", sec).textContent = `${s.rate}×`; save(); };

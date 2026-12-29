@@ -104,3 +104,31 @@ test("matchLesson: 다른 화면의 문법 설명에서 알맞은 레슨을 찾�
   assert.equal(id("소유격 대명사"), "pronoun");
   assert.equal(id("어휘 선택"), null);
 });
+
+test("내장 토익 단어: 주제 12개 × 20단어, 빈칸 없음, 수준 1~3", async () => {
+  const { THEMES, ALL_WORDS } = await import("../../static/js/data/words.js");
+  assert.equal(THEMES.length, 12);
+  for (const [id, name, , list] of THEMES) {
+    assert.equal(list.length, 20, id);
+    for (const w of list) {
+      assert.equal(w.length, 6, `${id}: ${w[0]}`);
+      assert.ok(w.slice(0, 5).every((x) => typeof x === "string" && x.trim()), `${name}: ${w[0]}`);
+      assert.ok([1, 2, 3].includes(w[5]), w[0]);
+    }
+    assert.equal(new Set(list.map((w) => w[0])).size, 20, `${id} 안에서 중복`);
+  }
+  assert.equal(ALL_WORDS.length, 240);
+});
+
+test("pickBuiltinWords: 이미 아는 단어는 빼고, 겹치는 단어는 한 번만, 수준 우선", async () => {
+  const { pickBuiltinWords, themeWords } = await import("../../static/js/data/words.js");
+  const got = pickBuiltinWords(30, { level: "basic", exclude: ["meeting", "Budget"] });
+  const words = got.map((w) => w.word.toLowerCase());
+  assert.equal(got.length, 30);
+  assert.equal(new Set(words).size, 30);
+  assert.ok(!words.includes("meeting") && !words.includes("budget"));
+  assert.ok(got.every((w) => w.meaning_ko && w.example_en && !("level" in w)));
+  const office = themeWords("office").map((w) => w.word);
+  const fromTheme = pickBuiltinWords(50, { theme: "office", exclude: office.slice(0, 18) });
+  assert.deepEqual(fromTheme.map((w) => w.word).sort(), office.slice(18).sort());
+});

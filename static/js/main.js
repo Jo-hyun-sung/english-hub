@@ -2,13 +2,15 @@
 import { db, save, emit, on } from "./core/store.js";
 import { $, icon, hydrateIcons } from "./core/dom.js";
 import { start } from "./core/router.js";
-import { health } from "./core/api.js";
+import { aiStatus } from "./core/api.js";
 import { applyTheme } from "./core/ui.js";
 import { renderProfile, checkBadges } from "./core/progress.js";
 import { installChartTips } from "./core/charts.js";
 import { startReminders } from "./core/remind.js";
+import { needsWelcome } from "./views/welcome.js";
 import "./views/home.js";
 import "./views/words.js";
+import "./views/welcome.js";
 import "./views/grammar.js";
 import "./views/toeic.js";
 import "./views/speaking.js";
@@ -23,19 +25,29 @@ save(); // 새로 생긴 기본값 저장
 renderProfile();
 installChartTips();
 on("activity", renderProfile);
+// 처음 온 사람은 시작 안내로 (주소에 다른 화면이 지정돼 있어도 첫 방문이면 안내부터)
+if (needsWelcome()) location.hash = "#/welcome";
 start();
 emit("words"); // 사이드바의 복습 개수 표시
 checkBadges();
 
-// AI 키가 없으면 안내 배너
-health().then((h) => {
-  if (h.ai_ready) return;
+// AI를 쓸 수 없으면 안내 배너 (닫으면 이번 접속 동안은 다시 띄우지 않는다)
+async function syncAiBanner() {
+  const st = await aiStatus(true);
   const b = $("#aiBanner");
-  b.innerHTML = `${icon("alert")}<div><b>${h.ok ? "Gemini API 키가 설정되지 않았어요." : "서버에 연결할 수 없어요."}</b>
-    ${h.ok ? "AI 기능을 쓰려면 <a href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener\">Google AI Studio</a>에서 무료 키를 만들어 환경 변수 <code>GEMINI_API_KEY</code>에 넣고 서버를 다시 시작하세요. (README 참고)"
-      : "<code>start.bat</code>으로 서버를 실행했는지 확인하세요."}</div>`;
-  b.classList.remove("hidden");
-});
+  if (st.ready || sessionStorage.getItem("aiBannerClosed")) { b.classList.add("hidden"); return; }
+  b.className = `alert ${st.server ? "alert-warn" : "alert-bad"}`;
+  b.innerHTML = `${icon("alert")}<div class="grow"><b>${st.server ? "AI가 아직 연결되지 않았어요." : "서버에 연결할 수 없어요."}</b>
+    ${st.server ? "문법 레슨 · 토익 필수 단어 · 복습은 지금 바로 쓸 수 있어요. 문제 생성 · 회화 · 첨삭은 <a href=\"#/settings\">설정 → AI 연결</a>에서 무료 키를 넣으면 열려요."
+      : "<code>start.bat</code>으로 서버를 실행했는지 확인하세요."}</div>
+    <button class="icon-btn sm" id="aiBannerClose" title="닫기">${icon("x")}</button>`;
+  $("#aiBannerClose").onclick = () => { sessionStorage.setItem("aiBannerClosed", "1"); b.classList.add("hidden"); };
+}
+// 첫 방문 안내 화면에서는 배너를 숨긴다 (안내 안에서 AI 연결을 따로 다룬다)
+const markWelcome = () => document.body.classList.toggle("in-welcome", location.hash.startsWith("#/welcome"));
+addEventListener("hashchange", markWelcome); markWelcome();
+syncAiBanner();
+on("ai", () => { sessionStorage.removeItem("aiBannerClosed"); syncAiBanner(); });
 
 // 오프라인 안내
 const syncOnline = () => $("#offlineBanner").classList.toggle("hidden", navigator.onLine);

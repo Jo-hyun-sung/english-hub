@@ -9,6 +9,10 @@ import { goalStatus } from "./exam.js";
 import { startPractice, startExam } from "./toeic.js";
 import { exportData } from "./settings.js";
 import { renderTodayPlan } from "./plan.js";
+import { aiStatus } from "../core/api.js";
+import { starterSteps } from "./welcome.js";
+import { nextLesson } from "./grammar.js";
+import { save } from "../core/store.js";
 
 let sec;
 register("home", {
@@ -16,19 +20,28 @@ register("home", {
   init(el) { sec = el; },
   enter: render,
 });
-for (const evt of ["activity", "words", "toeic", "profile", "plan"]) on(evt, () => currentView() === "home" && render());
+for (const evt of ["activity", "words", "toeic", "profile", "plan", "ai"]) on(evt, () => currentView() === "home" && render());
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
+
+// AI를 쓸 수 없으면 토익·회화 단계 대신 문법 레슨이 들어간 코스로 (처음엔 된다고 보고, 확인되면 다시 그린다)
+let aiOn = true;
 
 export function courseSteps() {
   const plan = db.settings.plan, d = dayStats(), set = db.daily.sets[today()];
   const due = dueWords().length;
   const rc = d.rc_total || 0, lc = d.lc_total || 0, spk = d.speaking || 0;
+  const daily = { id: "daily", icon: "layers", title: `오늘의 단어 ${db.daily.count}개`, desc: "카드로 외우고 퀴즈로 확인",
+    done: !!set?.done, meta: set ? (set.done ? "" : set.stage === "quiz" ? "퀴즈 중" : `${set.i + 1} / ${set.words.length}`) : "", go: () => go("words", "daily") };
+  const review = { id: "review", icon: "repeat", title: "단어 복습", desc: db.words.length ? "잊어버릴 때쯤 다시 보기" : "외운 단어가 생기면 열려요",
+    done: db.words.length > 0 && due === 0, meta: db.words.length && due ? `${due}개 남음` : "", go: () => go("words", "review") };
+  if (!aiOn) {
+    const l = nextLesson();
+    return [daily, review,
+      { id: "grammar", icon: "type", title: "문법 레슨 1개", desc: `레슨 ${l.no} · ${l.title}`, done: (d.grammar || 0) >= 1, meta: "", go: () => go("grammar", l.id) }];
+  }
   return [
-    { id: "daily", icon: "layers", title: `오늘의 단어 ${db.daily.count}개`, desc: "카드로 외우고 퀴즈로 확인",
-      done: !!set?.done, meta: set ? (set.done ? "" : set.stage === "quiz" ? "퀴즈 중" : `${set.i + 1} / ${set.words.length}`) : "", go: () => go("words", "daily") },
-    { id: "review", icon: "repeat", title: "단어 복습", desc: db.words.length ? "잊어버릴 때쯤 다시 보기" : "외운 단어가 생기면 열려요",
-      done: db.words.length > 0 && due === 0, meta: db.words.length && due ? `${due}개 남음` : "", go: () => go("words", "review") },
+    daily, review,
     { id: "rc", icon: "clipboard", title: `토익 RC ${plan.rc}문제`, desc: "Part 5 단문 빈칸",
       done: rc >= plan.rc, meta: `${Math.min(rc, plan.rc)} / ${plan.rc}`, go: () => startPractice("5", plan.rc - Math.min(rc, plan.rc) || plan.rc) },
     { id: "lc", icon: "headphones", title: `토익 LC ${plan.lc}문제`, desc: "Part 2 질문-응답 듣기",
@@ -38,12 +51,29 @@ export function courseSteps() {
   ];
 }
 
+/** 첫 방문 안내에서 고른 '시작 가이드' (모두 끝내거나 숨기면 사라진다) */
+function starterCard() {
+  if (!db.starter || db.starter.hidden) return "";
+  const steps = starterSteps();
+  if (!steps.length) return "";
+  const n = steps.filter((s) => s.done).length;
+  const allDone = n === steps.length;
+  return `<section class="card starter">
+    <div class="card-head"><h3>${icon("sparkles")}시작 가이드</h3><span class="badge badge-accent">${n}/${steps.length}</span></div>
+    ${allDone ? `<p><b>시작 가이드를 모두 끝냈어요! 🎉</b> 이제 '오늘의 학습'을 매일 이어가 보세요.</p>` : ""}
+    <ol class="starter-list">${steps.map((s, i) => `<li class="${s.done ? "done" : ""}"><a href="${s.href}">
+      <span class="starter-no">${s.done ? icon("check") : i + 1}</span><span><b>${esc(s.title)}</b><small>${esc(s.desc)}</small></span></a></li>`).join("")}</ol>
+    <button class="link small" id="starterHide">${allDone ? "닫기" : "가이드 숨기기"}</button>
+  </section>`;
+}
+
 function greeting() {
   const h = new Date().getHours();
   return h < 6 ? "늦은 밤에도 열공이네요" : h < 12 ? "좋은 아침이에요" : h < 18 ? "좋은 오후예요" : "좋은 저녁이에요";
 }
 
 function render() {
+  aiStatus().then((st) => { if (st.ready !== aiOn) { aiOn = st.ready; if (currentView() === "home") render(); } });
   const steps = courseSteps();
   steps.forEach((s) => s.done && claimQuest(s.id, steps.length));
   const done = steps.filter((s) => s.done).length;
@@ -87,6 +117,7 @@ function render() {
           : `<div class="all-done">${icon("trophy")}<div><b>오늘의 학습 완료!</b><span>모의고사에 도전하거나 스피드런으로 복습해 보세요.</span></div></div>`}
       </section>
       <div class="stack">
+        ${starterCard()}
         <section class="card plan-card" id="homePlan"></section>
         <section class="card goal-mini">
           ${g ? `<div class="card-head"><h3>${icon("target")}목표 ${g.target}점</h3><span class="badge badge-accent">${g.days >= 0 ? `D-${g.days}` : "시험 종료"}</span></div>
@@ -110,6 +141,7 @@ function render() {
       </div>
     </div>`;
   renderTodayPlan($("#homePlan", sec), render);
+  $("#starterHide", sec)?.addEventListener("click", () => { db.starter.hidden = true; save(); render(); });
   $$("[data-step]", sec).forEach((b) => (b.onclick = () => steps[+b.dataset.step].go()));
   $("#courseNext", sec)?.addEventListener("click", () => next.go());
   $("#nickSet", sec)?.addEventListener("click", editNickname);

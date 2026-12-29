@@ -226,3 +226,44 @@ def test_grammar_passage_and_task_prompts(client, fake):
     fake.on("WritingTask", {"title_ko": "t", "prompt_en": "p", "prompt_ko": "p", "tips_ko": [], "min_words": 30, "max_words": 60})
     client.post("/api/writing-task", json={"type": "free", "grammar": "현재완료"})
     assert "현재완료" in fake.calls[-1][1]
+
+
+GOOD_KEY = "AQ.Ab8RN6" + "x-y_z" * 9
+
+
+def test_user_key_reaches_llm_and_is_scoped(client, monkeypatch):
+    from app import llm
+    seen = []
+
+    async def fake_check():
+        seen.append(llm.user_key.get())
+
+    monkeypatch.setattr(llm, "check_key", fake_check)
+    assert client.post("/api/key-check", headers={"X-Gemini-Key": GOOD_KEY}).status_code == 200
+    assert seen == [GOOD_KEY]
+    assert llm.user_key.get() == ""  # 요청이 끝나면 남지 않는다
+    assert client.post("/api/key-check").status_code == 400
+
+
+def test_bad_key_format_rejected(client):
+    r = client.post("/api/key-check", headers={"X-Gemini-Key": "not a key!"})
+    assert r.status_code == 400 and "키" in r.json()["detail"]
+
+
+def test_require_user_key_disables_server_key(client, monkeypatch):
+    from app import llm
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("REQUIRE_USER_KEY", "1")
+    assert client.get("/api/health").json()["ai_ready"] is False
+    monkeypatch.delenv("REQUIRE_USER_KEY")
+    assert llm.has_key() is True
+
+
+def test_user_client_cache_is_bounded(monkeypatch):
+    from app import llm
+    monkeypatch.setattr(llm, "MAX_USER_CLIENTS", 3)
+    llm._user_clients.clear()
+    for i in range(5):
+        llm._client_for_user(f"AQ.{i:036d}")
+    assert len(llm._user_clients) == 3
+    assert not any(k.startswith("AQ.") for k in llm._user_clients)  # 키 자체는 보관하지 않는다

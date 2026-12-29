@@ -5,8 +5,12 @@
 - 라우터는 `llm.ask_json(...)` 처럼 모듈을 통해 부른다 → 테스트에서 가짜 함수로 바꿔 끼울 수 있다.
 """
 
+import hashlib
 import os
+import re
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Sequence
+from contextvars import ContextVar
 from typing import TypeVar
 
 from fastapi import HTTPException
@@ -19,25 +23,68 @@ MODELS = [m.strip() for m in os.environ.get("GEMINI_MODEL", DEFAULT_MODELS).spli
 RETRY_CODES = {404, 429, 500, 502, 503, 504}
 TIMEOUT_MS = 30_000
 
-NO_KEY = ("Gemini API 키가 없습니다. https://aistudio.google.com/apikey 에서 무료 키를 만든 뒤 "
-          "환경 변수 GEMINI_API_KEY에 넣고 서버를 다시 시작하세요.")
+NO_KEY = ("AI 기능을 쓰려면 Gemini 무료 키가 필요해요. 설정 → AI 연결에서 내 키를 넣어 주세요. "
+          "키 없이도 문법 레슨, 토익 필수 단어, 단어 복습은 쓸 수 있어요.")
 
 T = TypeVar("T", bound=BaseModel)
-_client: genai.Client | None = None
+
+# 🔑 키 두 종류
+# - 서버 키: 환경 변수 GEMINI_API_KEY (내 컴퓨터에서 혼자 쓸 때)
+# - 사용자 키: 요청 헤더 X-Gemini-Key (여럿이 쓸 때 각자 자기 무료 키로). 저장하거나 기록하지 않는다.
+# REQUIRE_USER_KEY=1 이면 서버 키를 쓰지 않는다 (공개 배포에서 내 키 사용량이 바닥나지 않게).
+user_key: ContextVar[str] = ContextVar("user_key", default="")
+# 키 형식은 바뀔 수 있다(AIza… 외에 점이 들어간 새 형식도 있음): 헤더에 안전한 문자와 길이만 확인한다
+KEY_PATTERN = re.compile(r"^[A-Za-z0-9._\-]{20,200}$")
+_server_client: genai.Client | None = None
+_user_clients: "OrderedDict[str, genai.Client]" = OrderedDict()
+MAX_USER_CLIENTS = 64
+
+
+def server_key_allowed() -> bool:
+    return os.environ.get("REQUIRE_USER_KEY", "").strip() not in ("1", "true", "yes")
 
 
 def has_key() -> bool:
-    return bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+    """서버 키로 AI를 쓸 수 있는가 (사용자 키는 요청마다 따로 온다)"""
+    return server_key_allowed() and bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+
+
+def valid_key_format(key: str) -> bool:
+    return bool(KEY_PATTERN.match(key))
+
+
+def _client_for_user(key: str) -> genai.Client:
+    h = hashlib.sha256(key.encode()).hexdigest()  # 키 자체를 사전 키로 두지 않는다
+    c = _user_clients.get(h)
+    if c is None:
+        c = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=TIMEOUT_MS))
+        _user_clients[h] = c
+        while len(_user_clients) > MAX_USER_CLIENTS:
+            _user_clients.popitem(last=False)
+    else:
+        _user_clients.move_to_end(h)
+    return c
 
 
 def client() -> genai.Client:
-    """키가 없어도 서버는 뜨도록 첫 요청 때 클라이언트를 만든다."""
-    global _client
-    if _client is None:
-        if not has_key():
-            raise HTTPException(401, NO_KEY)
-        _client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_MS))
-    return _client
+    """사용자 키가 있으면 그 키로, 없으면 서버 키로. 키가 없어도 서버는 뜨도록 첫 요청 때 만든다."""
+    global _server_client
+    key = user_key.get()
+    if key:
+        return _client_for_user(key)
+    if not has_key():
+        raise HTTPException(401, NO_KEY)
+    if _server_client is None:
+        _server_client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_MS))
+    return _server_client
+
+
+async def check_key() -> None:
+    """지금 요청의 키가 동작하는지 가볍게 확인한다 (모델 정보 조회: 생성 한도를 쓰지 않음)"""
+    try:
+        await client().aio.models.get(model=MODELS[0])
+    except Exception as e:  # noqa: BLE001
+        raise to_http(e) from None
 
 
 def _retryable(e: Exception) -> bool:
@@ -63,8 +110,8 @@ def to_http(e: Exception) -> HTTPException:
         return e
     if isinstance(e, errors.APIError):
         code, msg = e.code, e.message or str(e)
-        if code in (401, 403) or "API key" in msg:
-            return HTTPException(401, "Gemini API 키가 올바르지 않습니다. 키를 다시 확인하세요.")
+        if code in (401, 403) or "API key" in msg or "API_KEY" in msg:
+            return HTTPException(401, "Gemini API 키가 올바르지 않아요. 설정 → AI 연결에서 키를 다시 확인해 주세요.")
         if code == 429:
             return HTTPException(429, "무료 사용량 한도에 도달했습니다. 1분 뒤에 다시 시도하거나, 하루 한도라면 내일 다시 시도하세요.")
         if code == 404:

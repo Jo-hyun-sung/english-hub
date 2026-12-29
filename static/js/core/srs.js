@@ -18,6 +18,18 @@ export function addWord(info) {
   return true;
 }
 
+/** 여러 단어를 조용히 한꺼번에 넣는다 (바로 복습 대상). 넣은 개수를 돌려준다 */
+export function addWords(list) {
+  let n = 0;
+  for (const info of list) {
+    if (hasWord(info.word)) continue;
+    db.words.unshift({ ...info, ease: 2.5, interval: 0, reps: 0, due: Date.now(), added: Date.now() });
+    n++;
+  }
+  if (n) { logActivity("word", n); emit("words"); }
+  return n;
+}
+
 export function removeWord(word) {
   db.words = db.words.filter((w) => w.word !== word);
   save();
