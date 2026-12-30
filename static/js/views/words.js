@@ -100,7 +100,7 @@ function renderDailyStart() {
   const box = $("#dailyBox", sec);
   box.innerHTML = `<div class="card focus-card daily-start">
     <div class="hero-icon">${icon("layers")}</div>
-    <h2>오늘의 단어 ${d.count}개</h2>
+    <h2>오늘의 단어 ${esc(d.count)}개</h2>
     <p class="hint">카드로 외우고 → 퀴즈로 확인하면 끝! 퀴즈를 다 맞힌 단어는 단어장에 들어가서, 잊어버릴 때쯤 다시 복습하게 돼요.</p>
     <div class="setup-row center">
       <div class="field"><span class="field-label">단어 고르기</span><div id="dSource"></div></div>
@@ -111,7 +111,7 @@ function renderDailyStart() {
     </div>
     <p class="hint small">${builtin ? "📚 앱에 들어 있는 토익 필수 단어에서 바로 골라요. 인터넷·AI 키가 없어도 돼요." : "✨ AI가 수준과 주제에 맞춰 새 단어를 골라요. 이미 외운 단어는 빼요."}</p>
     <button class="primary lg" id="dGet">${icon(builtin ? "layers" : "sparkles")}오늘의 단어 받기</button>
-    ${st.days ? `<p class="hint small">지금까지 ${st.days}일 · ${st.words}개를 외웠어요</p>` : ""}
+    ${st.days ? `<p class="hint small">지금까지 ${st.days}일 · ${esc(st.words)}개를 외웠어요</p>` : ""}
   </div>`;
   const set = (k, num) => (v) => { d[k] = num ? +v : v; save(); renderDailyStart(); };
   segmented($("#dSource", box), [["builtin", "📚 토익 필수"], ["ai", "✨ AI 추천"]], d.source, set("source"));
@@ -230,7 +230,7 @@ function renderCard(set) {
     ${stepper(0)}
     <div class="meter thin"><i style="width:${((set.i + 1) / n) * 100}%"></i></div>
     <div class="word-card">
-      <div class="hint">${set.i + 1} / ${n}</div>
+      <div class="hint">${esc(set.i + 1)} / ${esc(n)}</div>
       <div class="word-big">${esc(w.word)}<button class="icon-btn" id="dSpeak" title="발음 듣기 (Space)">${icon("volume")}</button></div>
       <span class="tag">${esc(w.part_of_speech)}</span>
       <div class="word-mean">${esc(w.meaning_ko)}</div>
@@ -311,7 +311,7 @@ function renderDailyDone(set) {
     <div class="done-head"><div class="done-icon">${icon("check")}</div><div><h2>오늘의 단어 완료!</h2><p class="hint">내일부터 복습 탭에서 다시 만나요. 지금 회화나 해석에서 써 보면 훨씬 오래 기억나요.</p></div></div>
     <div class="word-chips">${set.words.map((w) => `<button class="word-chip" data-say="${esc(w.word)}">${icon("volume")}<b>${esc(w.word)}</b><span>${esc(w.meaning_ko)}</span></button>`).join("")}</div>
     <div class="row between wrap">
-      <button id="dMore">${icon("plus")}${db.daily.count}개 더 받기</button>
+      <button id="dMore">${icon("plus")}${esc(db.daily.count)}개 더 받기</button>
       <div class="row"><button id="goRead">지문으로 읽기</button><button class="primary" id="goTalk">${icon("message")}회화에서 써 보기</button></div>
     </div></div>`;
   $$("[data-say]", box).forEach((b) => (b.onclick = () => speak(b.dataset.say)));
@@ -437,7 +437,7 @@ function renderSpeedMenu() {
     <h2>단어 스피드런</h2>
     <p class="hint">60초 동안 뜻을 최대한 많이 맞히세요. 연속으로 맞히면 점수가 최대 4배! 틀리면 3초가 줄어요.<br>
       ${mine >= 8 ? `내 단어장 단어 ${mine}개로 출제돼요.` : "단어장 단어와 토익 빈출 단어로 출제돼요."} 틀린 단어는 바로 복습 목록에 올라가요.</p>
-    <div class="stat-row center"><div class="mini-stat"><span>최고 기록</span><b>${db.game.speedBest}</b></div><div class="mini-stat"><span>최대 콤보</span><b>${db.game.bestCombo}</b></div></div>
+    <div class="stat-row center"><div class="mini-stat"><span>최고 기록</span><b>${esc(db.game.speedBest)}</b></div><div class="mini-stat"><span>최대 콤보</span><b>${esc(db.game.bestCombo)}</b></div></div>
     <button class="primary lg" id="srStart">${icon("play")}시작</button>
     <p class="hint small"><kbd>1</kbd>–<kbd>4</kbd> 키로도 고를 수 있어요</p></div>`;
   $("#srStart", sec).onclick = startSpeed;

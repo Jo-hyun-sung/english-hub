@@ -63,7 +63,7 @@ function render() {
     ${pageHead("설정")}
     <div class="settings">
       <section class="card">
-        <div class="card-head"><h3>${icon("award")}프로필</h3><span class="hint">Lv.${levelInfo().lv} ${esc(levelInfo().title)} · 총 ${db.xp} XP</span></div>
+        <div class="card-head"><h3>${icon("award")}프로필</h3><span class="hint">Lv.${levelInfo().lv} ${esc(levelInfo().title)} · 총 ${esc(db.xp)} XP</span></div>
         <form class="set-row" id="nickForm"><div><b>닉네임</b><p class="hint">홈 인사와 프로필에 보여요. 레벨 칭호(${esc(levelInfo().title)})는 그대로 함께 보여요.</p></div>
           <div class="row"><input id="setNick" maxlength="${NICK_MAX}" placeholder="예: 현성" value="${esc(nickname())}" autocomplete="off"><button class="sm primary">저장</button></div></form>
         <div class="set-row"><div><b>처음 안내 다시 보기</b><p class="hint">목표·수준을 다시 고르고 맞춤 시작 가이드를 받아요. 학습 기록은 그대로예요.</p></div><button class="sm" id="reWelcome">${icon("repeat")}다시 보기</button></div>
@@ -79,15 +79,15 @@ function render() {
         <div class="set-row"><div><b>난이도</b><p class="hint">토익 문제 · 지문 · 받아쓰기</p></div><div id="setLevel"></div></div>
         <div class="set-row"><div><b>하루 단어</b><p class="hint">내일 받는 단어부터 적용</p></div><div id="setWords"></div></div>
         <div class="set-row"><div><b>토익 RC · LC</b><p class="hint">하루 문제 수</p></div>
-          <div class="row"><label class="num">RC<input type="number" id="setRc" min="1" max="50" value="${s.plan.rc}"></label><label class="num">LC<input type="number" id="setLc" min="1" max="50" value="${s.plan.lc}"></label></div></div>
+          <div class="row"><label class="num">RC<input type="number" id="setRc" min="1" max="50" value="${esc(s.plan.rc)}"></label><label class="num">LC<input type="number" id="setLc" min="1" max="50" value="${esc(s.plan.lc)}"></label></div></div>
         <div class="set-row"><div><b>틀린 문제 단어 자동 저장</b><p class="hint">토익에서 틀린 문제의 핵심 단어를 단어장에 넣고 내일부터 복습해요</p></div><label class="switch"><input type="checkbox" id="setMistake" ${s.mistakeWords !== false ? "checked" : ""}><span></span></label></div>
-        <div class="set-row"><div><b>회화</b><p class="hint">하루 문장 수</p></div><label class="num"><input type="number" id="setSpk" min="1" max="50" value="${s.plan.speaking}">문장</label></div>
+        <div class="set-row"><div><b>회화</b><p class="hint">하루 문장 수</p></div><label class="num"><input type="number" id="setSpk" min="1" max="50" value="${esc(s.plan.speaking)}">문장</label></div>
         <p class="hint small">토익 &gt; 모의고사에서 목표 점수를 정하면 알맞은 학습량을 자동으로 추천해요.</p>
       </section>
 
       <section class="card">
         <div class="card-head"><h3>${icon("volume")}음성</h3><button class="sm" id="voiceTest">${icon("play")}목소리 들어보기</button></div>
-        <div class="set-row"><div><b>읽기 속도</b><p class="hint">LC · 단어 발음 · 회화</p></div><div class="row"><input type="range" id="setRate" min="0.6" max="1.2" step="0.05" value="${s.rate}"><b id="rateVal" class="num-val">${s.rate}×</b></div></div>
+        <div class="set-row"><div><b>읽기 속도</b><p class="hint">LC · 단어 발음 · 회화</p></div><div class="row"><input type="range" id="setRate" min="0.6" max="1.2" step="0.05" value="${esc(s.rate)}"><b id="rateVal" class="num-val">${esc(s.rate)}×</b></div></div>
         <div class="set-row"><div><b>LC 속도 자동 조절</b><p class="hint">최근 LC 정답률이 85% 이상이면 0.1배 빠르게, 40% 이하면 느리게 (0.8~1.2배)</p></div><label class="switch"><input type="checkbox" id="setAutoRate" ${s.autoRate !== false ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>회화 답변 읽어 주기</b></div><label class="switch"><input type="checkbox" data-set="autoRead" ${s.autoRead ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>말하기가 끝나면 바로 보내기</b><p class="hint">🎤 음성 입력 후 자동 전송</p></div><label class="switch"><input type="checkbox" data-set="autoSend" ${s.autoSend ? "checked" : ""}><span></span></label></div>
@@ -116,7 +116,7 @@ function render() {
       </section>
 
       <section class="card">
-        <div class="card-head"><h3>${icon("database")}데이터</h3><span class="hint">${size}KB · 단어 ${db.words.length}개 · 토익 ${db.toeic.total}문제</span></div>
+        <div class="card-head"><h3>${icon("database")}데이터</h3><span class="hint">${size}KB · 단어 ${esc(db.words.length)}개 · 토익 ${esc(db.toeic.total)}문제</span></div>
         <p class="hint">학습 기록은 서버가 아니라 <b>이 브라우저 안에만</b> 저장돼요. 브라우저 데이터를 지우거나 다른 기기를 쓰면 보이지 않으니, 가끔 백업 파일을 내려받아 두세요.
           ${s.lastBackup ? `마지막 백업: ${new Date(s.lastBackup).toLocaleDateString("ko-KR")}` : "아직 백업한 적이 없어요."}</p>
         <div class="row wrap">

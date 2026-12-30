@@ -189,11 +189,11 @@ function renderWrong() {
       </div>
       <p class="hint">지금 풀 문제 ${ready.length}개${ready.length > WRONG_PAGE ? ` 중 최근 ${WRONG_PAGE}개` : ""}${waiting ? ` · 내일 다시 나올 문제 ${waiting}개` : ""}. 서로 다른 날 ${WRONG_GOAL}번 연속 맞히면 노트에서 빠져요.</p>
     </div><div id="wrongSet"></div>`;
-  segmented($("#wrongPart", box), [["", `전체 ${db.wrong.length}`], ...parts.map(([p, n]) => [p, `${esc(PART_LABEL[p] || p)} <small>${n}</small>`])], wrongFilter.part,
+  segmented($("#wrongPart", box), [["", `전체 ${esc(db.wrong.length)}`], ...parts.map(([p, n]) => [p, `${esc(PART_LABEL[p] || p)} <small>${n}</small>`])], wrongFilter.part,
     (v) => { Object.assign(wrongFilter, { part: v, cat: "" }); renderWrong(); });
   $("#wrongCat", box).onchange = (e) => { wrongFilter.cat = e.target.value; renderWrong(); };
   $("#wrongClear", box).onclick = async () => {
-    if (!(await confirmDialog({ title: "오답 노트를 비울까요?", body: `틀린 문제 ${db.wrong.length}개가 모두 지워져요.`, ok: "모두 지우기", danger: true }))) return;
+    if (!(await confirmDialog({ title: "오답 노트를 비울까요?", body: `틀린 문제 ${esc(db.wrong.length)}개가 모두 지워져요.`, ok: "모두 지우기", danger: true }))) return;
     db.wrong = [];
     save();
     updateWrongCount();

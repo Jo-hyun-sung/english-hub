@@ -38,14 +38,14 @@ function renderList() {
       <textarea id="libText" rows="7" placeholder="영어 글이나 자막을 붙여 넣으세요."></textarea>
       <div class="row end"><button class="primary" id="libAdd">${icon("import")}가져오기</button></div>
     </div>
-    <div class="card"><div class="card-head"><h3>${icon("book")}내 글</h3><span class="hint">${db.library.length} / ${MAX_TEXTS}개 · 이 브라우저에 저장</span></div>
+    <div class="card"><div class="card-head"><h3>${icon("book")}내 글</h3><span class="hint">${esc(db.library.length)} / ${MAX_TEXTS}개 · 이 브라우저에 저장</span></div>
       ${db.library.length ? `<div class="lib-list">${db.library.map((d) => {
         const n = splitSentences(d.text).length;
         const p = Math.round(((d.pos || 0) / Math.max(1, n)) * 100);
-        return `<div class="lib-item"><button class="lib-open" data-open="${d.id}"><b>${esc(d.title)}</b>
-          <span class="hint small">${new Date(d.date).toLocaleDateString("ko-KR")} · ${wordCount(d.text)}단어 · ${n}문장${d.picked ? ` · 단어 ${d.picked}개 저장` : ""}</span>
+        return `<div class="lib-item"><button class="lib-open" data-open="${esc(d.id)}"><b>${esc(d.title)}</b>
+          <span class="hint small">${new Date(d.date).toLocaleDateString("ko-KR")} · ${wordCount(d.text)}단어 · ${n}문장${d.picked ? ` · 단어 ${esc(d.picked)}개 저장` : ""}</span>
           <div class="meter"><i style="width:${p}%"></i></div></button>
-          <button class="icon-btn sm" data-del="${d.id}" title="지우기">${icon("trash")}</button></div>`;
+          <button class="icon-btn sm" data-del="${esc(d.id)}" title="지우기">${icon("trash")}</button></div>`;
       }).join("")}</div>` : `<p class="hint">아직 가져온 글이 없어요. 관심 있는 주제의 기사나 좋아하는 유튜버의 자막으로 시작해 보세요.</p>`}
     </div>`;
   const text = $("#libText", box);
@@ -66,7 +66,7 @@ function renderList() {
   $$("[data-open]", box).forEach((b) => (b.onclick = () => { openId = b.dataset.open; renderLibrary(box); }));
   $$("[data-del]", box).forEach((b) => (b.onclick = async () => {
     const d = db.library.find((x) => x.id === b.dataset.del);
-    if (!(await confirmDialog({ title: "이 글을 지울까요?", body: `'${d.title}' — 단어장에 넣은 단어는 그대로 남아요.`, ok: "지우기", danger: true }))) return;
+    if (!(await confirmDialog({ title: "이 글을 지울까요?", body: `'${esc(d.title)}' — 단어장에 넣은 단어는 그대로 남아요.`, ok: "지우기", danger: true }))) return;
     db.library = db.library.filter((x) => x !== d);
     save();
     renderList();

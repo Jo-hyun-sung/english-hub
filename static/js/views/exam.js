@@ -117,7 +117,7 @@ function renderHistory(box) {
   }
   const recent = db.tests.slice(-8);
   box.innerHTML = scoreChart(recent) + `<table class="table"><thead><tr><th>날짜</th><th>종류</th><th>LC</th><th>RC</th><th>예상 총점</th></tr></thead><tbody>${
-    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${TEST_TYPES[t.type]?.name || t.type}${t.level ? ` <span class="hint small">${LEVELS[t.level]}</span>` : ""}</td><td>${t.lc}</td><td>${t.rc}</td><td><b>${t.total}</b></td></tr>`).join("")
+    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${esc(TEST_TYPES[t.type]?.name || t.type)}${t.level ? ` <span class="hint small">${LEVELS[t.level]}</span>` : ""}</td><td>${esc(t.lc)}</td><td>${esc(t.rc)}</td><td><b>${esc(t.total)}</b></td></tr>`).join("")
   }</tbody></table>`;
 }
 
@@ -308,9 +308,9 @@ function renderGoalCard(box) {
     return;
   }
   box.innerHTML = `<div class="card-head"><h3>${icon("target")}목표</h3><button class="sm ghost" id="goalEdit">${icon("pen")}수정</button></div>
-    <div class="goal-nums"><div><span>목표</span><b>${g.target}</b></div><div><span>시험까지</span><b>${g.days >= 0 ? `D-${g.days}` : "종료"}</b></div><div><span>예상 점수</span><b>${g.cur ?? "–"}</b></div></div>
+    <div class="goal-nums"><div><span>목표</span><b>${esc(g.target)}</b></div><div><span>시험까지</span><b>${g.days >= 0 ? `D-${g.days}` : "종료"}</b></div><div><span>예상 점수</span><b>${esc(g.cur ?? "–")}</b></div></div>
     <div class="meter"><i style="width:${g.progress}%"></i></div>
-    <p class="hint">하루 단어 ${db.daily.count}개 · RC ${db.settings.plan.rc} · LC ${db.settings.plan.lc} · 회화 ${db.settings.plan.speaking}문장 · ${LEVELS[db.settings.level]}</p>
+    <p class="hint">하루 단어 ${esc(db.daily.count)}개 · RC ${esc(db.settings.plan.rc)} · LC ${esc(db.settings.plan.lc)} · 회화 ${esc(db.settings.plan.speaking)}문장 · ${LEVELS[db.settings.level]}</p>
     <div id="goalForm"></div>`;
   $("#goalEdit", box).onclick = () => renderGoalForm($("#goalForm", box), g.cur, () => renderExam(panel));
 }
@@ -338,15 +338,15 @@ export function renderGoalForm(box, current, onSaved) {
   const target = db.goal?.target || Math.min(990, Math.ceil(((current ?? 600) + 150) / 50) * 50);
   box.innerHTML = `<div class="goal-form">
     <div class="row wrap">
-      <label class="field"><span class="field-label">목표 점수</span><input type="number" id="gTarget" min="300" max="990" step="5" value="${target}"></label>
-      <label class="field"><span class="field-label">시험 날짜</span><input type="date" id="gDate" value="${db.goal?.date || def}"></label>
+      <label class="field"><span class="field-label">목표 점수</span><input type="number" id="gTarget" min="300" max="990" step="5" value="${esc(target)}"></label>
+      <label class="field"><span class="field-label">시험 날짜</span><input type="date" id="gDate" value="${esc(db.goal?.date || def)}"></label>
     </div>
     <div id="gPlan"></div></div>`;
   const calc = () => {
     const t = Math.max(300, Math.min(990, +$("#gTarget", box).value || 0));
     const plan = recommendPlan(current, t, $("#gDate", box).value || def);
     $("#gPlan", box).innerHTML = `<div class="plan">
-      <p class="hint">D-${plan.daysLeft} · ${current != null ? `현재 약 ${current}점, 목표까지 <b>${plan.gap}점</b>` : "레벨 테스트를 보면 더 정확해져요"} · ${plan.note}</p>
+      <p class="hint">D-${plan.daysLeft} · ${current != null ? `현재 약 ${esc(current)}점, 목표까지 <b>${plan.gap}점</b>` : "레벨 테스트를 보면 더 정확해져요"} · ${plan.note}</p>
       <div class="plan-grid">
         <div><span>하루 단어</span><b>${plan.words}개</b></div><div><span>RC</span><b>${plan.rc}문제</b></div>
         <div><span>LC</span><b>${plan.lc}문제</b></div><div><span>회화</span><b>${plan.speaking}문장</b></div>

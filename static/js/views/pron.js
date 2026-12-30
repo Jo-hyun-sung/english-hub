@@ -63,7 +63,7 @@ function renderList() {
     <div class="rv-list">${weak.map((w, i) => {
       const saved = db.words.find((x) => x.word.toLowerCase() === w.word);
       return `<div class="rv-item">
-        <div class="row between"><b class="rv-expr">${esc(w.word)}</b><span class="hint small">${w.ok + w.miss}번 중 ${w.miss}번 인식 안 됨</span></div>
+        <div class="row between"><b class="rv-expr">${esc(w.word)}</b><span class="hint small">${esc(w.ok + w.miss)}번 중 ${esc(w.miss)}번 인식 안 됨</span></div>
         ${saved ? `<div class="hint small">${esc(saved.meaning_ko)}</div>` : ""}
         <div data-pw="${i}"></div>
         ${saved?.example_en ? `<details class="ko-block"><summary>예문으로 연습</summary><div class="pron-ex">${esc(saved.example_en)}</div><div data-pe="${i}"></div></details>` : ""}

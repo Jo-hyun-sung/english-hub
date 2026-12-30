@@ -1,6 +1,8 @@
 """브라우저로 주요 흐름을 끝까지 눌러 보는 e2e 테스트 (AI 응답은 tests/e2e/fake_ai.py의 가짜 응답)."""
 
+import json
 import re
+from datetime import date
 
 import pytest
 from playwright.sync_api import expect
@@ -9,6 +11,7 @@ from .conftest import open_app
 
 pytestmark = pytest.mark.e2e
 
+TODAY = date.today().isoformat()
 RETURNING = {"onboarded": 1, "daily": {"count": 5, "level": "intermediate", "topic": "toeic", "sets": {}, "source": "builtin"}}
 
 
@@ -248,6 +251,126 @@ def test_nickname_dialog_enter_saves(page):
         cancel()
         expect(page.locator("dialog")).to_be_hidden()
         assert stored(page)["settings"]["nickname"] == "민지"
+
+
+def evil(name):
+    """그대로 화면에 들어가면 스크립트가 실행되는 값. 어느 칸이 뚫렸는지 이름을 남긴다"""
+    return f"""'"><img src=x alt={name} onerror="(window.hits ||= []).push(this.alt)">"""
+
+
+def evils(*names):
+    return {n: evil(n) for n in names}
+
+
+def tampered(**kw):
+    """글자 칸은 물론 숫자 · 날짜 · id 자리에도 스크립트를 넣은 백업"""
+    task = {**evils("title_ko", "prompt_en", "prompt_ko", "min_words", "max_words"), "tips_ko": [evil("tips_ko")]}
+    review = {**evils("score", "level_ko", "summary_ko", "corrected", "structure_ko", "model_answer"),
+              "issues": [evils("type_ko", "original", "better", "explanation_ko")], "upgrades": [evils("basic", "better", "note_ko")]}
+    test = {"date": 1, "parts": {}, **evils("type", "level", "lc", "rc", "total")}
+    text = {"title": evil("title"), "text": f"A short text. {evil('text')}", "date": 1, "pos": 0, "picked": evil("picked")}
+    plan_day = {"day_ko": evil("day_ko"), "tasks": [{"kind": "rc", "label_ko": evil("label_ko")}]}
+    return {
+        "onboarded": 1, "xp": evil("xp"),
+        "words": [word(evil("word"), **evils("meaning_ko", "part_of_speech", "example_en", "example_ko", "source"))],
+        "days": {TODAY: {"rc_ok": 1, "lc_ok": 1, **evils("rc_total", "lc_total")}},
+        "game": {**evils("speedBest", "bestCombo", "bossWins"), "bossFights": 2},
+        "goal": evils("target", "date"), "tests": [test, test],
+        "toeic": {"correct": 1, "total": evil("toeic.total"), "cats": {evil("cat"): {"correct": 1, "total": evil("cat.total")}}},
+        "daily": {"count": evil("count"), "level": "basic", "topic": "toeic", "source": "builtin",
+                  "sets": {"2026-01-01": {"done": True, "words": {"length": evil("set.length")}}}},
+        "settings": {"rate": evil("rate"), "nickname": evil("nickname"), "remind": {"on": False, "time": evil("remind.time"), "last": ""},
+                     "plan": evils("rc", "lc", "speaking")},
+        "grammar": {"sentence": {"quiz": evil("quiz"), "done": "2026-01-01", "last": 1}},
+        "wrong": [{**evils("id", "question", "category", "section", "part", "passage", "explanation_ko"), "choices": [evil("choice")] * 2, "answer_index": 0}],
+        "chats": [{"id": "c", "date": 1, "label": evil("label"), "messages": [{"role": "user", "content": evil("content")}],
+                   "fixes": [{"original": evil("content"), **evils("corrected", "explanation_ko")}], "review": review}],
+        "expressions": [{**evils("id", "original", "corrected", "explanation_ko", "scene"), "alternatives": [evil("alternative")], "date": 1}],
+        # 둘 다 글자면 숫자가 아니라 글자 순서로 비교돼서 "6" >= "5…"가 통한다
+        "pron": {"think": {"ok": "5" + evil("pron.ok"), "miss": "6", "last": 1}},
+        "library": [{"id": "t", **text}, {**text, "id": evil("library.id")}],
+        "writings": [{"id": "w", "date": 1, "type": "email", "task": task, "text": evil("text"), "review": review}],
+        "writeDraft": {"type": "email", "task": task, "text": ""},
+        "plan": {"start": TODAY, "done": {}, "headline_ko": evil("headline_ko"), "focus": [evils("title_ko", "why_ko")], "days": [plan_day] * 7},
+        **kw}
+
+
+def import_backup(page, data):
+    """설정 화면에서 백업 파일을 불러오고 새로고침까지 기다린다"""
+    page.goto(page.base + "#/settings")
+    page.set_input_files("#importFile", {"name": "backup.json", "mimeType": "application/json", "buffer": json.dumps(data).encode()})
+    with page.expect_navigation():
+        page.click("#dlgOk")
+
+
+# 저장된 기록이 보이는 화면과, 거기서 차례로 누를 것 (눌러야 나오는 상태)
+SCREENS = [
+    ("home",), ("words/daily",), ("words/review",), ("words/list", "[data-edit]"), ("words/themes",), ("words/speed",),
+    ("grammar",), ("grammar/sentence",), ("toeic/practice",), ("toeic/exam", "#goalEdit"), ("toeic/wrong", ".choice", ".submit"),
+    ("speaking/logs", "summary"), ("speaking/notes",), ("speaking/pron",),
+    ("reading/library", "[data-del]"), ("reading/library", "[data-open]"), ("reading/write", "#wHistory summary"), ("records",), ("settings",),
+    ("welcome", "#wzStart", *['[data-wz="next"]'] * 4, ".wz-hero.done"),
+]
+
+
+def marks(page):
+    """백업의 값이 글자가 아니라 태그나 스타일로 들어간 칸 (찾은 것은 지워서 다음 화면에서 또 세지 않는다)"""
+    return page.evaluate("[...document.querySelectorAll('img[src=x], [style*=onerror]')].map((el) => { el.remove(); return el.alt || 'style'; })")
+
+
+def injected(page, screens):
+    """화면을 돌며 뚫린 칸과 실행된 스크립트를 모은다"""
+    found = set()
+    for path, *clicks in screens:
+        page.evaluate("p => { document.querySelector('#dialog').close(); location.hash = `#/${p}`; }", path)
+        expect(page.locator(f"#view-{path.split('/')[0]}")).to_have_class(re.compile(r"\bactive\b"))
+        for sel in clicks:
+            page.locator(f".view.active {sel}").first.click()
+        found |= {f"{path}: {name}" for name in marks(page)}
+    return sorted(found | {f"실행됨: {name}" for name in page.evaluate("window.hits || []")})
+
+
+def test_tampered_backup_cannot_run_scripts(page):
+    """남이 손댄 백업을 불러와도 그 안의 스크립트가 어느 화면에서도 실행되지 않는다"""
+    open_app(page, "#/settings", RETURNING)
+    import_backup(page, tampered())
+    assert injected(page, SCREENS) == []
+
+
+@pytest.mark.parametrize("day", [
+    {"stage": "learn", "i": 0, "words": {"0": word("alpha"), "length": evil("words.length")}},
+    {"stage": "learn", "i": evil("i"), "words": {evil("i"): word("alpha"), "length": 2}},
+    {"stage": "done", "done": True, "i": 0, "words": [word("alpha")]},
+], ids=["length", "index", "done"])
+def test_tampered_daily_set_cannot_run_scripts(page, day):
+    """외우는 중이거나 다 외운 오늘의 단어 세트에 손댄 값이 있어도 마찬가지"""
+    open_app(page, "#/words/daily", {**RETURNING, "daily": {**RETURNING["daily"], "count": evil("count"), "sets": {TODAY: day}}})
+    expect(page.locator("#dailyBox .stepper")).to_be_visible()
+    assert injected(page, [("words/daily",)]) == []
+
+
+def test_tampered_backup_cannot_reach_other_tab(page):
+    """열려 있던 다른 탭이 손댄 백업을 받아 와도 스크립트가 실행되지 않는다"""
+    open_app(page, "#/settings", RETURNING)
+    other = page.context.new_page()
+    other.goto(page.base + "#/home")
+    # 모든 객체가 물려받는 자리에 끼어들면, 화면 조각이 비워 둔 옵션(head)에 값이 들어간다
+    import_backup(page, {**RETURNING, "words": [], "days": {}, "wrong": tampered()["wrong"], "__proto__": {"head": evil("__proto__")}})
+    other.wait_for_function("async () => (await import('/static/js/core/store.js')).db.wrong.length === 1")
+    assert injected(other, [("toeic/wrong",)]) == []
+
+
+def test_tampered_backup_cannot_run_from_open_screen(page):
+    """다른 탭에 띄워 둔 화면은 그대로인데 버튼은 새로 받아 온 값을 읽는다. 눌러도 실행되지 않아야 한다"""
+    open_app(page, "#/settings", {**RETURNING, "wrong": [{"id": "w", "question": "Q", "choices": ["a", "b"], "answer_index": 0, "category": "품사"}]})
+    other = page.context.new_page()
+    other.goto(page.base + "#/toeic/wrong")
+    expect(other.locator("#wrongClear")).to_be_visible()
+    import_backup(page, {**RETURNING, "words": [], "days": {}, "wrong": {"length": evil("wrong.length")}})
+    other.wait_for_function("async () => typeof (await import('/static/js/core/store.js')).db.wrong.length === 'string'")
+    other.click("#wrongClear")
+    expect(other.locator("#dlgOk")).to_be_visible()
+    assert marks(other) == []
 
 
 def test_save_failure_is_visible(page):

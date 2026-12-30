@@ -52,7 +52,7 @@ export function renderWriting(el) {
 
 function renderCount() {
   const d = draft(), n = countWords(d.text);
-  const range = d.task ? ` · 권장 ${d.task.min_words}~${d.task.max_words}단어` : "";
+  const range = d.task ? ` · 권장 ${esc(d.task.min_words)}~${esc(d.task.max_words)}단어` : "";
   const ok = !d.task || (n >= d.task.min_words && n <= d.task.max_words);
   $("#wCount", box).innerHTML = `<b class="${d.task && n ? (ok ? "up" : "") : ""}">${n}단어</b>${range}`;
 }
@@ -67,7 +67,7 @@ function renderTask() {
   }
   const t = d.task, lesson = LESSON_BY_ID[d.grammar];
   el.innerHTML = `<div class="task-box">
-    <div class="row between"><b>${esc(t.title_ko)}</b><span class="badge">${t.min_words}~${t.max_words}단어</span></div>
+    <div class="row between"><b>${esc(t.title_ko)}</b><span class="badge">${esc(t.min_words)}~${esc(t.max_words)}단어</span></div>
     ${lesson ? `<div class="g-taskline">${icon("book")}문법 연습: <a href="#/grammar/${lesson.id}">레슨 ${lesson.no} · ${esc(lesson.title)}</a> — ${esc(lesson.summary)}
       <button class="sm ghost" id="wGrammarOff">${icon("x")}일반 과제로</button></div>` : ""}
     <div class="task-en">${esc(t.prompt_en)}</div>
@@ -145,7 +145,7 @@ function renderReview(out, rec, fresh = false) {
   const r = rec.review;
   out.innerHTML = `<div class="card report">
     <div class="report-head">
-      <div class="score-ring" style="--p:${r.score}"><b>${r.score}</b><small>점</small></div>
+      <div class="score-ring" style="--p:${+r.score || 0}"><b>${esc(r.score)}</b><small>점</small></div>
       <div class="grow"><p class="eyebrow">${esc(TYPE_LABEL[rec.type])}${rec.task ? ` · ${esc(rec.task.title_ko)}` : ""} · ${countWords(rec.text)}단어</p>
         <h2>영작 첨삭 <span class="badge badge-accent">${esc(r.level_ko)}</span></h2><p class="report-sum">${esc(r.summary_ko)}</p></div>
     </div>
@@ -153,7 +153,7 @@ function renderReview(out, rec, fresh = false) {
       <section><h3>내 글</h3><div class="write-text">${esc(rec.text)}</div></section>
       <section><h3>${icon("check")}고친 글</h3><div class="write-text corrected">${esc(r.corrected)}</div></section>
     </div>
-    ${r.issues.length ? `<h3 class="rv-h">${icon("pen")}고칠 곳 ${r.issues.length}개</h3>
+    ${r.issues.length ? `<h3 class="rv-h">${icon("pen")}고칠 곳 ${esc(r.issues.length)}개</h3>
       <div class="rv-list">${r.issues.map((x, i) => `<div class="rv-item">
         <div class="row between"><span class="tag">${esc(x.type_ko)}</span><button class="sm ghost" data-wnote="${i}">${icon("plus")}표현 노트</button></div>
         <div class="note-wrong">${esc(x.original)}</div><div class="note-right">${esc(x.better)}</div>
@@ -189,9 +189,9 @@ function renderHistory() {
   const list = db.writings || [];
   const el = $("#wHistory", box);
   if (!list.length) { el.innerHTML = ""; return; }
-  el.innerHTML = `<h3 class="rv-h">지난 영작 <span class="hint">${list.length}개</span></h3>
+  el.innerHTML = `<h3 class="rv-h">지난 영작 <span class="hint">${esc(list.length)}개</span></h3>
     ${list.map((w, i) => `<details class="card log" data-wi="${i}">
-      <summary><span class="badge badge-accent">${w.review.score}점</span><b>${esc(w.task?.title_ko || TYPE_LABEL[w.type])}</b>
+      <summary><span class="badge badge-accent">${esc(w.review.score)}점</span><b>${esc(w.task?.title_ko || TYPE_LABEL[w.type])}</b>
         <span class="hint">${new Date(w.date).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${countWords(w.text)}단어</span>${icon("chevron", "chev")}</summary>
       <div class="w-old"></div>
       <div class="row end"><button class="sm ghost" data-wdel="${i}">${icon("trash")}삭제</button></div>

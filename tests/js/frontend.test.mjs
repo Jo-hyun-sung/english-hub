@@ -252,3 +252,14 @@ test("adopt: 다른 탭의 기록을 받아도 화면이 들고 있던 객체는
   assert.ok(db.settings === settings && db.words === words && db.words[1] === b);
   assert.deepEqual(db, { settings: { rate: 2 }, words: [{ word: "new", n: 0 }, { word: "b", n: 5 }], days: { d: { rc: 1 } } });
 });
+
+test("adopt: 조작된 기록의 __proto__ 키가 다른 객체로 번지지 않는다", async () => {
+  const { adopt } = await import("../../static/js/core/store.js");
+  const evil = '"__proto__":{"head":"evil"}';
+  const db = { settings: { rate: 1 }, words: [{ word: "a" }], days: {} };
+  try {
+    adopt(db, JSON.parse(`{${evil},"settings":{${evil},"rate":2},"words":[{${evil},"word":"a"}],"days":{}}`));
+    assert.equal({}.head, undefined);
+    assert.equal(db.settings.rate, 2); // 나머지 기록은 그대로 받아 온다
+  } finally { delete Object.prototype.head; }
+});

@@ -168,7 +168,7 @@ async function ready(el) {
   el.innerHTML = `
     <div class="wz-hero done">${icon("check")}</div>
     <h1>${pick.nick ? `${esc(pick.nick)}님, ` : ""}준비 끝!</h1>
-    <p class="wz-lead">목표 <b>${goalName}</b> · 수준 <b>${LEVELS[pick.level]}</b> · 하루 단어 <b>${pick.count}개</b></p>
+    <p class="wz-lead">목표 <b>${goalName}</b> · 수준 <b>${LEVELS[pick.level]}</b> · 하루 단어 <b>${esc(pick.count)}개</b></p>
     <h3 class="wz-sub">이 순서로 시작해 보세요</h3>
     <ol class="wz-plan">${starterSteps().map((s, i) => `<li><a href="${s.href}" data-first="${i}"><span class="wz-no">${i + 1}</span><div><b>${s.title}</b><span>${s.desc}</span></div>${icon("chevron")}</a></li>`).join("")}</ol>
     ${st.ready ? "" : `<p class="hint small center">AI 연결은 나중에 <a href="#/settings">설정 → AI 연결</a>에서 할 수 있어요.</p>`}

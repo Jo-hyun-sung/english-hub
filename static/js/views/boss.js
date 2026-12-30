@@ -20,7 +20,7 @@ export function weakestCategory() {
 
 export const bossIntro = () => {
   const w = weakestCategory();
-  return `다음 보스: <b>${w ? esc(w) : "랜덤 유형"}</b>${w ? " (내 약점)" : ""} · 전적 ${db.game.bossWins}승 ${db.game.bossFights - db.game.bossWins}패`;
+  return `다음 보스: <b>${w ? esc(w) : "랜덤 유형"}</b>${w ? " (내 약점)" : ""} · 전적 ${esc(db.game.bossWins)}승 ${db.game.bossFights - db.game.bossWins}패`;
 };
 
 export function stopBoss() {

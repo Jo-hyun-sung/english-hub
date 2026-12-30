@@ -115,7 +115,7 @@ export function renderProfile() {
       <span class="pf-avatar" aria-hidden="true">${L.emoji}</span>
       <div class="pf-name">
         <button type="button" class="pf-nick ${nick ? "" : "empty"}" id="pfNick" title="닉네임 ${nick ? "바꾸기" : "정하기"}">${nick ? esc(nick) : "닉네임 정하기"}${icon("pen")}</button>
-        <span class="pf-level"><b>Lv.${L.lv}</b> ${esc(L.title)} · <span class="nowrap">${L.rest}/${L.need} XP</span></span>
+        <span class="pf-level"><b>Lv.${L.lv}</b> ${esc(L.title)} · <span class="nowrap">${esc(L.rest)}/${L.need} XP</span></span>
       </div>
       <span class="pf-streak ${s ? "on" : ""}" title="연속 학습">${icon("flame")}${s}</span>
     </div>

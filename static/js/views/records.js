@@ -76,7 +76,7 @@ function render() {
     <div class="kpis">
       <div class="kpi"><span>공부 시간</span><b>${minNow}<small>분</small></b><div class="kpi-sub">${delta(minNow, minPrev, "분")}</div></div>
       <div class="kpi"><span>공부한 날</span><b>${now.days}<small>/ 7일</small></b><div class="kpi-sub">${delta(now.days, prev.days, "일")}</div></div>
-      <div class="kpi"><span>토익 정답률</span><b>${accNow ?? "–"}<small>${accNow != null ? `% · ${now.rc + now.lc}문제` : ""}</small></b><div class="kpi-sub">${delta(accNow, accPrev, "%p")}</div></div>
+      <div class="kpi"><span>토익 정답률</span><b>${accNow ?? "–"}<small>${accNow != null ? `% · ${esc(now.rc + now.lc)}문제` : ""}</small></b><div class="kpi-sub">${delta(accNow, accPrev, "%p")}</div></div>
       <div class="kpi"><span>새로 외운 단어</span><b>${now.words}<small>개</small></b><div class="kpi-sub">${delta(now.words, prev.words, "개")}</div></div>
     </div>
     <section class="card plan-week" id="weekPlan"></section>
@@ -91,18 +91,18 @@ function render() {
     <div class="grid-2">
       <div class="card"><div class="card-head"><h3>토익 유형별 정답률</h3><span class="hint">누적 · 낮은 순</span></div>
         ${cats.length ? `<div class="cat-list">${cats.slice(0, 10).map((c) => `
-          <div class="cat-row"><span class="cat-name">${esc(c.n)}</span><div class="meter"><i style="width:${c.p}%" class="${c.p < 60 ? "low" : ""}"></i></div><span class="cat-val">${c.p}%<small>${c.t}문제</small></span>
+          <div class="cat-row"><span class="cat-name">${esc(c.n)}</span><div class="meter"><i style="width:${c.p}%" class="${c.p < 60 ? "low" : ""}"></i></div><span class="cat-val">${c.p}%<small>${esc(c.t)}문제</small></span>
             ${weak.some((w) => w.n === c.n) ? `<button class="sm ghost" data-focus="${esc(c.n)}">연습</button>` : `<span class="cat-gap"></span>`}</div>`).join("")}</div>`
           : empty("clipboard", "아직 기록이 없어요", "토익 문제를 풀면 유형별 정답률과 약점이 여기에 보여요.")}
       </div>
       <div class="card"><div class="card-head"><h3>RC · LC 이번 주</h3></div>
         ${[["RC 읽기", now.rcOk, now.rc, prev.rcOk, prev.rc], ["LC 듣기", now.lcOk, now.lc, prev.lcOk, prev.lc]].map(([n, ok, t, pok, pt]) => `
-          <div class="sec-row"><div class="row between"><b>${n}</b><span class="hint">${t}문제 · ${t ? `${pct(ok, t)}%` : "기록 없음"}</span></div>
+          <div class="sec-row"><div class="row between"><b>${n}</b><span class="hint">${esc(t)}문제 · ${t ? `${pct(ok, t)}%` : "기록 없음"}</span></div>
           <div class="meter"><i style="width:${pct(ok, t) || 0}%"></i></div><div class="kpi-sub">${delta(pct(ok, t), pct(pok, pt), "%p")}</div></div>`).join("")}
         ${db.tests.length >= 2 ? `<div class="card-head mt"><h3>모의고사 예상 점수</h3></div>${scoreChart(db.tests.slice(-8))}` : ""}
       </div>
     </div>
-    <div class="card"><div class="card-head"><h3>배지</h3><span class="hint">${got} / ${BADGES.length} · Lv.${L.lv} ${esc(L.title)} · 총 ${db.xp} XP</span></div>
+    <div class="card"><div class="card-head"><h3>배지</h3><span class="hint">${got} / ${BADGES.length} · Lv.${L.lv} ${esc(L.title)} · 총 ${esc(db.xp)} XP</span></div>
       <div class="badges">${BADGES.map(([id, emoji, name, desc]) => `
         <div class="badge-item ${db.badges[id] ? "got" : ""}" title="${esc(desc)}"><span class="b-emoji">${emoji}</span><b>${esc(name)}</b><small>${esc(desc)}</small></div>`).join("")}</div>
     </div>`;

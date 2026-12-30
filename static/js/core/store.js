@@ -69,7 +69,10 @@ const itemKey = (v) => (isObj(v) ? v.id ?? v.word ?? null : null);
 export function adopt(old, next) {
   if (isObj(old) && isObj(next)) {
     for (const k of Object.keys(old)) if (!(k in next)) delete old[k];
-    for (const k of Object.keys(next)) old[k] = adopt(old[k], next[k]);
+    for (const k of Object.keys(next)) {
+      if (k === "__proto__") continue; // 손댄 백업 파일: 여기에 쓰면 모든 객체가 물려받는 자리가 바뀐다
+      old[k] = adopt(old[k], next[k]);
+    }
     return old;
   }
   if (Array.isArray(old) && Array.isArray(next)) {

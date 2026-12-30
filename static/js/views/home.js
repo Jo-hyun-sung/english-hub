@@ -121,9 +121,9 @@ function render() {
         <section class="card plan-card" id="homePlan"></section>
         <section class="card goal-mini">
           ${predictionHtml({ compact: true })}
-          ${g ? `<div class="card-head"><h3>${icon("target")}목표 ${g.target}점</h3><span class="badge badge-accent">${g.days >= 0 ? `D-${g.days}` : "시험 종료"}</span></div>
+          ${g ? `<div class="card-head"><h3>${icon("target")}목표 ${esc(g.target)}점</h3><span class="badge badge-accent">${g.days >= 0 ? `D-${g.days}` : "시험 종료"}</span></div>
               <div class="meter"><i style="width:${g.progress}%"></i></div>
-              <p class="hint">${g.cur ? `예상 <b>${g.cur}점</b> · 목표까지 ${Math.max(0, g.target - g.cur)}점` : "문제를 풀거나 모의고사를 보면 진행률이 보여요"}</p>
+              <p class="hint">${g.cur ? `예상 <b>${esc(g.cur)}점</b> · 목표까지 ${Math.max(0, g.target - g.cur)}점` : "문제를 풀거나 모의고사를 보면 진행률이 보여요"}</p>
               <button class="sm wide" id="goExam">${icon("flag")}모의고사 보기</button>`
             : `<div class="card-head"><h3>${icon("target")}목표 정하기</h3></div>
               <p class="hint">12분짜리 레벨 테스트로 지금 실력을 재고, 목표 점수에 맞는 하루 학습량을 정해요.</p>
@@ -134,7 +134,7 @@ function render() {
           <div class="week-total"><b>${weekMin}</b>분 공부</div>
           ${barChart(week, { aria: "최근 7일 공부 시간(분)", height: 130 })}
           <div class="mini-stats">
-            <div><span>단어</span><b>${db.words.length}</b></div>
+            <div><span>단어</span><b>${esc(db.words.length)}</b></div>
             <div><span>복습 대기</span><b>${dueWords().length}</b></div>
             <div><span>토익 정답률</span><b>${acc != null ? `${acc}%` : "–"}</b></div>
           </div>

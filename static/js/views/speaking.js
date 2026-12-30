@@ -344,8 +344,8 @@ function renderLogs() {
   if (!db.chats.length) { box.innerHTML = `<div class="card">${empty("message", "아직 저장된 대화가 없어요", "대화를 하면 자동으로 저장돼요 (최근 30개).")}</div>`; return; }
   box.innerHTML = db.chats.map((c, i) => `
     <details class="card log">
-      <summary><b>${esc(c.label)}</b>${c.review ? `<span class="badge badge-accent">${c.review.score}점</span>` : ""}<span class="hint">${new Date(c.date).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${c.messages.filter((m) => m.role === "user").length}문장 · 교정 ${c.fixes.filter((f) => !f.is_natural).length}개</span>${icon("chevron", "chev")}</summary>
-      ${c.review ? `<div class="log-review"><span class="score-pct ${c.review.score >= 80 ? "good" : c.review.score < 60 ? "bad" : ""}">${c.review.score}점</span><span>${esc(c.review.summary_ko)}</span></div>` : ""}
+      <summary><b>${esc(c.label)}</b>${c.review ? `<span class="badge badge-accent">${esc(c.review.score)}점</span>` : ""}<span class="hint">${new Date(c.date).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${c.messages.filter((m) => m.role === "user").length}문장 · 교정 ${c.fixes.filter((f) => !f.is_natural).length}개</span>${icon("chevron", "chev")}</summary>
+      ${c.review ? `<div class="log-review"><span class="score-pct ${c.review.score >= 80 ? "good" : c.review.score < 60 ? "bad" : ""}">${esc(c.review.score)}점</span><span>${esc(c.review.summary_ko)}</span></div>` : ""}
       <div class="chat-log static">${c.messages.map((m) => {
         const f = m.role === "user" ? c.fixes.find((x) => x.original === m.content) : null;
         return `<div class="msg ${m.role === "user" ? "me" : "ai"}"><div class="bubble">${esc(m.content)}</div>${f && !f.is_natural ? `<div class="fix">${icon("pen")}<div><b>${esc(f.corrected)}</b><div>${esc(f.explanation_ko)}</div></div></div>` : ""}</div>`;
@@ -358,7 +358,7 @@ function renderLogs() {
 function renderNotes() {
   const box = $("#notesBox", sec);
   if (!db.expressions.length) { box.innerHTML = `<div class="card">${empty("pen", "표현 노트가 비어 있어요", "회화에서 교정받은 문장이 자동으로 모여요. 🎤 따라 말하기로 고친 문장을 입에 붙여 보세요.")}</div>`; return; }
-  box.innerHTML = `<p class="hint">교정받은 표현 ${db.expressions.length}개 · 고친 문장을 🎤 따라 말하기로 연습하고, 익혔으면 ‘외웠어요’를 눌러 주세요.</p>
+  box.innerHTML = `<p class="hint">교정받은 표현 ${esc(db.expressions.length)}개 · 고친 문장을 🎤 따라 말하기로 연습하고, 익혔으면 ‘외웠어요’를 눌러 주세요.</p>
     <div class="notes-grid">${db.expressions.map((x) => `
       <div class="card note">
         ${x.original ? `<div class="note-wrong">${esc(x.original)}</div>` : ""}

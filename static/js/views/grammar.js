@@ -62,7 +62,7 @@ function renderList() {
         <div class="g-stage-head"><span class="badge badge-accent">${step}</span><h3>${name}</h3><span class="hint">${desc} · ${n}/${list.length}</span></div>
         <div class="g-grid">${list.map((l) => {
           const p = prog()[l.id];
-          const status = p?.done ? `<span class="badge badge-good">${icon("check")}완료 · ${p.quiz}/4</span>`
+          const status = p?.done ? `<span class="badge badge-good">${icon("check")}완료 · ${esc(p.quiz)}/4</span>`
             : p?.last ? `<span class="badge">배우는 중</span>` : "";
           return `<a class="g-card ${p?.done ? "done" : ""} ${l.id === next.id ? "next" : ""}" href="#/grammar/${l.id}">
             <span class="g-no">${l.no}</span>
@@ -119,7 +119,7 @@ function renderLesson(l) {
     </section>
 
     <section class="card" id="gQuiz">
-      <div class="card-head"><h3><span class="g-step">4</span>확인 문제</h3><span class="hint">${p.quiz != null ? `최고 ${p.quiz}/4` : "4문제 · 바로 채점"}</span></div>
+      <div class="card-head"><h3><span class="g-step">4</span>확인 문제</h3><span class="hint">${p.quiz != null ? `최고 ${esc(p.quiz)}/4` : "4문제 · 바로 채점"}</span></div>
       <div id="gQuizBox"></div>
     </section>
 

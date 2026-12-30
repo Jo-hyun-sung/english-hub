@@ -18,7 +18,7 @@ export function barChart(data, { unit = "", aria = "", height = 170, table } = {
       return `<g class="pt" data-tip="${esc(d.tip)}">
         <rect x="${L + i * band}" y="${T}" width="${band}" height="${H - T - B}" class="hit"/>
         <path d="${path(x, y(d.value), h)}" class="col ${d.now ? "now" : ""}"/>
-        ${(d.now || i === maxI) && d.value ? `<text x="${x + bw / 2}" y="${y(d.value) - 6}" text-anchor="middle" class="val">${d.value}${unit}</text>` : ""}
+        ${(d.now || i === maxI) && d.value ? `<text x="${x + bw / 2}" y="${y(d.value) - 6}" text-anchor="middle" class="val">${esc(d.value)}${esc(unit)}</text>` : ""}
         <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" class="axis">${esc(d.label)}</text></g>`;
     }).join("")}
   </svg>${table ? tableView(table) : ""}`;
@@ -38,7 +38,7 @@ export function lineChart(points, { min = 0, max = 990, ticks = [0, 250, 500, 75
     <polyline points="${points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}" class="line"/>
     ${points.map((p, i) => `<g class="pt" data-tip="${esc(p.tip)}">
       <circle cx="${x(i)}" cy="${y(p.value)}" r="14" class="hit"/><circle cx="${x(i)}" cy="${y(p.value)}" r="4" class="dot"/>
-      ${i === last || i === maxI ? `<text x="${x(i)}" y="${y(p.value) - 11}" text-anchor="middle" class="val">${p.value}</text>` : ""}
+      ${i === last || i === maxI ? `<text x="${x(i)}" y="${y(p.value) - 11}" text-anchor="middle" class="val">${esc(p.value)}</text>` : ""}
       <text x="${x(i)}" y="${H - 6}" text-anchor="middle" class="axis">${esc(p.label)}</text></g>`).join("")}
   </svg>${table ? tableView(table) : ""}`;
 }
