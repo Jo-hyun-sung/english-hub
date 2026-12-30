@@ -7,6 +7,7 @@ import { applyTheme } from "./core/ui.js";
 import { renderProfile, checkBadges } from "./core/progress.js";
 import { installChartTips } from "./core/charts.js";
 import { startReminders } from "./core/remind.js";
+import { startAutoSync } from "./core/sync.js";
 import { exportData } from "./views/settings.js";
 import { needsWelcome } from "./views/welcome.js";
 import "./views/home.js";
@@ -59,6 +60,7 @@ on("ai", () => { sessionStorage.removeItem("aiBannerClosed"); syncAiBanner(); })
 on("waking", (yes) => $("#wakeBanner").classList.toggle("hidden", !yes));
 warmUp();
 on("ai", warmUp);
+startAutoSync();
 
 // 오프라인 안내
 const syncOnline = () => $("#offlineBanner").classList.toggle("hidden", navigator.onLine);

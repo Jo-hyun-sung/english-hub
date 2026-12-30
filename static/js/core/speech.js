@@ -49,15 +49,46 @@ export function speak(text, opts = {}) {
   return speakOnce(text, opts);
 }
 
+// 미리 만든 음성 파일(문제 은행 듣기). 아이폰은 누른 순간에 재생한 요소만 이어서 재생하게 해 주므로 하나를 계속 쓴다
+let player = null, endClip = null;
+
+/** 파일 하나를 끝까지 재생한다. 끝나거나 멈추면 true, 재생할 수 없으면 false */
+function playClip(url, rate) {
+  return new Promise((resolve) => {
+    player ||= new Audio();
+    let over = false; // 멈춘 재생의 늦은 오류가 다음 재생을 끊지 않게
+    const done = (ok) => { if (over) return; over = true; player.onended = player.onerror = endClip = null; resolve(ok); };
+    endClip = () => { player.pause(); done(true); };
+    player.onended = () => done(true);
+    player.onerror = () => done(false);
+    player.src = url;
+    player.defaultPlaybackRate = player.playbackRate = rate; // 빠르기만 바뀌고 음높이는 그대로다
+    player.play().catch(() => done(false));
+  });
+}
+
+/** 한 줄 읽기: 음성 파일이 있으면 파일로, 없거나 재생하지 못하면 브라우저 음성으로 */
+async function readLine(line, rate, alive) {
+  for (const url of line.audio || []) {
+    if (!(await playClip(url, rate ?? db.settings.rate))) return alive() && speakOnce(line.text, { speaker: line.speaker || "W", rate });
+    if (!alive()) return;
+  }
+  if (!line.audio) await speakOnce(line.text, { speaker: line.speaker || "W", rate });
+}
+
+/** 지금 소리가 나고 있는지 */
+export const isSpeaking = () => !!endClip || (canSpeak() && speechSynthesis.speaking);
+
 let token = 0;
-/** 여러 줄을 화자별 목소리로 차례로 읽는다. onLine(i)로 지금 줄을 알린다 */
+/** 여러 줄을 화자별 목소리로 차례로 읽는다. onLine(i)로 지금 줄을 알린다. 줄에 audio(파일 주소들)가 있으면 그 파일을 재생한다 */
 export async function speakLines(lines, { onLine, gap = 450, rate } = {}) {
   stopSpeaking();
   const my = ++token;
   for (let i = 0; i < lines.length; i++) {
     if (my !== token) return false;
     onLine?.(i);
-    await speakOnce(lines[i].text, { speaker: lines[i].speaker || "W", rate });
+    for (const url of lines[i + 1]?.audio || []) fetch(url).catch(() => {}); // 다음 줄이 끊기지 않게 미리 받는다
+    await readLine(lines[i], rate, () => my === token);
     await new Promise((r) => setTimeout(r, gap));
   }
   if (my === token) onLine?.(-1);
@@ -66,6 +97,7 @@ export async function speakLines(lines, { onLine, gap = 450, rate } = {}) {
 
 export function stopSpeaking() {
   token++;
+  endClip?.();
   if (canSpeak()) speechSynthesis.cancel();
 }
 

@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 from app import llm
-from app.schemas import ToeicSet
+from app.schemas import Correction, ToeicSet
 
 from .fake_apis import (FakeApis, claude_message, claude_stream, gemini_response, openai_response, openai_stream,
                         router_response, router_stream)
@@ -97,6 +97,11 @@ def test_schema_is_strict_and_asks_for_every_field(apis, provider):
     for o in objs:
         assert o["additionalProperties"] is False and set(o["required"]) == set(o["properties"])
     assert not any(f'"{k}"' in json.dumps(fmt["schema"]) for k in ("default", "minimum", "maximum"))
+
+
+def test_blank_written_with_underscores_is_read_as_a_blank():
+    q = json.loads(SET)["questions"][0] | {"question": "The team ____ early."}
+    assert ToeicSet.model_validate({"passage": "", "questions": [q]}).questions[0].question == "The team ------- early."
 
 
 def test_schema_keeps_a_field_that_is_called_title():
@@ -275,3 +280,95 @@ def test_health_lists_providers_and_models(client):
     assert ps["openrouter"]["models"][0]["id"] == "free"  # 기본은 무료
     assert ps["claude"]["models"][0]["id"] == "claude-opus-5-6" and ps["openai"]["models"][0]["id"] == "gpt-6.2-sol"
     assert ps["gemini"]["models"] == []  # 무료 모델을 자동으로 고른다
+
+@pytest.fixture
+def local(apis, monkeypatch):
+    """내 컴퓨터에서 돌리는 AI(LOCAL_AI_URL)만 있는 서버"""
+    monkeypatch.setenv("LOCAL_AI_URL", apis.url + "/v1")
+    for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "REQUIRE_USER_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(llm, "_server_client", None)
+    yield apis
+    llm._server_client = None
+
+
+def test_local_ai_is_used_when_there_is_no_key(client, local):
+    assert client.get("/api/health").json()["ai_ready"] is True and client.get("/api/health").json()["local_ai"] is True
+    local.queue.append((200, openai_response(SET)))
+    r = client.post("/api/toeic", json={"part": "5", "verify": False})
+    assert r.status_code == 200 and r.json()["questions"][0]["question"] == "q"
+    sent = local.requests[0]
+    assert sent["path"] == "/v1/responses" and sent["body"]["text"]["format"]["strict"] is True
+
+
+def test_local_ai_uses_the_trained_part_only_for_corrections(local, monkeypatch):
+    """직접 학습한 것은 교정뿐이다. 다른 일에 쓰면 오히려 나빠져서 요청마다 켜고 끈다"""
+    monkeypatch.setenv("LOCAL_AI_LORA", "0.5")
+    fix = json.dumps({"is_natural": True, "corrected": "Hi.", "alternatives": [], "explanation_ko": "좋아요"}, ensure_ascii=False)
+    local.queue += [(200, openai_response(fix)), (200, openai_response(SET))]
+
+    async def both():
+        await llm.ask_json("S", "P", Correction)
+        await llm.ask_json("S", "P", ToeicSet)
+    asyncio.run(both())
+    first, second = (r["body"] for r in local.requests)
+    assert first["lora"] == [{"id": 0, "scale": 0.5}] and first["temperature"] == 0.2
+    assert first["max_output_tokens"] < second["max_output_tokens"]  # 가끔 답을 끝내지 못해서, 교정은 짧게 끊는다
+    assert second["lora"] == [{"id": 0, "scale": 0}] and "temperature" not in second
+
+
+def test_local_ai_turns_the_trained_part_off_for_chat(client, local, monkeypatch):
+    """보내지 않으면 바로 앞 교정에서 켠 것이 남아 회화가 엉뚱한 답을 한다 (실제로 겪었다)"""
+    monkeypatch.setenv("LOCAL_AI_LORA", "0.5")
+    local.queue.append((200, openai_stream(["Hello!"])))
+    client.post("/api/chat", json={"scenario": "cafe", "messages": []})
+    assert local.requests[0]["body"]["lora"] == [{"id": 0, "scale": 0}]
+
+
+def test_local_ai_gets_the_whole_conversation(client, local):
+    """llama-server는 AI가 했던 말에 type이 없으면 400으로 거절한다"""
+    local.queue.append((200, openai_stream(["Sure!"])))
+    history = [{"role": "assistant", "content": "Hi!"}, {"role": "user", "content": "A latte"}]
+    assert client.post("/api/chat", json={"scenario": "cafe", "messages": history}).text == "Sure!"
+    sent = local.requests[0]["body"]["input"]
+    assert {"type": "message", "role": "assistant", "content": "Hi!"} in sent and sent[-1]["content"] == "A latte"
+
+
+def test_local_ai_without_the_trained_part(local, monkeypatch):
+    monkeypatch.delenv("LOCAL_AI_LORA", raising=False)
+    local.queue.append((200, openai_response(SET)))
+    asyncio.run(llm.ask_json("S", "P", ToeicSet))
+    assert "lora" not in local.requests[0]["body"]
+
+
+def test_local_ai_streams_chat(client, local):
+    local.queue.append((200, openai_stream(["Hello!"])))
+    assert client.post("/api/chat", json={"scenario": "cafe", "messages": []}).text == "Hello!"
+
+
+def test_local_ai_does_not_replace_my_own_key(client, local):
+    local.queue.append((200, claude_message(SET)))
+    client.post("/api/toeic", json={"part": "5", "verify": False}, headers={"X-AI-Key": KEYS["claude"]})
+    assert local.requests[0]["path"].startswith("/v1/messages")
+
+
+def test_local_ai_is_off_on_a_shared_server(client, local, monkeypatch):
+    monkeypatch.setenv("REQUIRE_USER_KEY", "1")
+    assert client.get("/api/health").json()["ai_ready"] is False
+    assert client.post("/api/toeic", json={"part": "5"}).status_code == 401 and not local.requests
+
+
+def test_local_ai_says_it_cannot_see_photos_or_is_off(local, monkeypatch):
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(llm.ask_json("S", "P", ToeicSet, images=[(b"x", "image/png")]))
+    assert e.value.status_code == 400 and "사진" in e.value.detail and not local.requests
+    monkeypatch.setenv("LOCAL_AI_URL", "http://127.0.0.1:9/v1")
+    llm._server_client = None
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(llm.ask_json("S", "P", ToeicSet))
+    assert e.value.status_code == 503 and "start_my_ai.bat" in e.value.detail
+
+
+def test_without_local_ai_health_says_so(client, monkeypatch):
+    monkeypatch.delenv("LOCAL_AI_URL", raising=False)
+    assert client.get("/api/health").json()["local_ai"] is False

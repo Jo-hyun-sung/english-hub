@@ -17,8 +17,8 @@ export const serverHelp = () => (hosted()
   : "start.bat으로 서버를 켰는지 확인해 주세요.");
 
 /** fetch 자체가 실패하면(오프라인 · 서버 꺼짐) 이해하기 쉬운 메시지로 바꾼다 */
-async function post(path, body, ai) {
-  await wake();
+async function post(path, body, ai, quiet = false) {
+  await (quiet ? awake() || knockOnce() : wake());
   let res;
   try {
     res = await fetch(API + path, { method: "POST", headers: headers(ai), body: JSON.stringify(body) });
@@ -28,7 +28,7 @@ async function post(path, body, ai) {
       : `서버에 연결할 수 없어요. ${serverHelp()}`);
   }
   awakeAt = Date.now();
-  if (!res.ok) throw new Error(await errorText(res));
+  if (!res.ok) throw Object.assign(new Error(await errorText(res)), { status: res.status });
   return res;
 }
 
@@ -66,6 +66,9 @@ export async function api(path, body) {
   return (await post(path, body)).json();
 }
 
+/** 뒤에서 조용히 보내는 요청 (동기화). 서버를 켜는 중이라는 안내를 띄우지 않고, AI 키도 보내지 않는다 */
+export const postQuiet = async (path, body) => (await post(path, body, {}, true)).json();
+
 async function errorText(res) {
   try {
     const j = await res.json();
@@ -96,7 +99,7 @@ export async function health() {
 }
 
 /**
- * AI를 쓸 수 있는지: { server: 서버 연결, serverKey: 서버에 키가 있음, mine: 내 키로 쓰는 회사(없으면 ""), ready, providers: 고를 수 있는 모델 }
+ * AI를 쓸 수 있는지: { server: 서버 연결, serverKey: 서버에 키가 있음, local: 그 서버가 이 컴퓨터의 AI를 씀, mine: 내 키로 쓰는 회사(없으면 ""), ready, providers: 고를 수 있는 모델 }
  * 한 번 확인한 결과를 다시 쓴다. 키를 바꾼 뒤에는 refresh로 부른다.
  * AI 서버가 따로 있으면 자고 있을 수 있으므로 묻지 않고 바로 답한다. 그 서버에는 공용 키가 없어 내 키만 보면 된다.
  */
@@ -106,7 +109,7 @@ export async function aiStatus(refresh = false) {
   if (!status || refresh) {
     const h = await health();
     const mine = activeAi();
-    status = { server: !!h.ok, serverKey: !!h.ai_ready, mine, ready: !!h.ok && (!!h.ai_ready || !!mine), providers: h.providers || [] };
+    status = { server: !!h.ok, serverKey: !!h.ai_ready, local: !!h.local_ai, mine, ready: !!h.ok && (!!h.ai_ready || !!mine), providers: h.providers || [] };
   }
   return status;
 }

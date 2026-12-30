@@ -30,5 +30,5 @@ async def verify_answers(context: str, qs: list[ToeicQuestion], n_choices: int =
 
 
 def well_formed(qs: list[ToeicQuestion], n_choices: int = 4) -> list[ToeicQuestion]:
-    """보기 개수와 정답 번호가 올바른 문제만 남긴다."""
-    return [q for q in qs if len(q.choices) == n_choices and 0 <= q.answer_index < n_choices]
+    """보기 개수와 정답 번호가 올바르고, 보기가 서로 다른 문제만 남긴다."""
+    return [q for q in qs if len({c.strip().lower() for c in q.choices}) == len(q.choices) == n_choices and 0 <= q.answer_index < n_choices]

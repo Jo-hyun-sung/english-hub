@@ -2,6 +2,7 @@
 import { db, save, on, today, streak, emit } from "./store.js";
 import { $, esc, icon } from "./dom.js";
 import { celebrate, floatXP, toast, promptDialog } from "./ui.js";
+import { isSpeaking } from "./speech.js";
 
 const XP_BY_ACTIVITY = { word: 5, review: 5, speaking: 10, reading: 15, toeic: 3, toeic_ok: 15, perfect: 30, writing: 25, plan_task: 10, grammar: 15 };
 export const QUEST_XP = 30;
@@ -140,7 +141,7 @@ document.addEventListener("pointermove", () => {
 }, { passive: true });
 
 setInterval(() => {
-  const listening = "speechSynthesis" in window && speechSynthesis.speaking; // 듣는 중엔 조작이 없어도 공부 중
+  const listening = isSpeaking(); // 듣는 중엔 조작이 없어도 공부 중
   if (document.visibilityState !== "visible" || (Date.now() - lastInteract > 90_000 && !listening)) return;
   const d = (db.days[today()] ||= {});
   d.sec = (d.sec || 0) + 15;

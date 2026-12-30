@@ -706,3 +706,140 @@ def test_every_setting_has_a_name(page):
         .filter((e) => !e.classList.contains('hidden') && !e.getAttribute('aria-label') && !e.placeholder && ![...e.labels].some((l) => l.innerText.trim()))
         .map((e) => e.id || e.outerHTML)""")
     assert nameless == []
+
+
+AUDIO_LOG = """() => {
+  window.played = []; window.spoken = [];
+  HTMLMediaElement.prototype.play = function () { played.push(this.src.split('/').pop()); setTimeout(() => this.onended?.(), 5); return Promise.resolve(); };
+  speechSynthesis.speak = (u) => { spoken.push(u.text); setTimeout(() => u.onend?.(), 5); };
+}"""
+
+
+def test_bank_listening_uses_audio_files(page):
+    """문제 은행 듣기는 미리 만든 음성 파일로 읽고, 재생할 수 없으면 브라우저 음성으로 읽는다"""
+    without_server_key(page)
+    open_app(page, "#/toeic", RETURNING)
+    page.evaluate(AUDIO_LOG)
+    page.click('[data-part="lc2"]')
+    page.click("#pGen")
+    play = page.locator("#pArea .play").first
+    play.click()
+    expect(play).to_contain_text("멈춤")
+    expect(play).to_contain_text("듣기")
+    assert len(page.evaluate("played")) == 7  # 질문 + (글자 + 응답) × 3
+    assert page.evaluate("spoken") == []
+    assert page.request.get(f"{page.base}static/audio/{page.evaluate('played[0]')}").headers["content-type"] == "audio/mpeg"
+    page.evaluate("() => { HTMLMediaElement.prototype.play = () => Promise.reject(new Error('blocked')); played.length = 0; }")
+    play.click()
+    expect(play).to_contain_text("멈춤")
+    expect(play).to_contain_text("듣기")
+    spoken = page.evaluate("spoken")
+    assert len(spoken) == 4 and spoken[1].startswith("A. ")
+
+
+class SyncServer:
+    """동기화 서버 흉내: 판 번호가 맞을 때만 저장한다. 실제 DB 동작은 tests/test_sync.py가 확인한다"""
+
+    def __init__(self):
+        self.boxes, self.bodies = {}, []
+
+    def __call__(self, route):
+        body, what = route.request.post_data_json, route.request.url.rsplit("/", 1)[1]
+        self.bodies.append(route.request.post_data)
+        rev, data = self.boxes.get(body["id"], (0, None))
+        if what == "pull":
+            return route.fulfill(json={"rev": rev, "data": None if rev == body.get("rev") else data})
+        if what == "delete":
+            self.boxes.pop(body["id"], None)
+            return route.fulfill(json={"ok": True})
+        if rev != body["rev"]:
+            return route.fulfill(status=409, json={"detail": "다른 기기가 먼저 저장했어요."})
+        self.boxes[body["id"]] = (rev + 1, body["data"])
+        route.fulfill(json={"rev": rev + 1})
+
+
+@pytest.fixture
+def two_devices(browser, base_url):
+    """기록이 서로 다른 두 기기 (같은 동기화 서버를 쓴다)"""
+    server, pages, errors = SyncServer(), [], []
+    for data in ({**RETURNING, "xp": 100, "words": [word("budget")], "settings": {"nickname": "민지"}}, {**RETURNING, "xp": 30, "words": [word("invoice")]}):
+        pg = browser.new_context(locale="ko-KR", service_workers="block").new_page()
+        pg.set_default_timeout(10_000)
+        pg.base = base_url
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.route("**/api/sync/*", server)
+        pg.route("**/api/health", lambda r: r.fulfill(json={"ok": True, "ai_ready": False, "user_key": True, "providers": PROVIDERS, "sync": True}))
+        open_app(pg, "#/settings", data)
+        pages.append(pg)
+    yield (*pages, server)
+    for pg in pages:
+        pg.context.close()
+    assert not errors
+
+
+def sync_now(page):
+    page.click("#syncNow")
+    expect(page.locator("#toast")).to_contain_text("동기화했어요")
+    page.evaluate("document.querySelector('#toast').textContent = ''")
+
+
+def link_devices(a, b):
+    a.click("#syncStart")
+    code = a.locator("#syncCode").inner_text()
+    b.click("#syncJoin")
+    b.fill("#dlgInput", code.lower().replace("-", " "))
+    b.click("#dlgOk")
+    expect(b.locator("#syncCode")).to_have_text(code)
+    return code
+
+
+def test_sync_merges_two_devices(two_devices):
+    """두 기기의 기록이 합쳐지고, 양쪽에서 따로 공부해도 하나도 잃지 않는다. 서버에는 암호문만 간다"""
+    a, b, server = two_devices
+    code = link_devices(a, b)
+    sync_now(a)
+    for pg in (a, b):
+        d = stored(pg)
+        assert {w["word"] for w in d["words"]} == {"budget", "invoice"} and d["xp"] == 100 and d["settings"]["nickname"] == "민지"
+    study = "async ([w, n]) => { const { db, save } = await import('/static/js/core/store.js'); db.xp += n; db.words.push({ word: w, meaning_ko: w, added: 1, due: 1, interval: 0, reps: 0, ease: 2.5 }); save(); }"
+    a.evaluate(study, ["refund", 5])
+    b.evaluate(study, ["agenda", 7])
+    a.evaluate("async () => { const { db, save } = await import('/static/js/core/store.js'); db.words = db.words.filter((w) => w.word !== 'invoice'); save(); }")
+    for pg in (a, b, a):
+        sync_now(pg)
+    for pg in (a, b):
+        d = stored(pg)
+        assert {w["word"] for w in d["words"]} == {"budget", "refund", "agenda"} and d["xp"] == 112
+    sent = "".join(server.bodies)
+    assert not any(x in sent for x in (code, code.replace("-", ""), "budget", "민지"))
+    assert code not in json.dumps(stored(a))  # 백업 파일에 코드가 들어가지 않는다
+
+
+def test_reset_and_erase_do_not_spread(two_devices):
+    """한 기기에서 모든 기록을 지워도 다른 기기는 그대로이고, 서버 기록을 지우면 다른 기기가 되살리지 않는다"""
+    a, b, server = two_devices
+    link_devices(a, b)
+    sync_now(a)
+    b.click("#resetBtn")
+    b.fill("#dlgInput", "초기화")
+    with b.expect_navigation():
+        b.click("#dlgOk")
+    expect(b.locator("#view-welcome")).to_be_visible()
+    assert b.evaluate("localStorage.getItem('englishHub.sync')") is None
+    sync_now(a)
+    assert len(stored(a)["words"]) == 2
+    server.boxes.clear()
+    a.click("#syncNow")
+    expect(a.locator("#syncStart")).to_be_visible()
+    assert server.boxes == {} and len(stored(a)["words"]) == 2
+
+
+def test_wrong_sync_code_changes_nothing(two_devices):
+    _, b, server = two_devices
+    before = stored(b)
+    for code, message in (("abc", "코드 모양"), ("0" * 28, "저장한 기록이 없어요")):
+        b.click("#syncJoin")
+        b.fill("#dlgInput", code)
+        b.click("#dlgOk")
+        expect(b.locator("#toast")).to_contain_text(message)
+    assert stored(b) == before and server.boxes == {}

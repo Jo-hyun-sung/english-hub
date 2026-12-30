@@ -27,11 +27,15 @@ class ChatGPT(PaidProvider):
         return dict(model=model, instructions=system, input=messages, max_output_tokens=MAX_TOKENS,
                     reasoning={"effort": "low"}, store=False)
 
+    def extra(self, schema) -> dict:
+        """요청에 더 넣을 것 (내 컴퓨터의 AI가 쓴다)"""
+        return {}
+
     async def ask(self, client, model, system, prompt, schema, thinking, images):
         content = [{"type": "input_image", "image_url": f"data:{mime};base64,{base64.b64encode(data).decode()}"} for data, mime in images]
         content.append({"type": "input_text", "text": prompt})
         res = await client.responses.create(
-            **self._options(model, system, [{"role": "user", "content": content}]),
+            **{**self._options(model, system, [{"role": "user", "content": content}]), **self.extra(schema)},
             text={"format": {"type": "json_schema", "name": schema.__name__, "schema": strict_schema(schema), "strict": True}})
         if res.status != "completed" or not res.output_text:
             return None

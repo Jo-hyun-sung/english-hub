@@ -112,6 +112,16 @@ export function pull() {
   return true;
 }
 
+/** 다른 기기와 합친 기록을 받아 저장한다. 지금 받을 수 없으면 false */
+export function applyRecords(next) {
+  if (failed || locked) return false;
+  adopt(db, next);
+  fillDefaults();
+  if (!save()) return false;
+  emit("sync");
+  return true;
+}
+
 if (typeof window !== "undefined") {
   let stale = false;
   const refresh = () => {

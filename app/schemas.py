@@ -1,8 +1,9 @@
 """요청·응답 스키마. 응답 스키마는 AI structured output의 형식 정의로도 쓰인다."""
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Level = Literal["basic", "intermediate", "advanced"]
 
@@ -124,6 +125,12 @@ class ToeicQuestion(BaseModel):
     explanation_ko: str
     key_word: str = ""      # 틀리면 단어장에 넣을 핵심 어휘
     key_word_ko: str = ""
+
+    @field_validator("question")
+    @classmethod
+    def _blank(cls, v: str) -> str:
+        """빈칸을 ____로 쓰는 AI가 있다. 화면과 채점은 -------를 쓴다"""
+        return re.sub(r"_{3,}", "-------", v)
 
 
 class ToeicSet(BaseModel):

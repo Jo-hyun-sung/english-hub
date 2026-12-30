@@ -41,7 +41,7 @@
   - **❓ 이 문제 질문하기**: 채점한 문제마다 AI 튜터에게 이어서 물어볼 수 있어요("내 답은 왜 틀렸어요?", "비슷한 문제 하나 더"). 튜터는 그 문제·보기·지문·대본만 보고 답하고, 한 문제에 5번까지 물어볼 수 있어요.
   - **📈 예상 점수 실시간 업데이트**: 모의고사를 따로 보지 않아도 평소 푼 문제로 LC·RC 예상 점수와 범위(±)를 계속 계산해요. 최근 문제일수록 크게 반영하고, 쉬운 난이도 문제는 낮게 보며, 시험 기록이 있으면 함께 섞어요. 세트를 풀 때마다 점수 변화를 알려 주고 홈에 이번 주 변화가 보여요(AI를 쓰지 않음).
   - **LC Part 1 사진 묘사**: 샘플 사진이나 내 사진을 Gemini가 직접 보고 문제를 만들고, 다른 호출이 같은 사진으로 정답을 다시 확인해요. 정답 위치는 서버가 무작위로 정해요.
-  - LC Part 2·3·4: 브라우저 음성으로 화자별 목소리, 자막, 속도 조절
+  - **LC 음성**: 문제 은행의 듣기는 미리 만든 자연스러운 음성(미국·영국, 남녀 네 목소리)으로, AI가 새로 만든 문제는 브라우저 음성으로 읽어요. 자막과 속도 조절을 쓸 수 있어요
   - **듣기 속도 자동 조절**: 최근 LC 정답률이 85% 이상이면 0.1배 빠르게, 40% 이하면 느리게(0.8~1.2배)
   - RC Part 5·6·7: 난이도와 집중 유형을 고를 수 있음
   - **Part 7 다중 지문**: 이메일·공지·표처럼 이어지는 지문 2~3개를 함께 읽고 푸는 세트(문제 은행에서만 나와요)
@@ -61,6 +61,7 @@
 - **어디서나**: 화면의 영어 단어를 더블클릭하면 뜻 찾기 → 단어장 저장. 라이트/다크/시스템 테마, 모바일 하단 탭, 키보드 단축키
 - **🔔 학습 알림**: 정한 시간까지 공부 기록이 없으면 알려 줘요. 앱이 열려 있을 때는 정확히, 설치한 앱에서는 창을 닫아도 브라우저의 주기적 백그라운드 동기화로 확인해요.
 - **앱 설치(PWA)**: 바탕화면이나 홈 화면에 설치할 수 있어요. 서비스 워커가 화면 파일을 캐시해서 오프라인에서도 단어 복습과 기록을 볼 수 있어요(AI 응답은 캐시하지 않음).
+- **🔄 기기 사이 동기화**: 설정에서 켜면 휴대폰과 PC의 기록을 하나로 합쳐요. 가입 없이 코드 하나로 연결하고, 기록은 브라우저에서 암호화해서 서버는 내용을 읽을 수 없어요. 두 기기에서 따로 공부해도 늘어난 기록을 모두 더해요.
 - **오류에 강하게**: Gemini 무료 모델이 혼잡하면 다른 모델로 자동 대체하고, 그래도 실패하면 [다시 시도] 버튼을 보여 줘요. 오프라인이 되면 안내 배너가 떠요.
 
 ## 구조
@@ -70,11 +71,11 @@ english-hub/
 ├─ app/                      FastAPI 백엔드
 │  ├─ main.py                앱 생성, /api/health, 정적 파일
 │  ├─ llm.py                 AI 호출 창구: 키 모양으로 회사 결정, 모델 자동 대체, 오류 → 한국어 HTTP 응답
-│  ├─ providers/             gemini · claude · chatgpt · openrouter (회사별 요청 모양과 오류)
+│  ├─ providers/             gemini · claude · chatgpt · openrouter · local(내 컴퓨터) (회사별 요청 모양과 오류)
 │  ├─ schemas.py             요청/응답 pydantic 모델 (입력 길이 제한 포함)
 │  ├─ prompts.py             모든 프롬프트
 │  ├─ verify.py              생성된 문제를 두 번째 AI 호출로 풀어 보고 검증
-│  └─ routers/               coach · conversation · reading · toeic · vocabulary
+│  └─ routers/               coach · conversation · reading · sync · toeic · vocabulary
 ├─ static/                   프레임워크 없는 프론트엔드 (ES 모듈)
 │  ├─ index.html
 │  ├─ css/app.css            디자인 토큰, 공통 컴포넌트, 라이트·다크
@@ -87,14 +88,15 @@ english-hub/
 ├─ tests/                    pytest(가짜 LLM으로 API 계약 검증) · tests/js(프론트 순수 로직 node:test)
 ├─ evals/                    AI 시험지: 여러 AI를 같은 문제로 채점해 비교
 ├─ .github/workflows/ci.yml  push마다 백엔드·프론트 테스트 자동 실행
-└─ scripts/                  check_models(Gemini 모델 목록) · build_pages(GitHub Pages용 화면 묶음)
+└─ scripts/                  check_models(Gemini 모델 목록) · build_pages(GitHub Pages용 화면 묶음) · build_audio(문제 은행 듣기 음성) · my_ai(내 AI 학습)
 ```
 
 ```
 브라우저 ──fetch/stream──▶ FastAPI 라우터 ──▶ llm.ask_json(스키마) ──▶ Gemini · Claude · ChatGPT · OpenRouter
    │                              │                    └─ Gemini는 실패 시 다음 모델로 대체
    │                              └─ verify.py: 정답 검증용 호출 ──▶ 같은 AI
-   └─ localStorage (학습 기록, 서버에는 저장 안 함)
+   ├─ localStorage (학습 기록)
+   └─ 동기화를 켠 사람만: 암호화한 기록 ──▶ /api/sync ──▶ Postgres (서버는 풀 수 없음)
 ```
 
 ### AI 문제 검증
@@ -110,7 +112,7 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 
 - **백엔드**: Python 3.13, FastAPI, google-genai, anthropic, openai, pydantic, uv
 - **프론트엔드**: Vanilla JS (ES 모듈, 빌드 단계 없음), SVG 차트·아이콘 직접 구현, Web Speech API(TTS/STT), Pretendard
-- **테스트**: pytest + httpx(백엔드 97개), node:test(프론트 로직 54개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
+- **테스트**: pytest + httpx(백엔드 118개), node:test(프론트 로직 66개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
 
 ## 실행
 
@@ -147,6 +149,14 @@ $env:EVAL_KEY = "내 키"; uv run python -m evals.run
 
 직접 만든 AI를 채점하는 방법은 `evals/run.py` 맨 위에 있습니다. `evals/`의 문제는 AI 학습 자료에 넣지 마세요.
 
+### 내 컴퓨터의 AI
+
+그래픽카드가 있으면 키 없이 내 컴퓨터에서 AI를 돌릴 수 있습니다. 요금과 하루 한도가 없고, 쓴 글이 밖으로 나가지 않습니다. `start_my_ai.bat`이 AI와 앱을 함께 켭니다.
+
+모델은 Qwen3.5-4B(Apache 2.0)이고, 사람이 고친 영어 문장 6,000개쯤으로 문장 교정을 더 가르쳤습니다. 문장 교정과 회화에 알맞고, 새 문제 만들기와 단어 뜻은 틀릴 때가 많아 Gemini를 권합니다. 만드는 방법과 채점 결과는 [scripts/my_ai](scripts/my_ai/README.md)에 있습니다. 모델 파일은 커서 저장소에 없습니다.
+
+OpenAI Responses API와 같은 모양의 다른 서버를 쓰려면 앱을 켤 때 `LOCAL_AI_URL`에 주소를 넣습니다. `REQUIRE_USER_KEY=1`인 서버에서는 쓰지 않습니다.
+
 ## 사이트로 열기 (배포)
 
 화면과 AI 서버를 따로 올립니다. 둘 다 무료입니다.
@@ -167,9 +177,14 @@ $env:EVAL_KEY = "내 키"; uv run python -m evals.run
 1. 저장소의 **Settings → Pages → Source**를 **GitHub Actions**로 바꿉니다.
 2. `.github/workflows/ci.yml`의 `build_pages` 줄에 AI 서버 주소를 적습니다. `main`에 올린 내용이 테스트를 통과하면 `https://아이디.github.io/저장소이름/`에 올라갑니다.
 
+**동기화 DB (선택)**: 넣지 않으면 동기화만 꺼지고 나머지는 그대로 동작합니다.
+
+1. [Neon](https://neon.com) 같은 곳에서 무료 Postgres를 만들고 연결 주소(`postgresql://…`)를 복사합니다.
+2. Render의 서비스 → **Environment**에서 `DATABASE_URL`에 붙여 넣습니다. 비밀번호가 들어 있으니 저장소나 채팅에 올리지 않습니다.
+
 - 공개 사이트에서는 서버 키를 쓰지 않습니다(`REQUIRE_USER_KEY=1`). 방문자는 토익 문제 은행·모의고사·단어·문법·복습을 바로 쓰고, AI 기능은 설정에서 자기 키를 넣어 씁니다.
 - 학습 기록은 각자의 브라우저에 저장됩니다. `localhost`에서 쌓은 기록은 설정의 백업 내려받기 → 사이트에서 백업 불러오기로 옮깁니다.
-- 주소가 바뀌면 기록이 따라오지 않으므로 백업 파일로 옮깁니다.
+- 주소가 바뀌면 기록이 따라오지 않으므로 동기화나 백업 파일로 옮깁니다.
 - 화면은 AI 서버를 기다리지 않습니다. 내 키를 넣은 사람이 화면을 열면 미리 깨우고, 그래도 늦으면 "AI 서버를 켜는 중"이라고 알려 줍니다.
 
 ## 테스트
@@ -187,8 +202,9 @@ uv run pytest -m e2e
   - 정답 검증에서 문제를 버리는 로직
   - 대화 리포트의 미션 단어 재확인
   - 오류 코드 변환, 입력 검증(422), 스트리밍 응답
+  - 동기화: 실제 Postgres로 판 번호 충돌과 동시 저장 확인 (`TEST_DATABASE_URL`이 있을 때만)
   - 회사별 요청: 로컬 가짜 서버에 진짜 SDK로 요청을 보내 주소·키·모델·스키마·사진·스트리밍을 확인
-- **프론트엔드**: 받아쓰기·따라 말하기 채점(LCS 단어 비교)과 간격 반복 일정 계산, 문제 은행 전 파트의 형식과 고르는 순서, AI 키 보관을 확인합니다.
+- **프론트엔드**: 받아쓰기·따라 말하기 채점(LCS 단어 비교)과 간격 반복 일정 계산, 문제 은행 전 파트의 형식과 고르는 순서, AI 키 보관, 두 기기의 기록 합치기, 문제 은행의 모든 듣기 줄에 음성 파일이 있는지를 확인합니다.
   - 이 테스트에서 '쉬움'과 '알아요'의 첫 복습 간격이 같던 버그를 찾아 고쳤습니다.
 - **화면 e2e (Playwright)**: 테스트 안에서 서버를 띄우고 실제 브라우저로 끝까지 눌러 봅니다. AI 응답은 `tests/e2e/fake_ai.py`의 고정 응답이라 키 없이, 항상 같은 결과로 돕니다.
   - 첫 방문 안내 → 닉네임·목표·수준 → 홈 시작 가이드
@@ -199,6 +215,7 @@ uv run pytest -m e2e
   - 모의고사 중 새로고침 → 이어 풀기 → 난이도를 보정한 점수
   - 단어 수정·삭제 되돌리기, 오답 노트 거르기와 졸업
   - 키 없이 문제 은행으로 모든 파트 연습 · 레벨 테스트 · 모의고사 · 받아쓰기 · 보스전, 여러 AI 키를 넣고 바꿔 쓰기
+  - 두 기기를 동기화 코드로 연결해 따로 공부한 기록 합치기, 한 기기에서 모두 지워도 다른 기기는 그대로인지
   - 휴대폰 화면에서 아래 메뉴로 모든 화면 이동
   - 앱을 고치면, 브라우저 캐시에 옛 파일이 남아 있어도 새 파일을 받아 오는지
   - 사이트 주소(https)로 열면 내 컴퓨터 서버 이야기 대신 사이트에 맞는 안내가 나오는지
@@ -209,7 +226,9 @@ uv run pytest -m e2e
 
 ## 데이터와 개인정보
 
-- 학습 기록은 **브라우저 localStorage에만** 저장되고 서버에는 저장하지 않습니다. 설정에서 백업 파일(JSON)로 내보내거나 불러올 수 있습니다.
+- 학습 기록은 **브라우저 localStorage**에 저장됩니다. 설정에서 백업 파일(JSON)로 내보내거나 불러올 수 있습니다.
+- 동기화를 켠 사람의 기록만 서버(Postgres)에 저장합니다. 브라우저가 압축하고 AES-256-GCM으로 암호화한 덩어리이고, 열쇠를 만드는 동기화 코드는 서버로 보내지 않습니다. 코드를 잃어버리면 서버의 기록은 되살릴 수 없습니다.
+- 서버의 기록은 설정에서 언제든 지울 수 있습니다. 1년 넘게 쓰지 않은 기록은 자리가 모자랄 때 지웁니다.
 - 서버 키는 서버의 환경 변수에만 있고 브라우저로 보내지 않습니다.
 - 사용자가 넣은 키는 그 브라우저의 localStorage(학습 기록과 다른 칸)에만 저장되고, 서버는 메모리에서만 쓰며 파일이나 로그에 남기지 않습니다. 키는 그 키를 발급한 회사로만 보냅니다.
 - Gemini 무료 티어에서는 입력한 내용이 Google 서비스 개선에 쓰일 수 있으니 개인정보는 입력하지 마세요.
@@ -217,6 +236,10 @@ uv run pytest -m e2e
 ## 사진 출처
 
 문제 은행 Part 1의 사진(`static/img/part1`)은 [Unsplash](https://unsplash.com/license) 사진입니다: Alejandro Escamilla(5, 7, 22), Alexander Shustov(76), May Pamintuan(77), Gozha Net(85), Jennifer Trovato(91), Charlie Foster(129), Dietmar Becker(133), Florian Klauer(146), Linh Nguyen(163, 164), Danka & Peter(177), Galymzhan Abdugalimov(180), Diogo Tavares(203), Luke Chesser(42), Tony Naccarato(58), Craig Garner(201), Kristian Karlsson(319), Steven Lewis(342), Caleb George(349), José Martín(364), Rayi Christian Wicaksono(366), James Tarbotton(367), Andrew Ruiz(376), Charles Forerunner(378), Jake Hills(389), Dogancan Ozturan(395), Ariana Prestes(409), POR7O(419).
+
+## 음성 출처
+
+문제 은행 듣기의 음성(`static/audio`)은 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만든 합성 음성입니다. 실제 토익 성우의 목소리가 아닙니다. 대본을 고쳤으면 `scripts/build_audio.py`를 다시 돌립니다.
 
 ## 라이선스
 

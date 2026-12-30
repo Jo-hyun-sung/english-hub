@@ -8,6 +8,8 @@ import { pageHead, segmented, toast, confirmDialog, applyTheme } from "../core/u
 import { speakLines, VOICES, canListen, micAllowed } from "../core/speech.js";
 import { hosted } from "../core/api.js";
 import { renderAiConnect } from "./aiconnect.js";
+import { renderSync } from "./syncpanel.js";
+import { stopSync } from "../core/sync.js";
 import { clearSession } from "./exam.js";
 import { restartWelcome } from "./welcome.js";
 import { remindSupported, enableReminder, disableReminder, showReminder, syncReminderState } from "../core/remind.js";
@@ -119,9 +121,11 @@ function render() {
             : `<span class="hint small right">Chrome·Edge 주소창 오른쪽의<br>설치 아이콘을 눌러도 돼요</span>`}</div>
       </section>
 
+      <section class="card" id="syncCard"></section>
+
       <section class="card">
         <div class="card-head"><h3>${icon("database")}데이터</h3><span class="hint">${size}KB · 단어 ${esc(db.words.length)}개 · 토익 ${esc(db.toeic.total)}문제</span></div>
-        <p class="hint">학습 기록은 서버가 아니라 <b>이 브라우저 안에만</b> 저장돼요. 브라우저 데이터를 지우거나 다른 기기를 쓰면 보이지 않으니, 가끔 백업 파일을 내려받아 두세요.
+        <p class="hint">학습 기록은 <b>이 브라우저 안에</b> 저장돼요. 동기화를 켜지 않았다면 브라우저 데이터를 지우거나 다른 기기를 쓸 때 보이지 않으니, 가끔 백업 파일을 내려받아 두세요.
           ${s.lastBackup ? `마지막 백업: ${new Date(s.lastBackup).toLocaleDateString("ko-KR")}` : "아직 백업한 적이 없어요."}</p>
         <div class="row wrap">
           <button class="primary" id="exportBtn">${icon("download")}백업 내려받기</button>
@@ -136,15 +140,15 @@ function render() {
         <details class="howto" ${lan && !hosted() ? "open" : ""}>
           <summary><h3>${icon("phone")}휴대폰에서 쓰기</h3>${icon("chevron", "chev")}</summary>
           ${hosted() ? `<p>휴대폰 브라우저에서 <b>${esc(location.origin + location.pathname)}</b>을 열면 돼요. 홈 화면에 추가하면 앱처럼 쓸 수 있어요.</p>
-          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용).</p>` : `<ol>
+          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (같이 쓰려면 동기화나 백업 파일 사용).</p>` : `<ol>
             <li>휴대폰과 컴퓨터를 <b>같은 와이파이</b>에 연결해요.</li>
             <li>컴퓨터에서 <code>start_mobile.bat</code>을 실행해요. 처음에 Windows 방화벽 창이 뜨면 <b>개인 네트워크 허용</b>을 눌러요.</li>
             <li>검은 창에 나오는 주소(예: <code>http://192.168.0.5:8765</code>)를 휴대폰 브라우저에 입력해요.</li>
           </ol>
-          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용). 휴대폰에서는 보안 정책 때문에 음성 입력이 막힐 수 있어요. 같은 와이파이의 다른 사람도 접속할 수 있으니 공용 와이파이에서는 쓰지 마세요.</p>`}
+          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (같이 쓰려면 동기화나 백업 파일 사용). 휴대폰에서는 보안 정책 때문에 음성 입력이 막힐 수 있어요. 같은 와이파이의 다른 사람도 접속할 수 있으니 공용 와이파이에서는 쓰지 마세요.</p>`}
         </details>
       </section>
-      <p class="hint center small">English Hub v3 · FastAPI + Gemini · Claude · ChatGPT · OpenRouter · 기록은 이 브라우저에만 저장돼요</p>
+      <p class="hint center small">English Hub v3 · FastAPI + Gemini · Claude · ChatGPT · OpenRouter</p>
     </div>`;
 
   $("#nickForm", sec).onsubmit = (e) => {
@@ -181,6 +185,7 @@ function render() {
     $("#remindTest", sec)?.addEventListener("click", () => showReminder(true));
   }
   renderAiConnect($("#aiConnect", sec));
+  renderSync($("#syncCard", sec));
   $("#reWelcome", sec).onclick = restartWelcome;
   $("#setAutoRate", sec).onchange = (e) => { s.autoRate = e.target.checked; save(); };
   $("#setMistake", sec).onchange = (e) => { s.mistakeWords = e.target.checked; save(); };
@@ -201,6 +206,7 @@ function render() {
   $("#resetBtn", sec).onclick = async () => {
     const ok = await confirmDialog({ title: "모든 기록을 지울까요?", body: "단어장, 토익 기록, XP, 대화 기록이 모두 사라지고 되돌릴 수 없어요. 계속하려면 <b>초기화</b>라고 입력하세요.", ok: "모두 지우기", danger: true, input: "초기화" });
     if (!ok) return toast("취소했어요");
+    await stopSync(); // 동기화를 켜 둔 채 지우면 다른 기기의 기록까지 지워진다
     localStorage.removeItem(KEY);
     clearSession();
     location.reload();
