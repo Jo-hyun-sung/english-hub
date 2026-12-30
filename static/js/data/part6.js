@@ -129,6 +129,146 @@ Industry observers expect her to focus on reducing fuel costs. (4) ------- her n
     ["문장 삽입", ["That region now accounts for a third of the company's revenue.", "She will decide this summer whether to apply for the position.", "The company has never operated outside of Northern Europe.", "Mr. Berg plans to remain president for another five years."], "바로 앞의 동남아시아 진출을 That region으로 받아 성과를 설명하는 문장이 이어져요. 북유럽 밖에서 사업한 적이 없다거나 베르그 씨가 계속 맡는다는 말은 지문과 정면으로 어긋나요.", "account for", "(비율을) 차지하다"],
     ["접속사", ["Although", "Because", "Once", "As if"], "업무는 7월에 시작하지만 벌써 조선소와 만나고 있다는 반대 관계라서 Although예요. Because는 원인, Once는 '일단 ~하면'이라 '이미 만나고 있다'와 이어지지 않아요.", "vessel", "선박"],
   ]],
+  [B, `Dear Guest,
+
+Welcome to the Seaview Hotel! We are happy to have you with us. Breakfast (1) ------- in the dining room on the first floor every morning from 6:30 to 10:00.
+
+Our swimming pool and gym are on the fifth floor. (2) -------. Just show your room key at the door.
+
+If you need more towels or pillows, please call the front desk. Someone will bring them to your room (3) -------.
+
+Checkout time is 11 A.M. If you would like to stay in your room (4) ------- than that, please let us know the night before.
+
+We hope you have a wonderful stay.
+
+The Seaview Hotel Team`, [
+    ["시제", ["is served", "serves", "serving", "to serve"], "아침 식사는 '제공되는' 대상이고 매일 있는 일이므로 현재 시제 수동태 is served예요. serves는 식사가 무언가를 제공한다는 뜻이 되고, 나머지는 문장의 동사가 될 수 없어요.", "serve", "(음식을) 제공하다"],
+    ["문장 삽입", ["Guests may use both for free.", "The dining room is now closed.", "Breakfast costs ten dollars a day.", "The hotel has only four floors."], "앞에서 수영장과 체육관을 소개했고 뒤에서 '문에서 방 열쇠만 보여 주면 된다'고 하므로, 둘 다(both) 무료라는 문장이 이어져요. 5층에 시설이 있으니 4층뿐이라는 말은 맞지 않아요.", "for free", "무료로"],
+    ["문맥 어휘", ["shortly", "formerly", "rarely", "loudly"], "전화하면 '곧' 가져다준다는 뜻이에요. formerly(예전에), rarely(드물게), loudly(시끄럽게)는 손님에게 약속하는 말로 맞지 않아요.", "shortly", "곧"],
+    ["비교", ["later", "late", "latest", "lately"], "뒤에 than이 있으므로 비교급 later예요. lately는 '최근에'라는 다른 뜻의 부사예요.", "checkout", "퇴실, 체크아웃"],
+  ]],
+  [B, `To: All Staff
+From: Grace Miller, Office Manager
+Subject: New coffee machine
+
+A new coffee machine was put in the third-floor kitchen this morning. It can make coffee, tea, and hot chocolate, and it is very easy (1) -------. Simply choose a drink and press the green button.
+
+Please remember to keep the machine clean. (2) ------- you finish, empty the small tray under the cup. Paper cups are in the cabinet above the sink. (3) -------. This will help us reduce waste.
+
+If the machine stops working, do not try to fix it (4) -------. Please call me at extension 310, and I will contact the repair company.`, [
+    ["동사 형태", ["to use", "use", "used", "uses"], "easy to do는 '~하기 쉬운'이라는 뜻이에요. 형용사 easy 뒤에는 to부정사가 와서 무엇이 쉬운지 알려 줘요.", "press", "누르다"],
+    ["접속사", ["After", "Although", "Unless", "Than"], "다 쓴 '뒤에' 작은 받침을 비우라는 순서이므로 After예요. Although(비록)와 Unless(~하지 않으면)는 뜻이 맞지 않고, Than은 비교할 때 써요.", "empty", "비우다"],
+    ["문장 삽입", ["However, please bring your own cup if you can.", "The kitchen will be painted next week.", "The machine cannot make hot chocolate.", "Our office is on the third floor."], "바로 뒤 문장이 '쓰레기를 줄이는 데 도움이 된다'이므로, 종이컵 대신 자기 컵을 가져오라는 말이 앞에 와야 해요. 코코아도 만들 수 있다고 했으니 그 반대 문장은 틀려요.", "waste", "쓰레기, 낭비"],
+    ["대명사", ["yourself", "your", "yours", "you"], "'직접' 고치려 하지 말라는 강조이므로 재귀대명사 yourself예요. your 뒤에는 명사가 필요하고, yours는 '당신의 것'이라는 뜻이에요.", "extension", "내선 번호"],
+  ]],
+  [B, `Dear Mr. Santos,
+
+Thank you for visiting our office last Thursday. We enjoyed (1) ------- to you about the sales assistant job, and we think you will be a great member of our team.
+
+We are happy to offer you the position. Your first day will be Monday, October 2. (2) ------- arrive at 9 A.M. and ask for Ms. Chen at the front desk. She will show you around the office and introduce you (3) ------- your new coworkers.
+
+A copy of your work contract is in this envelope. (4) -------. If you have any questions about it, please call me at 555-0163.
+
+We look forward to working with you.
+
+Sincerely,
+Peter Novak
+Human Resources`, [
+    ["동사 형태", ["talking", "talk", "to talk", "talked"], "enjoy 뒤에는 동명사(-ing)가 와요. enjoy to talk라고는 쓰지 않으니 묶어서 외워 두세요.", "enjoy -ing", "~하는 것을 즐기다"],
+    ["문맥 어휘", ["Please", "Seldom", "Almost", "Ago"], "동사원형 arrive로 시작하는 부탁이므로 Please예요. Seldom(거의 ~않다), Almost(거의), Ago(~ 전에)는 부탁하는 문장 앞에 올 수 없어요.", "ask for", "~을 찾다, 요청하다"],
+    ["전치사", ["to", "from", "of", "by"], "'~를 …에게 소개하다'는 introduce ~ to …로 써요. 소개받는 사람 앞에 to가 필요해요.", "introduce", "소개하다"],
+    ["문장 삽입", ["Please sign it and bring it on your first day.", "We have not chosen anyone for the job yet.", "Ms. Chen will leave the company in September.", "Your interview will be held next Thursday."], "앞의 a copy of your work contract를 it으로 받아 서명해서 가져오라는 말이 자연스러워요. 면접은 이미 끝났고 채용도 정해졌으므로 다른 문장은 지문과 어긋나요.", "contract", "계약(서)"],
+  ]],
+  [I, `Bike-Share Program Arrives in Linwood
+
+Starting next month, people in Linwood will have a new way to get around. The city will (1) ------- 200 bicycles at twenty stations across the downtown area. Riders can unlock a bicycle with a mobile app and return it to (2) ------- station they like.
+
+(3) -------. A single ride of up to thirty minutes will be two dollars, while a monthly pass will be fifteen dollars.
+
+City officials hope that the program will reduce traffic. "Parking downtown has become very difficult," said Mayor Ellen Ortiz. "Many short trips can easily be made by bicycle (4) ------- by car."
+
+The first stations will open on April 3.`, [
+    ["문맥 어휘", ["place", "prevent", "borrow", "remind"], "시가 정류장에 자전거를 '놓는다'는 뜻의 place예요. 빌리는 쪽은 시민이지 시가 아니므로 borrow는 맞지 않아요.", "get around", "돌아다니다"],
+    ["한정사", ["any", "few", "all", "both"], "뒤에 단수 명사 station이 있고 '원하는 어느 정류장에나'라는 뜻이므로 any예요. few, all, both는 뒤에 복수 명사가 와요.", "unlock", "잠금을 풀다"],
+    ["문장 삽입", ["The service will be affordable.", "The app is no longer available.", "Most residents already own a car.", "The bicycles were made in Linwood."], "바로 뒤에서 한 번에 2달러, 한 달에 15달러라고 요금을 설명하므로, 부담 없는 가격이라는 문장이 앞에 와야 해요. 앱으로 자전거를 빌린다고 했으니 앱을 쓸 수 없다는 말은 틀려요.", "affordable", "(가격이) 부담 없는"],
+    ["문맥 어휘", ["instead of", "in case of", "as well as", "because of"], "차로 가는 '대신' 자전거로 갈 수 있다는 뜻이라 instead of예요. as well as(~뿐만 아니라)를 쓰면 교통량을 줄인다는 목적과 맞지 않아요.", "official", "공무원, 관계자"],
+  ]],
+  [I, `Dear Dr. Hassan,
+
+Thank you for agreeing to speak at the Green Building Conference on November 12. Your talk (1) ------- for 2 P.M. in Hall A, which seats about 250 people.
+
+Could you please send us a short biography and a recent photograph by October 1? We would like to include (2) ------- in the conference program. (3) -------. If you plan to show any videos, please let us know so that our technicians can test them beforehand.
+
+We have reserved a room for you at the Astor Hotel, which is within walking (4) ------- of the conference center. The hotel will be paid for by our organization.
+
+Please contact me if you need anything else.
+
+Best regards,
+Mei Tanaka, Event Coordinator`, [
+    ["시제", ["has been scheduled", "is scheduling", "has scheduled", "will schedule"], "강연은 일정이 '잡힌' 대상이므로 수동태예요. 이미 정해진 일이라 현재완료 수동태 has been scheduled가 맞고, 나머지는 모두 능동이에요.", "seat", "(인원을) 수용하다"],
+    ["대명사", ["them", "it", "him", "us"], "앞에 나온 약력과 사진 두 가지를 받으므로 복수 them이에요. it은 하나만 가리킬 때 써요.", "biography", "약력"],
+    ["문장 삽입", ["A computer and a large screen will be available in the hall.", "The program was mailed to all participants last week.", "Unfortunately, your talk had to be canceled.", "Photographs may not be taken during the conference."], "뒤에서 영상을 틀 계획이 있으면 미리 알려 달라고 하므로, 발표 장비를 안내하는 문장이 앞에 와야 해요. 프로그램에 약력을 넣을 예정이니 이미 발송했다는 말은 맞지 않아요.", "beforehand", "미리"],
+    ["문맥 어휘", ["distance", "length", "speed", "route"], "within walking distance는 '걸어갈 수 있는 거리에'라는 굳은 표현이에요. length(길이)나 route(경로)는 이 표현에 쓰지 않아요.", "within walking distance", "걸어갈 수 있는 거리에"],
+  ]],
+  [I, `To: Residents of Maple Court
+From: Building Management
+Subject: Package room
+
+Because of the growing number of deliveries, we have created a package room next to the mailboxes. From June 10, delivery drivers will leave all packages there (1) ------- in the lobby.
+
+When a package arrives, you will receive a text message with a four-digit code. Enter the code on the keypad to open the door. (2) -------, please do not share it with anyone outside your household.
+
+Packages should be picked up (3) ------- three days. The room is small, and we need to keep space free for new deliveries. (4) -------. In that case, please call the management office, and we will hold your package for up to two weeks.
+
+Thank you for your cooperation.`, [
+    ["문맥 어휘", ["rather than", "in addition", "as long as", "even though"], "로비가 '아니라' 택배실에 둔다는 뜻이므로 rather than이에요. as long as와 even though 뒤에는 주어와 동사가 필요해요.", "delivery", "배달(물)"],
+    ["문맥 어휘", ["For security reasons", "On the other hand", "As a result", "In other words"], "번호를 남에게 알려 주지 말라는 이유는 '보안' 때문이에요. 반대, 결과, 바꿔 말하기를 나타내는 표현은 이 부탁과 이어지지 않아요.", "household", "가구, 가정"],
+    ["전치사", ["within", "among", "toward", "besides"], "'3일 이내에' 찾아가라는 기한이므로 within이에요. among(~ 사이에), toward(~ 쪽으로), besides(~ 외에)는 기간과 함께 쓰지 않아요.", "pick up", "찾아가다"],
+    ["문장 삽입", ["We understand that you may sometimes be away from home.", "The lobby will be painted in a lighter color.", "Drivers must enter the building through the back door.", "The mailboxes were replaced earlier this year."], "바로 뒤의 In that case(그런 경우에는)가 받을 상황이 필요해요. 집을 비우는 때가 있을 수 있다는 문장이 와야 '전화하면 보관해 준다'는 말과 이어져요.", "hold", "보관하다"],
+  ]],
+  [A, `Alder Foods to Acquire Fenwick Dairy
+
+Alder Foods has reached an agreement to purchase Fenwick Dairy, the two companies announced on Tuesday. The deal, (1) ------- at $85 million, is expected to be completed by the end of September.
+
+Fenwick, a family-owned business founded in 1948, produces cheese and yogurt at two plants in the north of the country. (2) -------. "Our customers love these products just as they are," said Alder's chief executive, Ruth Calloway.
+
+The purchase will (3) ------- Alder to enter the dairy market for the first time. No jobs will be lost, according to Ms. Calloway. (4) -------, the company plans to hire around sixty additional workers to meet rising demand.`, [
+    ["동사 형태", ["valued", "valuing", "values", "value"], "거래는 금액이 '매겨지는' 대상이므로 과거분사 valued예요. 쉼표 사이에서 The deal을 꾸미고, 문장의 동사는 뒤의 is expected예요.", "acquire", "인수하다"],
+    ["문장 삽입", ["Its brand names and recipes will remain unchanged.", "The family has decided not to sell the business.", "Both plants were closed several years ago.", "Alder has been making cheese for decades."], "바로 뒤에서 '고객은 이 제품을 있는 그대로 좋아한다'고 하므로, 상표와 제조법을 바꾸지 않는다는 문장이 필요해요. 앨더는 유제품 시장에 처음 들어간다고 했으니 치즈를 오래 만들었다는 말은 틀려요.", "recipe", "제조법, 조리법"],
+    ["문맥 어휘", ["enable", "prohibit", "resemble", "oblige"], "인수 덕분에 새 시장에 들어갈 수 '있게 된다'는 뜻이므로 enable A to do예요. prohibit(금지하다)는 뜻이 반대이고, oblige(의무를 지우다)는 스스로 고른 인수와 맞지 않아요.", "enable", "~할 수 있게 하다"],
+    ["접속부사", ["On the contrary", "Nevertheless", "Similarly", "Afterward"], "일자리가 줄지 않을 뿐 아니라 '오히려' 60명을 더 뽑는다는 흐름이라 On the contrary예요. Nevertheless(그럼에도)는 앞말과 어긋나는 내용이 올 때 쓰는데, 두 문장은 같은 방향이에요.", "meet demand", "수요를 맞추다"],
+  ]],
+  [A, `To: All Employees
+From: Victor Osei, Information Security
+Subject: Suspicious e-mails
+
+Several employees have recently received e-mails that appear to come from our payroll department. The messages ask readers to click a link and (1) ------- their bank details. These e-mails are fraudulent, and our payroll staff did not send them.
+
+(2) -------. Check the sender's full address, not just the name that is displayed. Be wary of any message that demands immediate action or contains unusual spelling errors.
+
+If you have already clicked the link, change your password at once and report the incident to my team. You will not be blamed; the sooner we know, the (3) ------- we can protect your account.
+
+We will be offering a short online course on this topic in May. Attendance is mandatory for all staff, (4) ------- of position.`, [
+    ["동사 형태", ["confirm", "confirming", "confirmed", "confirmation"], "ask readers to click ~ and ~에서 and가 click과 동사원형을 나란히 이어요. 그래서 같은 모양인 confirm이 맞아요.", "fraudulent", "사기의"],
+    ["문장 삽입", ["There are a few simple ways to recognize such messages.", "The payroll department has moved to another floor.", "All employees will be paid one day earlier this month.", "We are pleased with the new e-mail system."], "뒤에 보낸 사람 주소 확인하기, 급한 행동을 요구하는 메일 조심하기처럼 알아보는 방법이 이어지므로 그것을 소개하는 문장이 와야 해요.", "wary of", "~을 조심하는"],
+    ["비교", ["better", "best", "well", "good"], "the + 비교급, the + 비교급은 '~할수록 더 ~하다'라는 뜻이에요. 앞에 the sooner가 있으므로 뒤도 비교급 better가 짝이 돼요.", "incident", "사건, 사고"],
+    ["문맥 어휘", ["regardless", "instead", "ahead", "aware"], "regardless of는 '~에 상관없이'라는 뜻으로, 직위에 상관없이 모두 들어야 한다는 말이에요. instead of는 '~ 대신', ahead of는 '~보다 앞서'라서 뜻이 통하지 않아요.", "mandatory", "의무적인"],
+  ]],
+  [A, `Dear Ms. Whitaker,
+
+Your lease for the office at 48 Carver Street is due to expire on August 31. We have valued your tenancy over the past five years and would be delighted if you (1) ------- to stay.
+
+We are able to offer you a new three-year lease at a monthly rent of $3,400. (2) ------- this represents a small increase, it is still well below the average for comparable properties in the area. (3) -------. The work, which includes new windows and a modern heating system, should lower your energy bills considerably.
+
+Should you wish to accept this offer, please sign the enclosed agreement and return it by June 30. After that date, we will be obliged to advertise the space to other (4) ------- tenants.
+
+Yours sincerely,
+Graham Pike, Pike Property Management`, [
+    ["시제", ["chose", "choose", "have chosen", "will choose"], "would be delighted와 짝을 이루는 가정법 과거이므로 if 뒤에 과거형 chose가 와요. '머물기로 하신다면 기쁘겠다'는 공손한 표현이에요.", "lease", "임대차 계약"],
+    ["접속사", ["While", "Until", "Given that", "Provided that"], "조금 올랐지'만' 여전히 평균보다 낮다는 대조이므로 While이에요. Given that(~을 고려하면)과 Provided that(~라는 조건으로)은 대조를 나타내지 않아요.", "comparable", "비슷한, 견줄 만한"],
+    ["문장 삽입", ["Moreover, we will be renovating the building this autumn.", "Regrettably, the building will be demolished in September.", "Your rent has not been received for the past two months.", "We are therefore unable to renew your current agreement."], "바로 뒤의 The work가 새 창문과 난방 시설 공사를 가리키므로, 건물을 보수한다는 문장이 앞에 있어야 해요. 새 계약을 제안하는 편지라서 갱신할 수 없다거나 철거한다는 말은 맞지 않아요.", "renovate", "보수하다, 개조하다"],
+    ["문맥 어휘", ["prospective", "respective", "protective", "productive"], "'앞으로 세입자가 될 수도 있는' 사람에게 광고한다는 뜻이라 prospective예요. respective(각각의)와 protective(보호하는)는 모양이 비슷한 함정이에요.", "prospective", "장래의, 예비의"],
+  ]],
 ];
 
 export const PART6 = RAW.map(([level, passage, qs], i) => ({

@@ -26,7 +26,7 @@ test("번호는 은행 전체에서 겹치지 않고, 수준마다 한 번에 �
   const ids = Object.values(ALL).flat().map((x) => x.bank);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.every((id) => typeof id === "string")); // Part 5는 숫자를 쓴다
-  const need = { 6: 3, 7: 3, lc1: 5, lc2: 10, lc3: 3, lc4: 3 };
+  const need = { 6: 6, 7: 6, lc1: 5, lc2: 10, lc3: 6, lc4: 6 };
   for (const [part, list] of Object.entries(ALL)) for (const lv of LEVELS)
     assert.ok(list.filter((x) => x.level === lv).length >= need[part], `${part} ${lv}`);
 });

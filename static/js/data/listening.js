@@ -267,6 +267,106 @@ const RAW3 = [
     [DETAIL, "What kind of event is the woman planning?", ["An awards ceremony", "A wedding reception", "A retirement party", "A garden tour"], "awards dinner라고 했고 직원 여덟 명에게 상을 준다고 했어요. Garden은 방 이름이에요.", "present an award", "상을 수여하다"],
     [INFER, "Why does the man recommend the Garden Room?", ["It is better suited to the size of the group.", "It is less expensive than the ballroom.", "It has a permanent stage.", "It is the only room available in October."], "120명만 온다는 말에 In that case라며 권했으므로 인원에 맞는 크기라서예요. 고정 무대는 없고 가격 비교는 나오지 않아요.", "suited to", "~에 알맞은"],
     [MEAN, `What does the man mean when he says, "Autumn weekends go quickly"?`, ["The date may be booked by someone else.", "The event should be kept short.", "The weather may change suddenly.", "The deposit will increase soon."], "계약금을 빨리 걸라고 권한 뒤에 한 말이므로, 가을 주말은 예약이 금방 찬다는 뜻이에요.", "deposit", "계약금, 보증금"]]],
+  [B, "호텔 - 체크인", [
+    ["M", "Good evening. I have a room for two nights. My name is Tom Harris.", "안녕하세요. 이틀 묵을 방을 예약했어요. 톰 해리스입니다."],
+    ["W", "Welcome, Mr. Harris. You're in room 508. Here is your key.", "어서 오세요, 해리스 씨. 508호입니다. 열쇠 여기 있습니다."],
+    ["M", "Thank you. Is there a restaurant in the hotel?", "감사합니다. 호텔에 식당이 있나요?"],
+    ["W", "Yes, but it closes at nine, and it's almost nine now.", "네, 그런데 9시에 닫는데 지금 거의 9시예요."],
+    ["M", "Oh. Is there another place near here?", "아. 근처에 다른 곳이 있나요?"],
+    ["W", "There's a good noodle shop across the street. It's open until eleven.", "길 건너에 좋은 국숫집이 있어요. 11시까지 열어요."],
+    ["M", "Perfect. I'll take my bag upstairs and then go there.", "좋네요. 가방을 위층에 두고 가 볼게요."]], [
+    [INFER, "Who most likely is the woman?", ["A hotel clerk", "A cook", "A taxi driver", "A tourist"], "방 번호를 알려 주고 열쇠를 주므로 호텔 직원이에요.", "key", "열쇠"],
+    [DETAIL, "What does the man ask about?", ["A place to eat", "The price of a room", "A bus to the airport", "The time of breakfast"], "호텔에 식당이 있는지, 근처에 다른 곳이 있는지 물었어요.", "near here", "이 근처에"],
+    [NEXT, "What will the man do first?", ["Take his bag to his room", "Go across the street", "Call a restaurant", "Pay for two nights"], "가방을 위층에 두고 '그다음에(then)' 국숫집에 간다고 했어요. 순서를 묻는 문제예요.", "upstairs", "위층으로"]]],
+  [B, "사무실 - 점심 약속", [
+    ["W", "Hi, Sam. Do you want to have lunch with us today?", "안녕, 샘. 오늘 우리랑 점심 먹을래요?"],
+    ["M", "I'd love to, but I brought a sandwich from home. Where are you going?", "그러고 싶은데 집에서 샌드위치를 가져왔어요. 어디로 가요?"],
+    ["W", "To the new Thai restaurant on King Street. Maria says it's very good.", "킹 스트리트에 새로 생긴 태국 식당이요. 마리아가 아주 맛있대요."],
+    ["M", "I love Thai food! I can eat my sandwich tomorrow.", "태국 음식 정말 좋아해요! 샌드위치는 내일 먹으면 돼요."],
+    ["W", "Great! We're leaving at twelve. Let's meet at the front door.", "좋아요! 12시에 나가요. 정문에서 만나요."],
+    ["M", "OK. I'll finish this e-mail and come down.", "네. 이 이메일만 다 쓰고 내려갈게요."]], [
+    [MAIN, "What are the speakers talking about?", ["Lunch plans", "A cooking class", "A new coworker", "A work trip"], "점심을 어디에서 먹을지 이야기하고 있어요. 마리아는 식당을 추천한 사람으로만 나와요.", "bring", "가져오다"],
+    [DETAIL, "What did the man bring from home?", ["A sandwich", "Some Thai food", "A computer", "A menu"], "'I brought a sandwich from home'이라고 했어요. 태국 음식은 오늘 먹으러 가는 거예요.", "from home", "집에서"],
+    [DETAIL, "Where will the speakers meet?", ["At the front door", "At the restaurant", "In the kitchen", "On King Street"], "12시에 정문에서 만나자고 했어요. 킹 스트리트는 식당이 있는 곳이에요.", "front door", "정문"]]],
+  [B, "우체국 - 소포 보내기", [
+    ["W", "Hello. I'd like to send this box to Canada.", "안녕하세요. 이 상자를 캐나다로 보내고 싶어요."],
+    ["M", "Sure. What's in it?", "네. 안에 뭐가 들었나요?"],
+    ["W", "Some books and a sweater. It's a birthday present for my son.", "책 몇 권이랑 스웨터요. 아들 생일 선물이에요."],
+    ["M", "Regular mail is twenty dollars, and it takes two weeks. Express mail is forty-five dollars, and it takes four days.", "일반 우편은 20달러에 2주 걸리고, 빠른우편은 45달러에 나흘 걸려요."],
+    ["W", "His birthday is next Friday, so I need the fast one.", "생일이 다음 주 금요일이라 빠른 걸로 해야겠네요."],
+    ["M", "All right. Please write the address on this form.", "알겠습니다. 이 양식에 주소를 적어 주세요."]], [
+    [INFER, "Where does the conversation take place?", ["At a post office", "At a bookstore", "At a clothing store", "At a birthday party"], "상자를 캐나다로 보내고 우편 요금을 묻고 있으므로 우체국이에요. 책과 스웨터는 상자 안의 물건이에요.", "send", "보내다"],
+    [DETAIL, "How much will the woman most likely pay?", ["$45", "$20", "$4", "$14"], "빠른 것을 고르겠다고 했으므로 빠른우편 요금인 45달러예요. 20달러는 일반 우편 요금이에요.", "express mail", "빠른우편"],
+    [NEXT, "What will the woman do next?", ["Fill out a form", "Open the box", "Buy a present", "Call her son"], "남자가 양식에 주소를 적어 달라고 했으므로 양식을 채울 거예요.", "address", "주소"]]],
+  [I, "렌터카 - 차량 변경", [
+    ["M", "Hi, I reserved a compact car under the name Fischer.", "안녕하세요, 피셔라는 이름으로 소형차를 예약했어요."],
+    ["W", "Let me check. Yes, for five days. I'm afraid the last customer returned that car with a flat tire.", "확인해 볼게요. 네, 5일이네요. 죄송하지만 앞 손님이 그 차를 타이어가 펑크 난 채로 반납했어요."],
+    ["M", "Oh. How long will it take to fix?", "아. 고치는 데 얼마나 걸려요?"],
+    ["W", "A couple of hours. But I can give you a larger model right now for the same price.", "두어 시간이요. 하지만 같은 가격에 더 큰 차를 지금 바로 드릴 수 있어요."],
+    ["M", "Doesn't a bigger car use a lot more gas?", "큰 차는 기름을 훨씬 많이 먹지 않나요?"],
+    ["W", "This one's a hybrid, so you'll actually spend less.", "이 차는 하이브리드라서 오히려 덜 들 거예요."],
+    ["M", "In that case, I'll take it. Can I drop it off at the airport?", "그렇다면 그걸로 할게요. 공항에서 반납해도 되나요?"],
+    ["W", "Yes. Just follow the signs for rental returns.", "네. 렌터카 반납 표지판만 따라가시면 돼요."]], [
+    [DETAIL, "Why is the reserved car unavailable?", ["It has a damaged tire.", "It has not been returned.", "It was given to another customer.", "It is being cleaned."], "앞 손님이 타이어가 펑크 난 채로 돌려주었다고 했어요. 차는 이미 돌아와 있어요.", "flat tire", "펑크 난 타이어"],
+    [DETAIL, "What is the man concerned about?", ["The cost of fuel", "The size of the trunk", "The length of the rental", "The color of the car"], "큰 차가 기름을 훨씬 많이 쓰지 않느냐고 물었어요. gas를 fuel로 바꿔 말했어요.", "gas", "휘발유"],
+    [INFER, "What does the man decide to do?", ["Accept a different vehicle", "Wait for a repair", "Cancel his reservation", "Take a taxi to the airport"], "하이브리드라는 말을 듣고 I'll take it이라고 했으므로 다른 차를 받기로 한 거예요. 공항은 차를 돌려줄 곳이에요.", "drop off", "(차를) 반납하다"]]],
+  [I, "회사 - 면접 일정", [
+    ["W", "Hello, is this Mr. Ibrahim? This is Karen Doyle from Westbrook Publishing.", "안녕하세요, 이브라힘 씨인가요? 웨스트브룩 출판사의 캐런 도일입니다."],
+    ["M", "Yes, speaking. Thank you for calling.", "네, 접니다. 전화 주셔서 감사합니다."],
+    ["W", "We were impressed with your application for the editor position. Could you come in for an interview on Thursday?", "편집자 자리 지원서가 인상적이었습니다. 목요일에 면접하러 오실 수 있나요?"],
+    ["M", "I'm teaching a class until three that day. Would four o'clock be possible?", "그날은 3시까지 수업을 해요. 4시도 가능할까요?"],
+    ["W", "Four works. You'll meet with me and our senior editor. It should take about an hour.", "4시 괜찮습니다. 저와 선임 편집자를 만나시게 됩니다. 한 시간쯤 걸릴 거예요."],
+    ["M", "Should I bring anything besides my résumé?", "이력서 말고 가져갈 것이 있나요?"],
+    ["W", "Two samples of your work, please. I'll e-mail you directions to our office.", "작업하신 글 두 편을 부탁드려요. 사무실 오는 길은 이메일로 보내 드릴게요."]], [
+    [MAIN, "Why is the woman calling?", ["To arrange an interview", "To offer a promotion", "To sell a magazine", "To sign up for a class"], "지원서를 보고 면접 날짜를 잡으려고 전화했어요. 수업은 남자의 목요일 일정이에요.", "application", "지원(서)"],
+    [DETAIL, "Why does the man ask to meet at four o'clock?", ["He has to teach.", "He lives far away.", "He has another interview.", "He needs to prepare samples."], "그날 3시까지 수업을 한다고 했어요.", "speaking", "(전화에서) 접니다"],
+    [NEXT, "What will the woman send to the man?", ["Directions", "A contract", "A book", "Writing samples"], "사무실 오는 길을 이메일로 보내 주겠다고 했어요. 글 견본은 남자가 가져갈 것이에요.", "directions", "길 안내"]]],
+  [I, "가게 - 진열 바꾸기", [
+    ["W", "Raj, sales of our winter boots have been slower than I expected this month.", "라지, 이번 달 겨울 부츠 판매가 예상보다 더디네요."],
+    ["M", "I'm not surprised. They're at the back of the store, where nobody sees them.", "놀랍지 않아요. 아무도 못 보는 가게 뒤쪽에 있잖아요."],
+    ["W", "Good point. What if we moved them into the front window?", "맞는 말이에요. 앞쪽 진열창으로 옮기면 어떨까요?"],
+    ["M", "That would help. We could put the scarves and gloves next to them, too.", "도움이 될 거예요. 목도리와 장갑도 옆에 둘 수 있고요."],
+    ["W", "I like that. The window still has the back-to-school display, though.", "좋네요. 그런데 진열창에 아직 신학기 진열이 있어요."],
+    ["M", "I can take it down after we close tonight. It won't take long.", "오늘 밤 문 닫고 제가 치울게요. 오래 안 걸려요."],
+    ["W", "Thanks. I'll come in early tomorrow and set up the new one.", "고마워요. 제가 내일 일찍 와서 새로 꾸밀게요."]], [
+    [DETAIL, "According to the man, why are the boots not selling well?", ["Customers do not notice them.", "The weather has been warm.", "They are too expensive.", "Few sizes are available."], "가게 뒤쪽이라 아무도 못 본다고 했어요. 가격이나 날씨 이야기는 없어요.", "notice", "알아차리다"],
+    [DETAIL, "What does the woman suggest?", ["Moving some products", "Lowering a price", "Ordering more scarves", "Closing the store early"], "부츠를 앞쪽 진열창으로 옮기자고 했어요. What if we ~?는 제안할 때 쓰는 말이에요.", "What if ~?", "~하면 어떨까요?"],
+    [NEXT, "What will the man do tonight?", ["Remove a display", "Set up a window", "Count the boots", "Clean the back room"], "문을 닫은 뒤 신학기 진열을 치우겠다고 했어요. 새로 꾸미는 일은 여자가 내일 해요.", "take down", "치우다, 떼어 내다"]]],
+  [A, "사무실 - 광고 예산", [
+    ["M", "I've been going over the numbers for the spring campaign. We've already used seventy percent of the budget.", "봄 광고 수치를 살펴보고 있는데요. 벌써 예산의 70퍼센트를 썼어요."],
+    ["W", "And it's only the middle of March. Where is it all going?", "아직 3월 중순인데요. 어디에 다 쓰인 거죠?"],
+    ["M", "Mostly to the TV spots. They're expensive, and frankly, I can't tell whether they're working.", "대부분 TV 광고요. 비싸고, 솔직히 효과가 있는지도 모르겠어요."],
+    ["W", "Whereas the online ads bring in orders we can actually count.", "반면에 온라인 광고는 실제로 셀 수 있는 주문을 가져오죠."],
+    ["M", "Right. I'm inclined to drop television in April and put that money online.", "맞아요. 4월에는 TV를 빼고 그 돈을 온라인에 쓰고 싶어요."],
+    ["W", "Hold on. Didn't we sign for three months with the network?", "잠깐만요. 방송국과 석 달 계약하지 않았나요?"],
+    ["M", "You may be right. I'd better read the agreement before we go any further.", "그럴 수도 있겠네요. 더 진행하기 전에 계약서를 읽어 봐야겠어요."]], [
+    [DETAIL, "What does the man say about the television advertisements?", ["Their results are hard to measure.", "They were broadcast too late.", "They are popular with customers.", "They cost less than online ads."], "효과가 있는지 알 수 없다(can't tell whether they're working)고 했어요. 비용은 비싸다고 했어요.", "measure", "측정하다"],
+    [MEAN, `Why does the woman say, "Didn't we sign for three months with the network"?`, ["To point out a possible obstacle", "To praise a business decision", "To ask for a copy of a schedule", "To suggest extending a campaign"], "4월에 TV 광고를 빼자는 말에, 석 달 계약이 있어서 그러지 못할 수도 있다고 짚어 준 거예요.", "obstacle", "장애물, 걸림돌"],
+    [NEXT, "What will the man most likely do next?", ["Review a contract", "Call the television network", "Design an online ad", "Request a larger budget"], "더 진행하기 전에 계약서(agreement)를 읽어 봐야겠다고 했어요.", "go over", "살펴보다"]]],
+  [A, "사무실 - 예약 시스템 문제 (세 사람)", [
+    ["W", "Hi, Neil. This is Joanna from the clinic downstairs. She's been having trouble with the new booking system.", "안녕하세요, 닐. 이쪽은 아래층 병원의 조애나예요. 새 예약 시스템 때문에 고생하고 있대요."],
+    ["M", "Nice to meet you. What seems to be the matter?", "반갑습니다. 어떤 문제인가요?"],
+    ["W2", "Patients are getting two reminder messages for every appointment. Some of them think they've been booked twice.", "환자들이 예약마다 알림 문자를 두 번씩 받아요. 두 번 예약된 줄 아는 분도 있어요."],
+    ["M", "Did this start after Monday's update, by any chance?", "혹시 월요일 업데이트 뒤에 시작됐나요?"],
+    ["W2", "Now that you mention it, yes. It was fine last week.", "그러고 보니 그래요. 지난주에는 괜찮았어요."],
+    ["M", "Then I have a pretty good idea what it is. The old system is probably still sending messages as well.", "그럼 뭔지 알 것 같네요. 아마 예전 시스템도 아직 문자를 보내고 있을 거예요."],
+    ["W", "Can you switch it off from here?", "여기서 끌 수 있어요?"],
+    ["M", "I can, but let me save the records first, so nothing gets lost.", "네, 하지만 아무것도 잃지 않게 기록부터 저장할게요."]], [
+    [DETAIL, "What problem does Joanna describe?", ["Messages are being sent twice.", "Patients are missing appointments.", "A password does not work.", "Some records have been lost."], "환자들이 알림 문자를 두 번씩 받는다고 했어요. 기록은 잃지 않도록 미리 저장하려는 것이에요.", "reminder", "알림"],
+    [INFER, "What does the man believe about the old system?", ["It is still running.", "It was easier to use.", "It was removed on Monday.", "It cannot be turned off."], "예전 시스템도 아직 문자를 보내고 있을 거라고 했어요. 여기서 끌 수 있다고도 했어요.", "switch off", "끄다"],
+    [NEXT, "What will the man do before solving the problem?", ["Back up some data", "Visit the clinic", "Contact the patients", "Install an update"], "아무것도 잃지 않게 기록부터 저장하겠다고 했어요. save the records를 back up some data로 바꿔 말했어요.", "back up", "백업하다"]]],
+  [A, "집 - 보험 청구 상담", [
+    ["M", "Cartwright Insurance, claims department. How may I help you?", "카트라이트 보험 보상팀입니다. 무엇을 도와드릴까요?"],
+    ["W", "Hi. A tree came down in Tuesday's storm and damaged the roof of my garage. I filed a claim online but haven't heard back.", "안녕하세요. 화요일 폭풍에 나무가 쓰러져 차고 지붕이 망가졌어요. 온라인으로 청구했는데 답이 없어서요."],
+    ["M", "I'm sorry about the wait. We've had ten times the usual number of claims this week.", "기다리게 해 드려 죄송합니다. 이번 주에 청구가 평소의 열 배나 됩니다."],
+    ["W", "I can imagine. My worry is that more rain is forecast, and there's a hole above my car.", "그렇겠네요. 걱정은 비가 더 온다는데 제 차 위에 구멍이 있다는 거예요."],
+    ["M", "You don't have to wait for us to cover it. Have a temporary repair done, and keep the receipt.", "저희를 기다리지 않고 막으셔도 됩니다. 임시로 수리하시고 영수증을 보관하세요."],
+    ["W", "And I'd get that money back?", "그 돈은 돌려받나요?"],
+    ["M", "Up to five hundred dollars. Just be sure to photograph the damage before anyone touches it.", "500달러까지요. 다만 누가 손대기 전에 꼭 파손된 곳을 사진으로 찍어 두세요."],
+    ["W", "I'll do that this minute.", "지금 바로 할게요."]], [
+    [DETAIL, "Why has the woman not received a response?", ["The company has been unusually busy.", "Her form was not completed.", "Her policy has expired.", "The Web site was not working."], "이번 주 청구가 평소의 열 배라서 늦어졌다고 했어요. 청구서에 문제가 있다는 말은 없어요.", "claim", "(보험금) 청구"],
+    [INFER, "What does the man suggest?", ["Having a quick repair made", "Parking the car elsewhere", "Submitting a second claim", "Waiting for an inspector"], "기다리지 말고 임시로 수리하고 영수증을 보관하라고 했어요.", "temporary", "임시의"],
+    [NEXT, "What will the woman most likely do next?", ["Take some pictures", "Call a repair company", "Look for a receipt", "Check a weather forecast"], "손대기 전에 사진을 찍어 두라는 말에 '지금 바로 하겠다'고 했으므로 사진부터 찍을 거예요.", "photograph", "사진을 찍다"]]],
 ];
 
 const RAW4 = [
@@ -357,6 +457,94 @@ const RAW4 = [
     [MAIN, "What is the news report mainly about?", ["The expansion of a train line", "The opening of a university", "The election of a city council", "The repair of a library"], "Green Line을 대학교까지 연장하기로 했다는 소식이에요. extend를 expansion으로 바꿔 말했어요.", "extend", "연장하다"],
     [DETAIL, "What allowed the project to move forward?", ["Financial support from the state", "A petition from business owners", "A change in the route", "The hiring of a new builder"], "주 정부가 비용의 40퍼센트를 내기로 하면서 바뀌었다고 했어요.", "funding", "자금 (지원)"],
     [NEXT, "What will listeners hear next?", ["A weather report", "An interview with a resident", "A traffic update", "A library announcement"], "톰 라일리가 이어서 주말 날씨를 전한다고 했어요. 공개 회의는 다음 주 화요일이에요.", "stay tuned", "채널을 고정하다"]]],
+  [B, "기차역 안내 방송", "M", [
+    ["Good afternoon, everyone. This is a message for passengers going to Brighton.", "안녕하세요, 여러분. 브라이턴행 승객께 알려 드립니다."],
+    ["The two fifteen train will be twenty minutes late because of heavy snow.", "2시 15분 기차는 폭설 때문에 20분 늦어집니다."],
+    ["It will now leave from platform six, not platform four.", "이제 4번이 아니라 6번 승강장에서 떠납니다."],
+    ["The café on platform one is open if you would like a hot drink.", "따뜻한 음료를 원하시면 1번 승강장의 카페가 열려 있습니다."],
+    ["We are sorry for the delay. Thank you for waiting.", "늦어져서 죄송합니다. 기다려 주셔서 감사합니다."]], [
+    [DETAIL, "Why is the train late?", ["Because of the weather", "Because of an accident", "Because of a broken door", "Because of too many passengers"], "폭설 때문이라고 했어요. heavy snow를 weather로 바꿔 말했어요.", "heavy snow", "폭설"],
+    [DETAIL, "Where should passengers go to get on the train?", ["Platform 6", "Platform 4", "Platform 1", "Platform 2"], "4번이 아니라 6번 승강장이라고 했어요. 1번 승강장에는 카페가 있어요.", "platform", "승강장"],
+    [DETAIL, "What does the speaker say passengers can do?", ["Buy a hot drink", "Take a bus", "Get their money back", "Change their seats"], "카페가 열려 있으니 따뜻한 음료를 살 수 있다고 했어요. 환불 이야기는 없어요.", "delay", "지연"]]],
+  [B, "요리 수업 첫날", "W", [
+    ["Hello, and welcome to our cooking class. I'm Nora, and I'll be your teacher.", "안녕하세요, 요리 수업에 오신 것을 환영합니다. 저는 선생님 노라예요."],
+    ["Today, we are going to make vegetable soup and bread.", "오늘은 채소 수프와 빵을 만들 거예요."],
+    ["We will start with the bread because it takes more time.", "시간이 더 걸리는 빵부터 시작하겠습니다."],
+    ["Before we begin, please wash your hands and put on an apron.", "시작하기 전에 손을 씻고 앞치마를 두르세요."],
+    ["At the end of the class, we will sit down and eat together.", "수업이 끝나면 함께 앉아서 먹을 거예요."]], [
+    [INFER, "Who most likely are the listeners?", ["Students in a class", "Workers at a bakery", "Customers at a restaurant", "Farmers at a market"], "요리 수업에 온 것을 환영한다고 했으므로 수업을 들으러 온 학생이에요.", "welcome to", "~에 온 것을 환영하다"],
+    [DETAIL, "Why will they make the bread first?", ["It takes longer.", "It is easier.", "It is for lunch.", "It needs vegetables."], "빵이 시간이 더 걸리기 때문이라고 했어요. 채소는 수프 재료예요.", "take time", "시간이 걸리다"],
+    [NEXT, "What will the listeners do next?", ["Wash their hands", "Eat some soup", "Cut some vegetables", "Clean the tables"], "시작하기 전에 손을 씻고 앞치마를 두르라고 했어요. 먹는 것은 수업이 끝난 뒤예요.", "apron", "앞치마"]]],
+  [B, "라디오 - 날씨 예보", "M", [
+    ["Good morning! This is Jack Wells with your weather report.", "좋은 아침입니다! 날씨를 전해 드리는 잭 웰스입니다."],
+    ["It's sunny now, but it will start to rain this afternoon.", "지금은 맑지만 오후부터 비가 오기 시작하겠습니다."],
+    ["Please take an umbrella with you when you leave the house.", "집을 나설 때 우산을 챙기세요."],
+    ["Tomorrow will be cloudy and very windy.", "내일은 흐리고 바람이 아주 많이 불겠습니다."],
+    ["But there's good news for the weekend. It will be warm and dry on both days.", "하지만 주말에는 좋은 소식이 있습니다. 이틀 모두 따뜻하고 비가 오지 않겠습니다."],
+    ["Now, let's listen to some music.", "이제 음악을 듣겠습니다."]], [
+    [DETAIL, "How will the weather change this afternoon?", ["It will become rainy.", "It will become sunny.", "It will become windy.", "It will become warm."], "지금은 맑지만 오후에 비가 온다고 했어요. 바람이 부는 날은 내일이에요.", "start to", "~하기 시작하다"],
+    [DETAIL, "What does the speaker tell listeners to take?", ["An umbrella", "A warm coat", "A hat", "Some water"], "집을 나설 때 우산을 가져가라고 했어요.", "umbrella", "우산"],
+    [NEXT, "What will listeners hear next?", ["Music", "Sports news", "A traffic report", "An interview"], "마지막에 이제 음악을 듣자고 했어요.", "listen to", "~을 듣다"]]],
+  [I, "음성 메시지 - 채용 결과", "W", [
+    ["Hi, Daniel. This is Yuko Sato at Lakeside Hospital.", "안녕하세요, 대니얼. 레이크사이드 병원의 사토 유코입니다."],
+    ["I'm happy to say that we'd like to offer you the lab technician position.", "검사실 기사 자리를 제안하게 되어 기쁩니다."],
+    ["Everyone on the hiring team was impressed by how clearly you explained your research.", "채용팀 모두 연구를 아주 명확하게 설명하신 점에 감명받았습니다."],
+    ["I've just e-mailed you a letter with the salary and starting date.", "급여와 시작 날짜가 적힌 편지를 방금 이메일로 보냈습니다."],
+    ["Please read it over and let me know your decision by next Tuesday.", "살펴보시고 다음 주 화요일까지 결정을 알려 주세요."],
+    ["I'll be out of the office on Friday, but you can reach me on my cell phone.", "금요일에는 사무실에 없지만 휴대전화로 연락하시면 됩니다."]], [
+    [MAIN, "What is the main purpose of the message?", ["To offer someone a job", "To schedule an interview", "To explain some research", "To change a starting date"], "검사실 기사 자리를 제안한다고 했어요. 면접은 이미 끝났고 연구 설명을 잘했다고 칭찬했어요.", "position", "자리, 직책"],
+    [DETAIL, "What impressed the hiring team?", ["Daniel's communication skills", "Daniel's years of experience", "Daniel's computer skills", "Daniel's letter of recommendation"], "연구를 아주 명확하게 설명했다고 했으므로 전달하는 능력이에요. 경력 기간은 말하지 않았어요.", "impressed", "감명받은"],
+    [DETAIL, "What is Daniel asked to do by next Tuesday?", ["Respond to an offer", "Visit the hospital", "Send his résumé", "Buy a cell phone"], "편지를 읽고 다음 주 화요일까지 결정을 알려 달라고 했어요.", "reach", "연락하다"]]],
+  [I, "공장 견학 안내", "M", [
+    ["Thanks for coming to the Orchard Lane juice factory. Our tour will take about forty-five minutes.", "오차드 레인 주스 공장에 와 주셔서 감사합니다. 견학은 45분쯤 걸립니다."],
+    ["First, we'll watch the fruit being washed and sorted.", "먼저 과일을 씻고 고르는 과정을 보겠습니다."],
+    ["Then we'll see the bottling line, which fills three hundred bottles a minute.", "그다음 1분에 300병을 채우는 병입 라인을 보겠습니다."],
+    ["It's extremely loud in there, so you'll each be given a pair of ear protectors.", "그 안은 아주 시끄러워서 한 분씩 귀마개를 드리겠습니다."],
+    ["Please stay behind the yellow line, and don't touch any of the machines.", "노란 선 뒤에 계시고 기계는 만지지 마세요."],
+    ["We'll finish in the tasting room, where you can try a flavor that isn't in stores yet.", "마지막으로 시음실에서 아직 가게에 없는 맛을 드셔 보실 수 있습니다."]], [
+    [DETAIL, "What does the factory produce?", ["Drinks", "Glass bottles", "Farm machines", "Safety equipment"], "주스 공장이라고 했어요. 병은 주스를 담는 데 쓰고 귀마개는 견학용이에요.", "produce", "생산하다"],
+    [DETAIL, "Why will listeners receive ear protectors?", ["One area is very noisy.", "The factory is cold.", "They will operate a machine.", "They will listen to a recording."], "병입 라인이 아주 시끄럽기 때문이에요. extremely loud를 very noisy로 바꿔 말했어요.", "loud", "시끄러운"],
+    [INFER, "What can listeners do at the end of the tour?", ["Try a new product", "Buy some fruit", "Meet the owner", "Take home a bottle"], "아직 가게에 없는 맛을 시음실에서 먹어 볼 수 있다고 했어요. 가져간다는 말은 없어요.", "flavor", "맛"]]],
+  [I, "미술관 - 전시 소개", "W", [
+    ["Welcome to the Harmon Gallery. I'm Denise, and I'll be showing you our newest exhibition.", "하먼 미술관에 오신 것을 환영합니다. 저는 데니스이고 새 전시를 안내하겠습니다."],
+    ["The paintings you'll see today were all done by Arthur Bell, who was born in this very town.", "오늘 보실 그림은 모두 바로 이 마을에서 태어난 아서 벨의 작품입니다."],
+    ["Bell worked as a mail carrier for thirty years and painted only in the evenings.", "벨은 30년 동안 집배원으로 일하며 저녁에만 그림을 그렸습니다."],
+    ["Nobody outside his family knew about his art until his daughter gave it to us last year.", "작년에 딸이 저희에게 기증할 때까지 가족 말고는 아무도 그의 그림을 몰랐습니다."],
+    ["You're welcome to take photos, but please turn off your flash.", "사진을 찍으셔도 되지만 플래시는 꺼 주세요."],
+    ["Let's begin in the room on the left with his earliest works.", "왼쪽 방의 초기 작품부터 시작하겠습니다."]], [
+    [DETAIL, "What was Arthur Bell's job?", ["He delivered mail.", "He taught painting.", "He managed a gallery.", "He took photographs."], "30년 동안 mail carrier(집배원)로 일했다고 했어요. 그림은 저녁에만 그렸어요.", "mail carrier", "집배원"],
+    [DETAIL, "How did the gallery get the paintings?", ["From a family member", "From another museum", "From an online sale", "From the artist himself"], "작년에 딸이 기증했다고 했어요. daughter를 family member로 바꿔 말했어요.", "exhibition", "전시회"],
+    [DETAIL, "What are listeners asked to do?", ["Turn off a camera feature", "Leave their bags at the door", "Speak quietly", "Stay with a partner"], "사진은 찍어도 되지만 플래시는 끄라고 했어요. 플래시는 카메라의 기능이에요.", "flash", "(카메라) 플래시"]]],
+  [A, "직원 회의 - 회사 합병", "W", [
+    ["I know there's been a lot of talk about our merger with Denholm Software, so I'd like to clear a few things up.", "덴홀름 소프트웨어와의 합병에 대해 말이 많은 것을 압니다. 그래서 몇 가지를 분명히 하고 싶습니다."],
+    ["First, nobody's job is at risk. We're joining forces because our products complement each other.", "우선, 누구의 일자리도 위험하지 않습니다. 두 회사의 제품이 서로를 보완하기 때문에 힘을 합치는 것입니다."],
+    ["Second, our name will stay the same, at least through the end of next year.", "둘째, 우리 회사 이름은 적어도 내년 말까지 그대로입니다."],
+    ["What will change is where some of you sit. The two design teams will share the fourth floor from June.", "바뀌는 것은 일부의 자리입니다. 6월부터 두 디자인팀이 4층을 함께 씁니다."],
+    ["You're bound to have questions I haven't covered.", "제가 말씀드리지 않은 질문이 분명히 있을 겁니다."],
+    ["Write them on the cards in front of you, and I'll go through them after the break.", "앞에 있는 카드에 적어 주시면 쉬는 시간 뒤에 답하겠습니다."]], [
+    [MAIN, "Why is the speaker addressing the listeners?", ["To respond to rumors", "To introduce a new product", "To announce job openings", "To explain a design problem"], "합병에 대해 말이 많아서 분명히 하고 싶다고 했어요. 떠도는 소문에 답하려는 거예요.", "clear up", "(오해를) 풀다"],
+    [DETAIL, "What does the speaker say will happen in June?", ["Two teams will work in the same area.", "The company will get a new name.", "A building will be sold.", "Some positions will be cut."], "두 디자인팀이 6월부터 4층을 함께 쓴다고 했어요. 이름은 내년 말까지 그대로이고 일자리도 안전해요.", "merger", "합병"],
+    [NEXT, "What are listeners asked to do?", ["Submit questions in writing", "Return to their desks", "Vote on a new name", "Read a report during the break"], "앞에 있는 카드에 질문을 적으라고 했어요. 답은 쉬는 시간 뒤에 해 준다고 했어요.", "go through", "하나씩 살펴보다"]]],
+  [A, "팟캐스트 - 초대 손님 소개", "M", [
+    ["You're listening to Open for Business, the podcast for people who run small companies.", "작은 회사를 운영하는 분들을 위한 팟캐스트 '오픈 포 비즈니스'입니다."],
+    ["My guest today is Leila Haddad, whose soap company nearly went under four years ago.", "오늘 손님은 4년 전 비누 회사가 문을 닫을 뻔했던 레일라 하다드 씨입니다."],
+    ["At the time, she was selling more than sixty products, and most of them were losing money.", "당시 60가지가 넘는 제품을 팔았는데 대부분 손해를 보고 있었죠."],
+    ["So she did something that sounded crazy: she stopped making all but five.", "그래서 말도 안 되는 것 같은 일을 했습니다. 다섯 가지만 남기고 모두 그만 만들었어요."],
+    ["Today, she ships to eleven countries, and her new book tells the whole story.", "지금은 11개국에 수출하고, 새 책에 그 이야기를 모두 담았습니다."],
+    ["We'll get to that conversation in a moment, but first, a word from our sponsor.", "잠시 뒤 이야기를 나누겠습니다. 먼저 후원사의 광고를 들으시죠."]], [
+    [INFER, "Who is the podcast intended for?", ["Business owners", "Book publishers", "Travel agents", "Soap collectors"], "작은 회사를 운영하는 사람들을 위한 방송이라고 했어요. 비누는 오늘 손님이 만드는 제품이에요.", "run", "운영하다"],
+    [DETAIL, "How did Ms. Haddad save her company?", ["By offering fewer products", "By raising her prices", "By borrowing money", "By moving to another country"], "다섯 가지만 남기고 모두 그만 만들었다고 했어요. all but five는 '다섯을 뺀 전부'라는 뜻이에요.", "go under", "망하다"],
+    [NEXT, "What will listeners most likely hear next?", ["An advertisement", "An interview", "A chapter of a book", "A list of countries"], "a word from our sponsor는 후원사 광고를 뜻해요. 대화는 그 뒤에 나와요.", "sponsor", "후원사"]]],
+  [A, "은퇴 기념 연설", "M", [
+    ["Good evening, everyone. We're here tonight to celebrate Margaret Lowe.", "안녕하세요, 여러분. 오늘 밤 우리는 마거릿 로를 축하하러 모였습니다."],
+    ["When she joined us twenty-six years ago, this airline had four planes and one telephone.", "26년 전 입사했을 때 우리 항공사에는 비행기 네 대와 전화 한 대가 있었습니다."],
+    ["She answered that phone. Within ten years, she was running our entire customer service operation.", "그 전화를 받던 사람이 마거릿입니다. 10년 안에 고객 서비스 전체를 이끌게 되었죠."],
+    ["Many of you were trained by her, and I suspect you still hear her voice when a customer raises theirs.", "많은 분이 마거릿에게 교육을 받았죠. 고객이 목소리를 높이면 아직도 마거릿의 목소리가 들릴 겁니다."],
+    ["Margaret tells me she's going to spend the summer sailing. I'd say she has earned it.", "마거릿은 여름 내내 배를 탈 거라고 합니다. 그럴 자격이 충분하죠."],
+    ["Before we invite her up here, let's watch a short video that her team has put together.", "마거릿을 모시기 전에 팀이 준비한 짧은 영상을 보겠습니다."]], [
+    [MAIN, "What is the purpose of the speech?", ["To honor a retiring employee", "To welcome a new manager", "To train customer service staff", "To celebrate the purchase of a plane"], "26년 일한 마거릿을 축하하는 자리이고 여름 계획까지 말하므로 은퇴 기념 연설이에요.", "celebrate", "축하하다, 기념하다"],
+    [INFER, "What does the speaker imply about the airline?", ["It has grown a great deal.", "It has moved its headquarters.", "It has too few telephones.", "It is changing its name."], "예전에는 비행기 네 대와 전화 한 대뿐이었다고 했어요. 지금은 훨씬 커졌다는 뜻이 담겨 있어요.", "operation", "운영 (부문)"],
+    [NEXT, "What will happen next?", ["A video will be shown.", "A dinner will be served.", "Ms. Lowe will give a talk.", "A prize will be awarded."], "마거릿을 부르기 전에(Before) 짧은 영상을 보자고 했으므로 영상이 먼저예요.", "put together", "만들다, 준비하다"]]],
 ];
 
 const questions = (qs) => qs.map(([category, question, choices, explanation_ko, key_word, key_word_ko]) =>
