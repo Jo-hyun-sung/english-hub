@@ -17,8 +17,8 @@ export const serverHelp = () => (hosted()
   : "start.bat으로 서버를 켰는지 확인해 주세요.");
 
 /** fetch 자체가 실패하면(오프라인 · 서버 꺼짐) 이해하기 쉬운 메시지로 바꾼다 */
-async function post(path, body, ai) {
-  await wake();
+async function post(path, body, ai, quiet = false) {
+  await (quiet ? awake() || knockOnce() : wake());
   let res;
   try {
     res = await fetch(API + path, { method: "POST", headers: headers(ai), body: JSON.stringify(body) });
@@ -28,7 +28,7 @@ async function post(path, body, ai) {
       : `서버에 연결할 수 없어요. ${serverHelp()}`);
   }
   awakeAt = Date.now();
-  if (!res.ok) throw new Error(await errorText(res));
+  if (!res.ok) throw Object.assign(new Error(await errorText(res)), { status: res.status });
   return res;
 }
 
@@ -65,6 +65,9 @@ export function warmUp() { if (!awake() && activeAi()) knockOnce().catch(() => {
 export async function api(path, body) {
   return (await post(path, body)).json();
 }
+
+/** 뒤에서 조용히 보내는 요청 (동기화). 서버를 켜는 중이라는 안내를 띄우지 않고, AI 키도 보내지 않는다 */
+export const postQuiet = async (path, body) => (await post(path, body, {}, true)).json();
 
 async function errorText(res) {
   try {

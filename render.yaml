@@ -14,3 +14,5 @@ services:
         value: "1"
       - key: ALLOWED_ORIGINS # GitHub Pages에 올린 화면이 이 서버의 AI 기능을 부를 수 있게 한다
         value: https://jo-hyun-sung.github.io
+      - key: DATABASE_URL # 기기 사이 동기화용 Postgres 주소. 비밀이라 Render 화면에서 직접 넣는다. 비어 있으면 동기화만 꺼진다
+        sync: false

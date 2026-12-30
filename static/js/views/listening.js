@@ -1,22 +1,23 @@
 // 🎧 토익 LC (Part 1 · 2 · 3 · 4) + ✍️ 받아쓰기
-// 대본은 문제 은행에서 꺼내거나 AI가 만들고, 음성은 브라우저가 화자별 목소리로 읽는다.
+// 문제 은행의 대본은 미리 만든 음성 파일로, AI가 만든 대본은 브라우저가 화자별 목소리로 읽는다.
 import { db, save, today, logActivity } from "../core/store.js";
 import { $, $$, esc, icon, shuffle, ABCD } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
 import { pickBank, pickDictation } from "../core/bank.js";
 import { toast, showError, loadingCard, segmented, empty } from "../core/ui.js";
 import { speak, speakLines, stopSpeaking } from "../core/speech.js";
+import { clips } from "../core/lcaudio.js";
 import { gainXP } from "../core/progress.js";
 import { todaysWords } from "../core/srs.js";
 import { diffWords } from "../core/textdiff.js";
 import { uid, questionHtml, picked, markQuestion, recordToeic, addReportLink, verifiedBadge, bankBadge, scoreLine, PART_LABEL } from "./questions.js";
 
-const part2Lines = (it) => [
-  { speaker: "W", text: it.question },
-  ...it.choices.map((c, j) => ({ speaker: "M", text: `${"ABC"[j]}. ${c}` })),
-];
+const choiceLines = (it) => it.choices.map((c, j) => ({ speaker: "M", text: `${ABCD[j]}. ${c}`, audio: clips(it.bank, "M", c, ABCD[j]) }));
 
-const part1Lines = (it) => it.choices.map((c, j) => ({ speaker: "M", text: `${"ABCD"[j]}. ${c}` }));
+const part2Lines = (it) => [
+  { speaker: "W", text: it.question, audio: clips(it.bank, "W", it.question) },
+  ...choiceLines(it),
+];
 
 /** 재생 버튼. maxPlays를 주면 재생 횟수를 제한한다 (모의고사). plays: 이미 들은 횟수 */
 export function playButton(lines, { label = "듣기", maxPlays = 0, plays = 0, onPlay, onLine } = {}) {
@@ -60,7 +61,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
       <img class="p1-photo" src="${data.photoUrl}" alt="Part 1 문제 사진">
       <div class="script ${subtitles ? "" : "hidden"}">${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
       ${questionHtml(startNo, qs[0], `${id}-0`, { title: "사진을 가장 잘 묘사한 문장은?", textless: true })}`;
-    el.querySelector(".play-slot").appendChild(playButton(part1Lines(data), { maxPlays, plays, onPlay }));
+    el.querySelector(".play-slot").appendChild(playButton(choiceLines(data), { maxPlays, plays, onPlay }));
   } else if (kind === "part2") {
     qs = [{ question: data.question, choices: data.choices, answer_index: data.answer_index, category: data.category, explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko, bank: data.bank, level: data.level }];
     el.innerHTML = `
@@ -75,7 +76,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
       <div class="script ${subtitles ? "" : "hidden"}">${data.lines.map((l, k) => `<div class="line" data-k="${k}"><b>${esc(l.speaker)}</b> ${esc(l.text)}</div>`).join("")}</div>
       ${qs.map((q, i) => questionHtml(startNo + i, q, `${id}-${i}`)).join("")}`;
     const highlight = (k) => $$(".line", el).forEach((x) => x.classList.toggle("now", +x.dataset.k === k));
-    el.querySelector(".play-slot").appendChild(playButton(data.lines, { label: kind === "talk" && data.lines.every((l) => l.speaker === data.lines[0].speaker) ? "담화 듣기" : "대화 듣기", maxPlays, plays, onPlay, onLine: highlight }));
+    el.querySelector(".play-slot").appendChild(playButton(data.lines.map((l) => ({ ...l, audio: clips(data.bank, l.speaker, l.text) })), { label: kind === "talk" && data.lines.every((l) => l.speaker === data.lines[0].speaker) ? "담화 듣기" : "대화 듣기", maxPlays, plays, onPlay, onLine: highlight }));
   }
 
   const answered = () => qs.every((_, i) => picked(el, `${id}-${i}`) >= 0);

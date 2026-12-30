@@ -12,13 +12,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import llm
-from app.routers import coach, conversation, reading, toeic, vocabulary
+from app.routers import coach, conversation, reading, sync, toeic, vocabulary
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="English Hub", version="3.12.0",
+app = FastAPI(title="English Hub", version="3.13.0",
               description="토익 · 회화 · 영문 해석 · 단어를 AI로 공부하는 웹 앱")
-for r in (conversation.router, reading.router, toeic.router, vocabulary.router, coach.router):
+for r in (conversation.router, reading.router, toeic.router, vocabulary.router, coach.router, sync.router):
     app.include_router(r)
 
 
@@ -66,7 +66,7 @@ if site_origins():
 @app.get("/api/health")
 async def health():
     """프론트엔드가 시작할 때 AI를 쓸 수 있는지 확인한다. ai_ready = 서버 키로 바로 쓸 수 있음"""
-    return {"ok": True, "ai_ready": llm.has_key(), "user_key": True, "providers": llm.provider_list()}
+    return {"ok": True, "ai_ready": llm.has_key(), "user_key": True, "providers": llm.provider_list(), "sync": sync.configured()}
 
 
 @app.post("/api/key-check")
