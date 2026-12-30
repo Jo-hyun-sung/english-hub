@@ -1,14 +1,15 @@
-// 🎧 토익 LC (Part 2 · 3 · 4) + ✍️ 받아쓰기
-// 대본은 AI가 만들고, 음성은 브라우저가 화자별 목소리로 읽는다.
+// 🎧 토익 LC (Part 1 · 2 · 3 · 4) + ✍️ 받아쓰기
+// 대본은 문제 은행에서 꺼내거나 AI가 만들고, 음성은 브라우저가 화자별 목소리로 읽는다.
 import { db, save, today, logActivity } from "../core/store.js";
 import { $, $$, esc, icon, shuffle, ABCD } from "../core/dom.js";
-import { api } from "../core/api.js";
+import { api, aiStatus } from "../core/api.js";
+import { pickBank, pickDictation } from "../core/bank.js";
 import { toast, showError, loadingCard, segmented, empty } from "../core/ui.js";
 import { speak, speakLines, stopSpeaking } from "../core/speech.js";
 import { gainXP } from "../core/progress.js";
 import { todaysWords } from "../core/srs.js";
 import { diffWords } from "../core/textdiff.js";
-import { uid, questionHtml, picked, markQuestion, recordToeic, addReportLink, verifiedBadge, scoreLine, PART_LABEL } from "./questions.js";
+import { uid, questionHtml, picked, markQuestion, recordToeic, addReportLink, verifiedBadge, bankBadge, scoreLine, PART_LABEL } from "./questions.js";
 
 const part2Lines = (it) => [
   { speaker: "W", text: it.question },
@@ -53,7 +54,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
   let qs;
   if (kind === "part1") {
     qs = [{ question: `[사진] ${data.scene_ko}`, choices: data.choices, answer_index: data.answer_index, category: data.category,
-      explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko }];
+      explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko, bank: data.bank, level: data.level }];
     el.innerHTML = `
       <div class="lc-top"><span class="play-slot"></span><span class="hint">사진을 보고, 들려주는 네 문장 중 사진을 맞게 설명한 것을 고르세요</span></div>
       <img class="p1-photo" src="${data.photoUrl}" alt="Part 1 문제 사진">
@@ -61,7 +62,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
       ${questionHtml(startNo, qs[0], `${id}-0`, { title: "사진을 가장 잘 묘사한 문장은?", textless: true })}`;
     el.querySelector(".play-slot").appendChild(playButton(part1Lines(data), { maxPlays, plays, onPlay }));
   } else if (kind === "part2") {
-    qs = [{ question: data.question, choices: data.choices, answer_index: data.answer_index, category: data.category, explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko }];
+    qs = [{ question: data.question, choices: data.choices, answer_index: data.answer_index, category: data.category, explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko, bank: data.bank, level: data.level }];
     el.innerHTML = `
       <div class="lc-top"><span class="play-slot"></span><span class="hint">질문을 듣고 가장 알맞은 응답을 고르세요</span></div>
       <div class="script ${subtitles ? "" : "hidden"}"><div class="line"><b>Q</b> ${esc(data.question)}</div>${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
@@ -101,7 +102,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
     if (record) {
       const script = kind !== "talk" ? "" : data.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
       results.forEach((r) => {
-        const rec = recordToeic({ ...r.q, question: kind === "part2" ? `[듣기] ${data.question}` : r.q.question }, r.ok, script, "lc", { part, level });
+        const rec = recordToeic({ ...r.q, question: kind === "part2" ? `[듣기] ${data.question}` : r.q.question }, r.ok, script, "lc", { part, level: r.q.level || level });
         addReportLink(r.box, r.q, r.ok, rec);
       });
     }
@@ -110,34 +111,35 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
   return { el, grade, answered, count: qs.length, setSubs };
 }
 
-/** LC 연습 문제 만들기 (토익 > 연습) */
-export async function generateLC(area, part, count, { again, home, photos } = {}) {
+/** LC 연습 문제 만들기 (토익 > 연습). bank면 문제 은행에서 바로 꺼낸다 */
+export async function generateLC(area, part, count, { again, home, photos, bank = false } = {}) {
   stopSpeaking();
-  if (part === "lc1" && !photos) return part1Picker(area, count, { again, home });
-  area.innerHTML = loadingCard(part === "lc1" ? "사진을 보고 문제를 만들고, 다른 AI가 사진을 보며 정답을 검증하는 중…" : "듣기 대본과 문제를 만들고 정답을 검증하는 중…",
+  if (part === "lc1" && !photos && !bank) return part1Picker(area, count, { again, home });
+  if (!bank) area.innerHTML = loadingCard(part === "lc1" ? "사진을 보고 문제를 만들고, 다른 AI가 사진을 보며 정답을 검증하는 중…" : "듣기 대본과 문제를 만들고 정답을 검증하는 중…",
     part === "lc1" ? "사진 한 장에 5~10초쯤 걸려요" : "보통 5~15초 걸려요");
   let blocks, verified;
   const level = db.settings.level; // 푸는 동안 설정을 바꿔도 만든 난이도로 기록한다
   const opts = { subtitles: db.settings.subtitles, part, level };
+  const ready = bank && pickBank(part, { count, level, seen: db.bankSeen });
   try {
     if (part === "lc1") {
-      const items = await part1Items(photos, area);
+      const items = ready?.items || await part1Items(photos, area);
       verified = true;
       blocks = items.map((it, i) => buildLcBlock("part1", it, { ...opts, startNo: i + 1 }));
     } else if (part === "lc2") {
-      const res = await api("/api/lc/part2", { count, level });
+      const res = ready || await api("/api/lc/part2", { count, level });
       verified = res.verified;
       blocks = res.items.map((it, i) => buildLcBlock("part2", it, { ...opts, startNo: i + 1 }));
     } else {
-      const res = await api("/api/lc/talk", { part: part.slice(2), sets: Math.min(count, 3), level });
+      const res = ready || await api("/api/lc/talk", { part: part.slice(2), sets: Math.min(count, 3), level });
       verified = res.verified;
       let no = 1;
       blocks = res.sets.map((t) => { const b = buildLcBlock("talk", t, { ...opts, startNo: no }); no += b.count; return b; });
     }
-  } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home, photos }), home); return; }
+  } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home, photos, bank }), home); return; }
 
   area.innerHTML = `<div class="card qset">
-    <div class="qset-head">${verifiedBadge(verified)}<span class="tag">${PART_LABEL[part]}</span><span class="grow"></span>
+    <div class="qset-head">${bank ? bankBadge() : verifiedBadge(verified)}<span class="tag">${PART_LABEL[part]}</span><span class="grow"></span>
       <label class="switch"><input type="checkbox" id="subToggle" ${db.settings.subtitles ? "checked" : ""}><span></span>자막</label>
       <div id="rateSeg" aria-label="읽기 속도"></div></div>
     <div class="blocks"></div>
@@ -252,8 +254,9 @@ export function renderDictationIntro(box) {
 async function startDictation(box, count) {
   box.innerHTML = loadingCard("받아쓰기 문장을 만드는 중…");
   try {
-    const res = await api("/api/dictation", { count, level: db.settings.level, words: shuffle(todaysWords()).slice(0, 5) });
-    dict = { items: res.sentences, i: 0, scores: [], count };
+    const opts = { count, level: db.settings.level, words: shuffle(todaysWords()).slice(0, 5) };
+    const items = (await aiStatus()).ready ? (await api("/api/dictation", opts)).sentences : pickDictation(opts); // 키가 없으면 필수 단어의 예문으로
+    dict = { items, i: 0, scores: [], count };
     renderDictation(box);
   } catch (e) {
     showError(box, e, () => startDictation(box, count), () => renderDictationIntro(box));

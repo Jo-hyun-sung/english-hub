@@ -24,7 +24,7 @@ for (const evt of ["activity", "words", "toeic", "profile", "plan", "ai", "sync"
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 
-// AI를 쓸 수 없으면 듣기·회화 단계 대신 문법 레슨이 들어간 코스로 (Part 5는 문제 은행으로 푼다) (처음엔 된다고 보고, 확인되면 다시 그린다)
+// AI를 쓸 수 없으면 회화 단계 대신 문법 레슨이 들어간 코스로 (토익은 문제 은행으로 푼다. 처음엔 된다고 보고, 확인되면 다시 그린다)
 let aiOn = true;
 
 export function courseSteps() {
@@ -37,15 +37,15 @@ export function courseSteps() {
     done: db.words.length > 0 && due === 0, meta: db.words.length && due ? `${due}개 남음` : "", go: () => go("words", "review") };
   const part5 = { id: "rc", icon: "clipboard", title: `토익 RC ${plan.rc}문제`, desc: "Part 5 단문 빈칸",
     done: rc >= plan.rc, meta: `${Math.min(rc, plan.rc)} / ${plan.rc}`, go: () => startPractice("5", plan.rc - Math.min(rc, plan.rc) || plan.rc) };
+  const listening = { id: "lc", icon: "headphones", title: `토익 LC ${plan.lc}문제`, desc: "Part 2 질문-응답 듣기",
+    done: lc >= plan.lc, meta: `${Math.min(lc, plan.lc)} / ${plan.lc}`, go: () => startPractice("lc2", plan.lc - Math.min(lc, plan.lc) || plan.lc) };
   if (!aiOn) {
     const l = nextLesson();
-    return [daily, review, part5,
+    return [daily, review, part5, listening,
       { id: "grammar", icon: "type", title: "문법 레슨 1개", desc: `레슨 ${l.no} · ${l.title}`, done: (d.grammar || 0) >= 1, meta: "", go: () => go("grammar", l.id) }];
   }
   return [
-    daily, review, part5,
-    { id: "lc", icon: "headphones", title: `토익 LC ${plan.lc}문제`, desc: "Part 2 질문-응답 듣기",
-      done: lc >= plan.lc, meta: `${Math.min(lc, plan.lc)} / ${plan.lc}`, go: () => startPractice("lc2", plan.lc - Math.min(lc, plan.lc) || plan.lc) },
+    daily, review, part5, listening,
     { id: "output", icon: "message", title: `회화 ${plan.speaking}문장`, desc: "또는 지문 해석·영작 1개 — 오늘의 단어 써 보기",
       done: spk >= plan.speaking || (d.reading || 0) >= 1 || (d.writing || 0) >= 1, meta: `${Math.min(spk, plan.speaking)} / ${plan.speaking}`, go: () => go("speaking") },
   ];

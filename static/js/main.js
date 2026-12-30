@@ -44,7 +44,7 @@ async function syncAiBanner() {
   if (st.ready || sessionStorage.getItem("aiBannerClosed")) { b.classList.add("hidden"); return; }
   b.className = `alert ${st.server ? "alert-warn" : "alert-bad"}`;
   b.innerHTML = `${icon("alert")}<div class="grow"><b>${st.server ? "AI가 아직 연결되지 않았어요." : "서버에 연결할 수 없어요."}</b>
-    ${st.server ? "토익 Part 5 문제 은행 · 문법 레슨 · 필수 단어 · 복습은 지금 바로 쓸 수 있어요. 문제 생성 · 회화 · 첨삭은 <a href=\"#/settings\">설정 → AI 연결</a>에서 AI 키를 넣으면 열려요 (Gemini는 무료)."
+    ${st.server ? "토익 문제 은행(전 파트) · 모의고사 · 문법 레슨 · 필수 단어 · 복습은 지금 바로 쓸 수 있어요. 문제 생성 · 회화 · 첨삭은 <a href=\"#/settings\">설정 → AI 연결</a>에서 AI 키를 넣으면 열려요 (Gemini는 무료)."
       : serverHelp()}</div>
     <button class="icon-btn sm" id="aiBannerClose" title="닫기">${icon("x")}</button>`;
   $("#aiBannerClose").onclick = () => { sessionStorage.setItem("aiBannerClosed", "1"); b.classList.add("hidden"); };

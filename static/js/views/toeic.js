@@ -2,16 +2,15 @@
 import { db, save, on, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
-import { pickPart5, markSeen } from "../core/bank.js";
+import { pickBank, BANK_SIZE } from "../core/bank.js";
 import { register, go } from "../core/router.js";
 import { pageHead, tabsHtml, showTab, segmented, showError, loadingCard, empty, confirmDialog } from "../core/ui.js";
 import { stopSpeaking } from "../core/speech.js";
-import { renderQuestionSet, recordToeic, verifiedBadge, PART_LABEL } from "./questions.js";
+import { renderQuestionSet, recordToeic, verifiedBadge, bankBadge, PART_LABEL } from "./questions.js";
 import { generateLC, renderDictationIntro } from "./listening.js";
 import { renderExam, startTest, isTesting } from "./exam.js";
 import { WRONG_GOAL, partOf, isReady, gradeWrong, filterWrong, countBy } from "../core/wrongnote.js";
 import { startBoss, stopBoss, bossIntro } from "./boss.js";
-import { PART5 } from "../data/part5.js";
 
 const PARTS = [
   ["lc1", "LC", "Part 1", "사진 묘사"], ["lc2", "LC", "Part 2", "질문-응답"], ["lc3", "LC", "Part 3", "짧은 대화"], ["lc4", "LC", "Part 4", "짧은 담화"],
@@ -21,7 +20,7 @@ const PART_ORDER = PARTS.map(([id]) => id);
 const COUNTS = { lc1: [1, 3, 5], lc2: [3, 5, 10], lc3: [1, 2, 3], lc4: [1, 2, 3], 5: [3, 5, 10], 6: [], 7: [2, 3, 5] };
 const UNIT = { lc3: "세트", lc4: "세트" };
 
-const SOURCES = [["bank", "문제 은행 <small>바로</small>"], ["ai", "AI가 새로 만들기"]]; // 문제 은행은 Part 5에만 있다
+const SOURCES = [["bank", "문제 은행 <small>바로</small>"], ["ai", "AI가 새로 만들기"]];
 const state = { part: "5", count: 5, focus: "", source: "" }; // source가 비어 있으면 AI가 연결됐을 때만 AI로
 let sec, tab = "practice";
 
@@ -30,7 +29,7 @@ register("toeic", {
   init(el) {
     sec = el;
     el.innerHTML = `
-      ${pageHead("토익", "Part 5 문제 은행은 바로 풀 수 있고, AI를 연결하면 모든 파트의 새 문제를 만들어요.")}
+      ${pageHead("토익", "문제 은행은 모든 파트를 바로 풀 수 있고, AI를 연결하면 새 문제를 계속 만들어요.")}
       ${tabsHtml([["practice", "연습"], ["dictation", "받아쓰기"], ["exam", "모의고사"], ["wrong", `오답 노트 <span class="count" id="wrongCount"></span>`]])}
       <div data-panel="practice">
         <div class="card setup">
@@ -86,12 +85,11 @@ function setPart(part) {
   renderSource();
 }
 
-/** 지금 조건에서 문제를 어디서 가져올지: "bank" | "ai" */
-const sourceOf = async (part) => (part !== "5" ? "ai" : state.source || ((await aiStatus()).ready ? "ai" : "bank"));
+/** 문제를 어디서 가져올지: "bank" | "ai" */
+const sourceNow = async () => state.source || ((await aiStatus()).ready ? "ai" : "bank");
 
 async function renderSource() {
-  $("#sourceField", sec).classList.toggle("hidden", state.part !== "5");
-  segmented($("#pSource", sec), SOURCES, await sourceOf("5"), (v) => (state.source = v));
+  segmented($("#pSource", sec), SOURCES, await sourceNow(), (v) => (state.source = v));
 }
 on("ai", () => sec && renderSource());
 
@@ -100,13 +98,13 @@ function practiceHome() {
   $("#pArea", sec).innerHTML = `<div class="grid-2">
     <div class="card info-card">
       <h3>${icon("sparkles")}문제는 이렇게 만들어져요</h3>
-      <p class="hint"><b>문제 은행</b>은 미리 만들어 확인한 Part 5 문제 ${PART5.length}개예요. 안 푼 문제부터 나와요.</p>
+      <p class="hint"><b>문제 은행</b>은 미리 만들어 확인한 문제예요 (RC ${BANK_SIZE.rc}문제 · LC ${BANK_SIZE.lc}문제). 안 푼 문제부터 나와요.</p>
       <ol class="steps-list">
         <li><b>AI가 실전형 문제를 만들어요</b><span>파트별 출제 형식과 난이도를 지켜요.</span></li>
         <li><b>다른 AI 호출이 직접 풀어 봐요</b><span>정답이 엇갈리는 문제는 버려요.</span></li>
         <li><b>그래도 이상하면 신고해 주세요</b><span>${icon("flag")} 신고한 문제는 통계와 오답 노트에서 빠져요.</span></li>
       </ol>
-      <p class="hint">LC는 AI가 쓴 대본을 브라우저가 남녀 목소리로 읽어 줘요. 처음엔 <b>자막</b>을 켜고 시작해도 좋아요.</p>
+      <p class="hint">LC는 대본을 브라우저가 남녀 목소리로 읽어 줘요. 처음엔 <b>자막</b>을 켜고 시작해도 좋아요.</p>
     </div>
     <div class="card boss-card">
       <div class="boss-emoji">🐉</div>
@@ -132,22 +130,18 @@ async function generate() {
   btn.disabled = true;
   area.scrollIntoView({ behavior: "smooth", block: "start" });
   try {
-    if (state.part.startsWith("lc")) {
-      await generateLC(area, state.part, state.count, { again: generate, home: backToParts });
+    // 푸는 동안 다른 파트나 난이도를 눌러도, 만든 조건 그대로 기록한다
+    const { part, focus, count } = state, level = db.settings.level;
+    const bank = (await sourceNow()) === "bank";
+    if (part.startsWith("lc")) {
+      await generateLC(area, part, count, { again: generate, home: backToParts, bank });
       return;
     }
-    // 푸는 동안 다른 파트나 난이도를 눌러도, 만든 조건 그대로 기록한다
-    const { part, focus } = state, level = db.settings.level;
-    const bank = (await sourceOf(part)) === "bank";
     if (!bank) area.innerHTML = loadingCard("실전형 문제를 만들고 정답을 검증하는 중…", "보통 5~15초 걸려요");
-    const set = bank ? { passage: "", questions: pickPart5({ count: state.count, level, focus, seen: db.bankSeen }) }
-      : await api("/api/toeic", { part, count: state.count, focus, level });
+    const set = bank ? pickBank(part, { count, level, focus, seen: db.bankSeen }) : await api("/api/toeic", { part, count, focus, level });
     renderQuestionSet(area, set, {
-      head: `${bank ? `<span class="badge badge-good">${icon("check")}문제 은행</span>` : verifiedBadge(set.verified)}<span class="tag">${PART_LABEL[part]}</span><span class="tag">${LEVELS[level]}</span>${focus ? `<span class="tag">${esc(focus)}</span>` : ""}`,
-      onAnswer: (q, ok, s) => {
-        if (q.bank) db.bankSeen = markSeen(db.bankSeen, [q.bank]);
-        return recordToeic(q, ok, s.passage, "rc", { part, level: q.level || level });
-      },
+      head: `${bank ? bankBadge() : verifiedBadge(set.verified)}<span class="tag">${PART_LABEL[part]}</span><span class="tag">${LEVELS[level]}</span>${focus ? `<span class="tag">${esc(focus)}</span>` : ""}`,
+      onAnswer: (q, ok, s) => recordToeic(q, ok, s.passage, "rc", { part, level: q.level || level }),
       actions: [[`${icon("left")}파트 선택`, backToParts], ["오답 노트", () => go("toeic", "wrong")], [`${icon("repeat")}새 문제`, generate, true]],
     });
   } catch (e) {

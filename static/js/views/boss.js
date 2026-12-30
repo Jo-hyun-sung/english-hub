@@ -2,7 +2,7 @@
 import { db, save } from "../core/store.js";
 import { $, $$, esc, escQ, icon, ABCD } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
-import { pickPart5, markSeen } from "../core/bank.js";
+import { pickPart5 } from "../core/bank.js";
 import { errorBox, celebrate } from "../core/ui.js";
 import { gainXP } from "../core/progress.js";
 import { recordToeic } from "./questions.js";
@@ -89,7 +89,6 @@ function answer(j) {
   const q = boss.qs[boss.i];
   const ok = j === q.answer_index;
   const fast = Date.now() - boss.start < 10_000;
-  if (q.bank) db.bankSeen = markSeen(db.bankSeen, [q.bank]);
   recordToeic(q, ok, "", "rc", { part: "5", level: q.level || boss.level });
   const btns = $$(".answer", boss.area);
   btns.forEach((b) => (b.disabled = true));

@@ -543,9 +543,107 @@ def test_bank_can_be_chosen_with_ai_connected(page, fake_ai):
     before = len(fake_ai.calls)
     page.click("#pGen")
     expect(page.locator(".qset-head")).to_contain_text("문제 은행")
-    page.click('[data-part="7"]')
-    expect(page.locator("#sourceField")).to_be_hidden()  # 문제 은행은 Part 5에만 있다
+    page.click('[data-part="7"]')  # 고른 출처는 파트를 바꿔도 그대로다
+    page.click("#pGen")
+    expect(page.locator(".qset .passage")).to_be_visible()
+    expect(page.locator(".qset-head")).to_contain_text("문제 은행")
+    page.click('[data-part="lc1"]')
+    page.click("#pGen")
+    expect(page.locator(".qset .p1-photo").first).to_be_visible()
     assert len(fake_ai.calls) == before
+    page.click('#pSource [data-v="ai"]')
+    page.click("#pGen")
+    expect(page.locator("#p1Sample")).to_be_visible()  # AI로 만들 때는 사진부터 고른다
+
+
+@pytest.mark.parametrize("part, questions", [("6", 4), ("7", 5), ("lc1", 5), ("lc2", 5), ("lc3", 6), ("lc4", 6)])
+def test_every_part_has_a_bank_without_a_key(page, fake_ai, part, questions):
+    """키가 없어도 모든 파트를 풀고 기록이 남는다. 푼 문제는 바로 다시 나오지 않는다"""
+    without_server_key(page)
+    before = len(fake_ai.calls)
+    open_app(page, "#/toeic/practice", RETURNING)
+    page.click(f'[data-part="{part}"]')
+    page.click("#pGen")
+    expect(page.locator(".qset .q")).to_have_count(questions)
+    expect(page.locator(".qset-head")).to_contain_text("문제 은행")
+    if part == "lc1":
+        page.wait_for_function("[...document.querySelectorAll('.p1-photo')].every((i) => i.complete && i.naturalWidth > 0)")
+    if part == "6":
+        assert page.locator(".passage .blank").count() == 4
+    for q in page.locator(".qset .q").all():
+        q.locator(".choice").first.click()
+    page.click(".qset .submit")
+    expect(page.locator(".score-line")).to_contain_text(f"{questions}문제 중")
+    data = stored(page)
+    section = "lc" if part.startswith("lc") else "rc"
+    assert data["toeic"][section]["total"] == questions
+    assert all(w["part"] == part for w in data["wrong"])
+    seen = data["bankSeen"]
+    assert seen and all(s.startswith(f"{part}-") for s in seen)
+    if part in ("6", "7"):
+        first = page.locator(".passage").inner_text()
+        page.click(".qset-foot >> text=새 문제")
+        expect(page.locator(".qset .submit")).to_be_visible()
+        assert page.locator(".passage").inner_text() != first
+    assert len(fake_ai.calls) == before
+
+
+@pytest.mark.parametrize("kind", ["level", "mock"])
+def test_exam_from_the_bank_without_a_key(page, fake_ai, kind):
+    """키가 없어도 레벨 테스트와 모의고사를 보고 예상 점수를 받는다"""
+    without_server_key(page)
+    before = len(fake_ai.calls)
+    open_app(page, "#/toeic/exam", {**RETURNING, "settings": {"level": "basic"}})
+    page.click(f'[data-start="{kind}"]')
+    page.wait_for_selector("#tTimer")
+    total = {"level": 16, "mock": 35}[kind]
+    expect(page.locator("#examPanel .q")).to_have_count(total)
+    passages = page.locator("#examPanel .passage").all_inner_texts()
+    assert len(set(passages)) == len(passages) == {"level": 1, "mock": 3}[kind]  # 같은 지문이 두 번 나오지 않는다
+    for q in page.locator("#examPanel .q").all():
+        q.locator(".choice").first.click()
+    page.reload()
+    page.click("#exResume")
+    expect(page.locator("#examPanel .choice input:checked")).to_have_count(total)
+    page.click("#tSubmit")
+    expect(page.locator(".result-card .big-num")).to_be_visible()
+    data = stored(page)
+    assert data["toeic"]["total"] == total and data["tests"][0]["level"] == {"level": "intermediate", "mock": "basic"}[kind]
+    assert {"level": 12, "mock": 22}[kind] == len(data["bankSeen"])
+    assert len(fake_ai.calls) == before
+
+
+def test_dictation_without_a_key(page, fake_ai):
+    without_server_key(page)
+    before = len(fake_ai.calls)
+    open_app(page, "#/toeic/dictation", RETURNING)
+    page.click('#dictCount [data-v="3"]')
+    page.click("#dictStart")
+    for _ in range(3):
+        page.fill("#dictInput", "the meeting")
+        page.click("#dictCheck")
+        expect(page.locator("#dictResult .explain")).to_be_visible()
+        page.click("#dictCheck")
+    expect(page.locator(".result-card .big-num")).to_be_visible()
+    assert len(fake_ai.calls) == before
+
+
+def test_home_and_start_guide_offer_the_bank_without_a_key(page):
+    """키가 없어도 홈 코스에 듣기가 있고, 토익이 목표면 시작 가이드가 레벨 테스트부터다"""
+    without_server_key(page)
+    open_app(page, "#/home", RETURNING)
+    expect(page.locator(".steps .step")).to_have_count(5)
+    page.click("text=Part 2 질문-응답 듣기")
+    expect(page.locator(".qset-head")).to_contain_text("문제 은행")
+    page.goto(page.url.split("#")[0] + "#/welcome")
+    page.click("#wzStart")
+    page.click('[data-wz="next"]')
+    page.click('[data-goal="toeic"]')
+    page.click('[data-wz="next"]')
+    page.click('[data-lv="intermediate"]')
+    page.click('[data-wz="next"]')
+    page.click('[data-wz="next"]')
+    expect(page.locator(".wz-plan li").first).to_contain_text("레벨 테스트")
 
 
 def test_connect_several_ais_and_switch(page):

@@ -135,7 +135,7 @@ const STEP_DEFS = {
   lessonToeic: ["문법 레슨 11 · 형용사와 부사", "토익 Part 5 단골 '품사 문제' 잡기", "#/grammar/adjadv", () => !!db.grammar?.adjadv?.done],
   words: ["오늘의 단어 외우기", "토익 필수 단어를 카드 → 퀴즈로", "#/words/daily", () => Object.values(db.daily.sets).some((s) => s.done)],
   levelTest: ["레벨 테스트", "12분짜리 테스트로 지금 실력과 목표 정하기", "#/toeic/exam", () => db.tests.length > 0],
-  part5: ["토익 Part 5 문제 풀기", "AI가 만든 문제 5개로 실전 감각", "#/toeic/practice", () => db.toeic.total > 0],
+  part5: ["토익 Part 5 문제 풀기", "문제 5개로 실전 감각", "#/toeic/practice", () => db.toeic.total > 0],
   talk: ["AI와 첫 대화", "카페 주문 같은 쉬운 상황부터, 틀려도 고쳐 줘요", "#/speaking/talk", () => db.chats.length > 0],
   pron: ["발음 따라 말하기", "단어 카드의 🎤 따라 말하기로 시작", "#/speaking/pron", () => Object.keys(db.pron || {}).length > 0],
   review: ["다음 날 복습하기", "어제 외운 단어를 다시 꺼내 보기", "#/words/review", () => Object.values(db.days).some((d) => d.review)],
@@ -144,10 +144,10 @@ const STEP_DEFS = {
 
 function planFor(goalType, level, aiOn) {
   const base = {
-    toeic: level === "basic" ? ["lesson1", "words", aiOn ? "part5" : "lesson2"] : [aiOn ? "levelTest" : "lessonToeic", "words", aiOn ? "part5" : "review"],
+    toeic: level === "basic" ? ["lesson1", "words", "part5"] : ["levelTest", "words", "part5"],
     speaking: aiOn ? ["talk", "words", "pron"] : ["lesson1", "words", "pron"],
     grammar: ["lesson1", "lesson2", "words"],
-    all: [level === "basic" ? "lesson1" : "words", level === "basic" ? "words" : aiOn ? "part5" : "lessonToeic", aiOn ? "talk" : "review"],
+    all: [level === "basic" ? "lesson1" : "words", level === "basic" ? "words" : "part5", aiOn ? "talk" : "review"],
   }[goalType] || ["lesson1", "words", "review"];
   return base;
 }

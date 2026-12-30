@@ -19,7 +19,7 @@ from app.providers import PROVIDERS, Provider, strict_schema  # noqa: F401
 from app.providers.base import Images
 
 NO_KEY = ("AI 기능을 쓰려면 AI 키가 필요해요 (Gemini는 무료). 설정 → AI 연결에서 내 키를 넣어 주세요. "
-          "키 없이도 토익 Part 5 문제 은행, 문법 레슨, 필수 단어, 단어 복습은 쓸 수 있어요.")
+          "키 없이도 토익 문제 은행(전 파트), 모의고사, 문법 레슨, 필수 단어, 단어 복습은 쓸 수 있어요.")
 
 T = TypeVar("T", bound=BaseModel)
 

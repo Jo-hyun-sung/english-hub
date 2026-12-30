@@ -64,7 +64,7 @@ export async function renderAiConnect(el, { onChange, compact = false, view } = 
   const state = !st.server ? ["bad", "alert", "서버에 연결할 수 없어요", serverHelp()]
     : st.mine ? ["good", "check", `${AI[st.mine].name}로 연결됨`, `내 키 ${mask(keyOf(st.mine))} · 이 브라우저에만 저장됨`]
     : st.serverKey ? ["good", "check", "AI 연결됨", "이 컴퓨터의 서버 키(Gemini)를 쓰고 있어요. 다른 사람과 같이 쓴다면 각자 키를 넣는 걸 추천해요."]
-    : ["warn", "alert", "AI가 연결되지 않았어요", "지금도 토익 Part 5 문제 은행 · 문법 레슨 · 필수 단어 · 단어 복습은 쓸 수 있어요. 키를 넣으면 문제 생성 · 회화 · 첨삭 같은 AI 기능이 열려요."];
+    : ["warn", "alert", "AI가 연결되지 않았어요", "지금도 토익 문제 은행(전 파트) · 모의고사 · 문법 레슨 · 필수 단어 · 단어 복습은 쓸 수 있어요. 키를 넣으면 문제 생성 · 회화 · 첨삭 같은 AI 기능이 열려요."];
   const open = !st.mine && !st.serverKey && !compact;
   el.innerHTML = `
     <div class="ai-state ai-${state[0]}">${icon(state[1])}<div><b>${state[2]}</b><p class="hint small">${state[3]}</p></div></div>

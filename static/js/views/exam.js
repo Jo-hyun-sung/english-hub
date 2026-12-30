@@ -1,8 +1,9 @@
 // 🏁 레벨 테스트 · 미니 모의고사 · 🎯 목표
-// 여러 파트를 AI로 만든 뒤 제한 시간 안에 풀고, 정답률로 토익 점수를 대략 추정한다.
+// 여러 파트를 AI로 만들거나(키가 없으면 문제 은행에서 꺼내) 제한 시간 안에 풀고, 정답률로 토익 점수를 대략 추정한다.
 import { db, save, logActivity, DAY, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shortDate, pct } from "../core/dom.js";
-import { api } from "../core/api.js";
+import { api, aiStatus } from "../core/api.js";
+import { pickBank, markSeen } from "../core/bank.js";
 import { toast, errorBox, celebrate, confirmDialog } from "../core/ui.js";
 import { gainXP } from "../core/progress.js";
 import { stopSpeaking } from "../core/speech.js";
@@ -129,6 +130,17 @@ export const scoreChart = (tests) => lineChart(
 // ---------------------------------------------------------------------------
 // 시험 진행
 // ---------------------------------------------------------------------------
+/** 문제 은행으로 시험을 꾸민다. 같은 파트가 두 번 나와도 앞에서 고른 지문은 뒤로 미룬다 */
+function bankResults(T, level) {
+  let seen = db.bankSeen;
+  return T.parts.map(({ path, body }) => {
+    const part = path === "/api/lc/part2" ? "lc2" : path === "/api/lc/talk" ? `lc${body.part}` : body.part;
+    const r = pickBank(part, { count: body.count || body.sets || 1, level, seen });
+    seen = markSeen(seen, (r.items || r.sets || r.questions).map((x) => x.bank));
+    return r;
+  });
+}
+
 export async function startTest(type) {
   const T = TEST_TYPES[type];
   if (test?.running || loadSession()) { // 풀던 시험을 말없이 버리지 않는다
@@ -137,6 +149,10 @@ export async function startTest(type) {
   }
   stopSpeaking();
   test = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, type, T, level: testLevel(T), running: false, blocks: [], plays: {} };
+  const me = test;
+  const { ready } = await aiStatus();
+  if (test !== me) return;
+  if (!ready) return run(bankResults(T, me.level));
   panel.innerHTML = `<div class="card focus-card center">
     <div class="test-icon big">${icon(T.icon)}</div><h2>${T.name} 준비 중</h2>
     <p class="hint">AI가 문제를 만들고 정답을 검증하고 있어요. 30초~1분 정도 걸려요.</p>
@@ -147,7 +163,6 @@ export async function startTest(type) {
   // 무료 사용량 제한을 고려해 2개씩만 동시에 요청한다
   const results = new Array(T.parts.length);
   let done = 0, next = 0, failed = null;
-  const me = test;
   const worker = async () => {
     while (next < T.parts.length && !failed && test === me) {
       const k = next++;

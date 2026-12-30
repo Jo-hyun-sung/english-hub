@@ -6,6 +6,7 @@ import { toast, busy } from "../core/ui.js";
 import { api } from "../core/api.js";
 import { matchLesson } from "../data/grammar.js";
 import { predictScore } from "../core/predict.js";
+import { markSeen } from "../core/bank.js";
 
 export const PART_LABEL = { lc1: "LC Part 1", lc2: "LC Part 2", lc3: "LC Part 3", lc4: "LC Part 4", 5: "RC Part 5", 6: "RC Part 6", 7: "RC Part 7" };
 
@@ -129,6 +130,7 @@ export function recordToeic(q, ok, passage = "", section = "rc", { part = "", le
     addMistakeWord(q);
   }
   if (section === "lc") adaptRate(ok);
+  if (q.bank) db.bankSeen = markSeen(db.bankSeen, [q.bank]); // 문제 은행: 푼 문제는 뒤로 미룬다
   const stamp = Date.now() + Math.random();
   (t.recent ||= []).push({ s: section, ok: ok ? 1 : 0, lv: level, t: stamp });
   if (t.recent.length > 300) t.recent.splice(0, t.recent.length - 300);
@@ -221,6 +223,7 @@ export function addReportLink(box, q, ok, rec) {
 export const verifiedBadge = (v) => (v
   ? `<span class="badge badge-good">${icon("check")}AI 정답 검증</span>`
   : `<span class="badge">검증 안 됨</span>`);
+export const bankBadge = () => `<span class="badge badge-good">${icon("check")}문제 은행</span>`;
 
 /** 결과 요약 줄 */
 export const scoreLine = (ok, n) =>
@@ -235,7 +238,7 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
   const n = set.questions.length;
   container.innerHTML = `<div class="card qset">
     ${head ? `<div class="qset-head">${head}</div>` : ""}
-    ${set.passage ? `<div class="passage">${esc(set.passage)}</div>` : ""}
+    ${set.passage ? `<div class="passage">${escQ(set.passage)}</div>` : ""}
     ${set.questions.map((q, i) => questionHtml(i + 1, q, `${id}-${i}`, { title: q.question })).join("")}
     <div class="qset-foot"><span class="hint answered">0 / ${n} 답함</span><span class="grow"></span><button class="primary submit">${retry ? "다시 채점" : "채점하기"}</button></div>
   </div>`;
@@ -274,7 +277,7 @@ export function rcBlock(set, startNo, { part = "", level } = {}) {
   const el = document.createElement("div");
   el.className = "block";
   const id = uid("rc");
-  el.innerHTML = `${set.passage ? `<div class="passage">${esc(set.passage)}</div>` : ""}
+  el.innerHTML = `${set.passage ? `<div class="passage">${escQ(set.passage)}</div>` : ""}
     ${set.questions.map((q, i) => questionHtml(startNo + i, q, `${id}-${i}`, { tag: "" })).join("")}`;
   const grade = () => set.questions.map((q, i) => {
     const box = $$(".q", el)[i];

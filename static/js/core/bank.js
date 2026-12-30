@@ -1,15 +1,11 @@
-// 📝 내장 Part 5 문제 은행에서 문제 고르기
+// 📝 내장 문제 은행에서 문제 고르기 (AI 없이 바로 푸는 문제). 돌려주는 모양은 같은 파트의 API 응답과 같다
 import { PART5 } from "../data/part5.js";
+import { PART6 } from "../data/part6.js";
+import { PART7 } from "../data/part7.js";
+import { LC1, LC2, LC3, LC4 } from "../data/listening.js";
 import { matchLesson } from "../data/grammar.js";
-
-function shuffle(list) {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+import { ALL_WORDS } from "../data/words.js";
+import { shuffle } from "./dom.js";
 
 /** 집중 유형과 같은 유형인지: 같은 문법 레슨으로 이어지면 같은 유형. 레슨이 없는 유형(어휘 등)만 이름으로 비교한다
  *  (이름만 보면 '관계대명사'가 '대명사'와도 겹친다) */
@@ -19,19 +15,68 @@ function sameType(category, focus) {
   return lesson ? matchLesson(category)?.id === lesson.id : focus.includes(category) || category.includes(focus);
 }
 
-/**
- * count문제를 고른다: 집중 유형 → 고른 수준 → 안 푼 문제 → 오래전에 푼 문제 순서.
- * seen은 푼 문제 번호(최근에 푼 것이 뒤). 보기는 섞어서 돌려준다.
- */
-export function pickPart5({ count, level, focus = "", seen = [] }) {
+/** 집중 유형 → 고른 수준 → 안 푼 문제 → 오래전에 푼 문제 순서로 count개. seen은 푼 문제 번호(최근에 푼 것이 뒤) */
+function choose(list, { count, level, focus = "", seen = [] }) {
   const last = new Map((Array.isArray(seen) ? seen : []).map((n, i) => [n, i]));
-  const rank = (q) => [sameType(q.category, focus) ? 0 : 1, q.level === level ? 0 : 1, last.has(q.bank) ? last.get(q.bank) : -1];
-  const ranked = shuffle(PART5).map((q) => [rank(q), q]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-  return shuffle(ranked.slice(0, count)).map(([, q]) => {
-    const choices = shuffle(q.choices);
-    return { ...q, choices, answer_index: choices.indexOf(q.choices[q.answer_index]) };
-  });
+  const hasType = (x) => (x.questions || [x]).some((q) => sameType(q.category, focus));
+  const rank = (x) => [hasType(x) ? 0 : 1, x.level === level ? 0 : 1, last.has(x.bank) ? last.get(x.bank) : -1];
+  const ranked = shuffle(list).map((x) => [rank(x), x]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  return shuffle(ranked.slice(0, count)).map(([, x]) => x);
 }
+
+/** 보기를 섞는다. 해석(choices_ko)이 있으면 같은 순서로 따라간다 */
+function mix(q) {
+  const order = shuffle(q.choices.map((_, j) => j));
+  const out = { ...q, choices: order.map((j) => q.choices[j]), answer_index: order.indexOf(q.answer_index) };
+  if (q.choices_ko) out.choices_ko = order.map((j) => q.choices_ko[j]);
+  return out;
+}
+
+/** 세트의 문제마다 세트 번호와 수준을 붙인다 (채점할 때 푼 기록에 남긴다) */
+const mixSet = (s, qs = s.questions) => ({ ...s, questions: qs.map((q) => mix({ ...q, bank: s.bank, level: s.level })) });
+
+export const pickPart5 = (opts) => choose(PART5, opts).map(mix);
+
+/** 지문의 문제 중 count개: 집중 유형을 먼저 넣고, 순서는 원래대로 둔다 */
+function someQuestions(qs, count, focus) {
+  const picked = shuffle(qs).sort((a, b) => sameType(b.category, focus) - sameType(a.category, focus)).slice(0, count);
+  return qs.filter((q) => picked.includes(q));
+}
+
+/** part: 5 · 6 · 7 · lc1~lc4. RC는 { passage, questions }, LC Part 1·2는 { items }, Part 3·4는 { sets } */
+export function pickBank(part, opts) {
+  const { count, focus } = opts;
+  switch (part) {
+    case "5": return { passage: "", questions: pickPart5(opts) };
+    case "6": return mixSet(choose(PART6, { ...opts, count: 1 })[0]);
+    case "7": {
+      const s = choose(PART7, { ...opts, count: 1 })[0];
+      return mixSet(s, someQuestions(s.questions, count, focus));
+    }
+    case "lc1": return { items: choose(LC1, opts).map(mix) };
+    case "lc2": return { items: choose(LC2, opts).map(mix) };
+    case "lc3": return { sets: choose(LC3, opts).map((s) => mixSet(s)) };
+    case "lc4": return { sets: choose(LC4, opts).map((s) => mixSet(s)) };
+  }
+  throw new Error(`문제 은행에 없는 파트: ${part}`);
+}
+
+/** 받아쓰기 문장: 필수 단어의 예문. 오늘의 단어가 들어간 문장 → 고른 수준 순서로 */
+export function pickDictation({ count, level, words = [] }) {
+  const target = { basic: 1, intermediate: 2, advanced: 3 }[level] || 2;
+  const today = new Set(words.map((w) => String(w).toLowerCase()));
+  const rank = (w) => (today.has(w.word.toLowerCase()) ? 0 : 1 + Math.abs(w.level - target));
+  const out = new Map();
+  for (const w of shuffle(ALL_WORDS).sort((a, b) => rank(a) - rank(b))) {
+    if (out.size >= count) break;
+    if (!out.has(w.example_en)) out.set(w.example_en, { en: w.example_en, ko: w.example_ko });
+  }
+  return shuffle([...out.values()]);
+}
+
+const inSets = (list) => list.reduce((n, s) => n + s.questions.length, 0);
+/** 문제 은행의 문제 수 (화면 안내용) */
+export const BANK_SIZE = { rc: PART5.length + inSets(PART6) + inSets(PART7), lc: LC1.length + LC2.length + inSets(LC3) + inSets(LC4) };
 
 /** 방금 푼 문제 번호를 기록 맨 뒤로 옮긴다 */
 export const markSeen = (seen, ids) => [...(Array.isArray(seen) ? seen : []).filter((n) => !ids.includes(n)), ...ids];
