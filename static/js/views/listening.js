@@ -222,7 +222,7 @@ function part1Picker(area, count, opts) {
       <label class="btn" for="p1File">${icon("upload")}내 사진으로 만들기</label>
       <input type="file" id="p1File" accept="image/*" multiple class="hidden">
     </div>
-    <p class="hint small">샘플 사진은 무료 사진 서비스(picsum.photos)에서 무작위로 가져와요. 내 사진은 문제를 만들 때만 Gemini로 보내고 저장하지 않아요. 얼굴·개인 정보가 보이는 사진은 피하세요.</p>
+    <p class="hint small">샘플 사진은 무료 사진 서비스(picsum.photos)에서 무작위로 가져와요. 내 사진은 문제를 만들 때만 연결한 AI로 보내고 저장하지 않아요. 얼굴·개인 정보가 보이는 사진은 피하세요.</p>
   </div>`;
   $("#p1Sample", area).onclick = () => generateLC(area, "lc1", count, { ...opts, photos: Array.from({ length: count }, () => ({ sample: true })) });
   $("#p1File", area).onchange = (e) => {

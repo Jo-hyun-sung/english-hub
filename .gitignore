@@ -13,3 +13,4 @@ wheels/
 .pytest_cache/
 node_modules/
 *.backup.json
+evals/results/

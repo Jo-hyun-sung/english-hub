@@ -2,7 +2,6 @@
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from google.genai import types
 
 from app import llm, prompts
 from app.schemas import ChatRequest, ChatReview, ChatReviewRequest, Correction, CorrectRequest
@@ -16,12 +15,9 @@ async def chat(req: ChatRequest):
     if req.target_words:
         system += prompts.CHAT_TARGET_WORDS.format(words=", ".join(req.target_words[:10]))
     # 대화는 AI의 첫 대사로 시작하므로 맨 앞에 시작 요청을 붙인다
-    contents = [types.Content(role="user", parts=[types.Part(text="(Start the conversation with your first line.)")])]
-    contents += [
-        types.Content(role="model" if m.role == "assistant" else "user", parts=[types.Part(text=m.content)])
-        for m in req.messages
-    ]
-    return StreamingResponse(llm.stream_text(system, contents), media_type="text/plain; charset=utf-8")
+    messages = [{"role": "user", "content": "(Start the conversation with your first line.)"}]
+    messages += [m.model_dump() for m in req.messages if m.content.strip()]
+    return StreamingResponse(llm.stream_text(system, messages), media_type="text/plain; charset=utf-8")
 
 
 @router.post("/correct", response_model=Correction)

@@ -205,6 +205,7 @@
 .q.is-ok .q-no { background: var(--good-soft); color: var(--good); }
 .q.is-bad .q-no { background: var(--bad-soft); color: var(--bad); }
 .q-text { flex: 1; font-weight: 600; white-space: pre-wrap; padding-top: 2px; line-height: 1.6; }
+.blank { white-space: nowrap; }
 .q-text.big { font-size: 18px; margin: 22px 0 18px; text-align: center; }
 .choices { display: flex; flex-direction: column; gap: 6px; padding-left: 40px; }
 .choices-row { flex-direction: row; }
@@ -738,6 +739,11 @@ mark { background: linear-gradient(transparent 55%, color-mix(in srgb, var(--acc
 .ai-good { background: var(--good-soft); } .ai-good > .i { color: var(--good); }
 .ai-warn { background: var(--warn-soft); } .ai-warn > .i { color: var(--warn); }
 .ai-bad { background: var(--bad-soft); } .ai-bad > .i { color: var(--bad); }
+#aiPick { margin-bottom: 12px; }
+.key-saved { display: grid; gap: 12px; }
+.key-saved .field { max-width: 340px; }
+.key-on { display: inline-flex; align-items: center; gap: 4px; }
+.key-on .i { width: 16px; height: 16px; }
 .key-guide { margin-bottom: 12px; }
 .key-guide summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 650; color: var(--accent-text); }
 .key-guide summary .i { width: 16px; height: 16px; }

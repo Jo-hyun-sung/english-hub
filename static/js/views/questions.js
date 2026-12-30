@@ -1,6 +1,6 @@
 // 토익 문제 공통: 보기 그리기 · 채점 표시 · 기록 · 🚩 신고
 import { db, save, today, logActivity, emit } from "../core/store.js";
-import { $, $$, esc, icon, ABCD } from "../core/dom.js";
+import { $, $$, esc, escQ, icon, ABCD } from "../core/dom.js";
 import { addMistakeWord } from "../core/srs.js";
 import { toast, busy } from "../core/ui.js";
 import { api } from "../core/api.js";
@@ -19,7 +19,7 @@ export const choicesHtml = (name, choices, { textless = false } = {}) =>
 
 export const questionHtml = (no, q, name, { tag = q.category, textless = false, title = q.question } = {}) => `
   <div class="q">
-    <div class="q-head"><span class="q-no">${no}</span><div class="q-text">${esc(title)}</div>${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div>
+    <div class="q-head"><span class="q-no">${no}</span><div class="q-text">${escQ(title)}</div>${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div>
     ${choicesHtml(name, q.choices, { textless })}
     <div class="explain hidden"></div>
   </div>`;

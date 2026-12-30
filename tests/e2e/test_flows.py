@@ -478,3 +478,103 @@ def test_public_site_does_not_mention_local_server(page):
     expect(page.locator("#aiBanner")).to_contain_text("1분쯤")
     expect(page.locator("#aiConnect")).to_contain_text("1분쯤")
     assert "start.bat" not in page.locator("body").inner_text()
+
+
+NO_KEY = '{"ok": true, "ai_ready": false, "user_key": true, "providers": %s}'
+PROVIDERS = [{"id": "gemini", "label": "Gemini", "models": []},
+             {"id": "claude", "label": "Claude", "models": [{"id": "claude-opus-5-6", "label": "Opus 5.6"}, {"id": "claude-haiku-5-5", "label": "Haiku 5.5"}]},
+             {"id": "openai", "label": "ChatGPT", "models": [{"id": "gpt-6.2-sol", "label": "Sol"}]}]
+
+
+def without_server_key(page):
+    """공개 사이트처럼 서버 키가 없는 상태"""
+    page.route("**/api/health", lambda r: r.fulfill(content_type="application/json", body=NO_KEY % json.dumps(PROVIDERS)))
+
+
+def test_part5_bank_works_without_a_key(page, fake_ai):
+    """키가 없어도 홈에서 바로 Part 5를 풀고, 채점·오답 노트·단어 저장까지 된다. AI는 부르지 않는다"""
+    without_server_key(page)
+    before = len(fake_ai.calls)
+    open_app(page, "#/home", RETURNING)
+    page.click("text=Part 5 단문 빈칸")
+    expect(page.locator(".qset .q").first).to_be_visible()
+    expect(page.locator(".qset-head")).to_contain_text("문제 은행")
+    n = page.locator(".qset .q").count()
+    for q in page.locator(".qset .q").all():
+        q.locator(".choice").first.click()
+    page.click(".qset .submit")
+    expect(page.locator(".score-line")).to_contain_text(f"{n}문제 중")
+    data = page.evaluate("JSON.parse(localStorage.getItem('englishHub.v1'))")
+    assert data["toeic"]["total"] == n and len(data["bankSeen"]) == n
+    assert len(data["wrong"]) == n - data["toeic"]["correct"]
+    first = page.locator(".qset .q-text").all_inner_texts()
+    page.click(".qset-foot >> text=새 문제")
+    expect(page.locator(".qset .submit")).to_be_visible()
+    assert not set(first) & set(page.locator(".qset .q-text").all_inner_texts())  # 푼 문제는 바로 다시 나오지 않는다
+    assert len(fake_ai.calls) == before
+
+
+@pytest.mark.parametrize("page", [{"width": 320, "height": 700}], indirect=True)
+def test_blank_does_not_break_across_lines(page):
+    """휴대폰에서도 빈칸(-------)이 줄 끝에서 둘로 쪼개지지 않는다"""
+    without_server_key(page)
+    open_app(page, "#/toeic/practice", RETURNING)
+    page.click('#pCount [data-v="10"]')
+    page.click("#pGen")
+    expect(page.locator(".qset .blank")).to_have_count(10)
+    assert page.evaluate("[...document.querySelectorAll('.qset .blank')].every((b) => b.getClientRects().length === 1)")
+
+
+def test_boss_uses_the_bank_without_a_key(page, fake_ai):
+    without_server_key(page)
+    before = len(fake_ai.calls)
+    open_app(page, "#/toeic/practice", RETURNING)
+    page.click("#bossStart")
+    expect(page.locator(".boss-head")).to_contain_text("1 / 8번째")
+    page.locator(".answer").first.click()
+    expect(page.locator("#bossExplain .explain")).to_contain_text("정답")
+    assert len(fake_ai.calls) == before
+
+
+def test_bank_can_be_chosen_with_ai_connected(page, fake_ai):
+    open_app(page, "#/toeic/practice", RETURNING)
+    page.click('[data-part="5"]')
+    page.click('#pSource [data-v="bank"]')
+    before = len(fake_ai.calls)
+    page.click("#pGen")
+    expect(page.locator(".qset-head")).to_contain_text("문제 은행")
+    page.click('[data-part="7"]')
+    expect(page.locator("#sourceField")).to_be_hidden()  # 문제 은행은 Part 5에만 있다
+    assert len(fake_ai.calls) == before
+
+
+def test_connect_several_ais_and_switch(page):
+    """Gemini · Claude 키를 넣고 골라 쓴다. 요청에는 고른 회사의 키와 모델만 실린다"""
+    gemini, claude = "AIza" + "g" * 35, "sk-ant-api03-" + "c" * 90
+    without_server_key(page)
+    sent = []
+    page.route("**/api/key-check", lambda r: (sent.append(r.request.headers), r.fulfill(content_type="application/json", body='{"ok": true}')))
+    open_app(page, "#/settings", RETURNING)
+    expect(page.locator(".ai-state")).to_contain_text("연결되지 않았어요")
+    page.fill("#keyInput", gemini)
+    page.click("#keySave")
+    expect(page.locator(".ai-state")).to_contain_text("Gemini로 연결됨")
+    page.click('#aiPick [data-v="claude"]')
+    page.fill("#keyInput", gemini)
+    page.click("#keySave")  # Claude 칸에 다른 모양의 키: 보내지 않고 막는다
+    expect(page.locator(".toast").last).to_contain_text("Claude 키 모양이 아니에요")
+    assert len(sent) == 1
+    page.fill("#keyInput", claude)
+    page.click("#keySave")
+    expect(page.locator(".ai-state")).to_contain_text("Claude로 연결됨")
+    page.select_option("#aiModel", "claude-haiku-5-5")
+    with page.expect_request("**/api/toeic") as req:
+        page.evaluate("async () => (await import('/static/js/core/api.js')).api('/api/toeic', { part: '5', count: 3, level: 'basic' })")
+    h = req.value.headers
+    assert h["x-ai-key"] == claude and h["x-ai-model"] == "claude-haiku-5-5" and gemini not in json.dumps(h)
+    page.click('#aiPick [data-v="gemini"]')
+    page.click("#aiUse")
+    expect(page.locator(".ai-state")).to_contain_text("Gemini로 연결됨")
+    assert claude not in page.evaluate("localStorage.getItem('englishHub.v1')")  # 백업에 들어가는 기록에는 키가 없다
+    page.click("#keyClear")
+    expect(page.locator(".ai-state")).to_contain_text("Claude로 연결됨")  # 남은 키로 이어서 쓴다

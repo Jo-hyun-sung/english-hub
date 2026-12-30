@@ -7,6 +7,9 @@ export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 
+/** 문제 문장: 빈칸(-------)이 줄 끝에서 쪼개지지 않게 묶는다 */
+export const escQ = (s) => esc(s).replace(/-{3,}/g, '<span class="blank">$&</span>');
+
 export const icon = (name, cls = "") =>
   `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 

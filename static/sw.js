@@ -1,7 +1,7 @@
 // English Hub 서비스 워커
 // - 화면 파일(HTML·CSS·JS·아이콘)은 "네트워크 우선, 실패하면 캐시"로 내보내 항상 최신을 쓰되 오프라인에서도 열리게 한다.
 // - /api 요청은 AI 응답이라 절대 캐시하지 않는다.
-const CACHE = "english-hub-v3.5";
+const CACHE = "english-hub-v3.6";
 const SHELL = ["/", "/static/css/app.css", "/static/css/views.css", "/static/js/main.js", "/manifest.webmanifest", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

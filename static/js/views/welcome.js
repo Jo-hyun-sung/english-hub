@@ -64,7 +64,7 @@ function welcome(el) {
     <ul class="wz-points">
       <li>${icon("type")}<div><b>문법 레슨 18개</b><span>영어를 잘 몰라도 1번부터 차근차근</span></div></li>
       <li>${icon("layers")}<div><b>토익 필수 단어 240개 + 간격 반복 복습</b><span>잊어버릴 때쯤 다시 물어봐요</span></div></li>
-      <li>${icon("sparkles")}<div><b>AI 문제 · 회화 · 첨삭</b><span>무료 Gemini 키로 열려요</span></div></li>
+      <li>${icon("sparkles")}<div><b>AI 문제 · 회화 · 첨삭</b><span>무료 Gemini 키로 열려요 (Claude · ChatGPT 키도 돼요)</span></div></li>
     </ul>
     <p class="hint small">설정은 1분이면 끝나요. 기록은 이 브라우저에만 저장돼요.</p>
     <div class="wz-nav center"><button class="primary lg" id="wzStart">${icon("play")}시작하기</button></div>
@@ -119,7 +119,7 @@ function level(el) {
 
 async function ai(el) {
   el.innerHTML = `<p class="eyebrow">4 / 4</p><h2>AI 기능 연결</h2>
-    <p class="hint">문제 만들기, AI 회화, 영작 첨삭은 Google의 무료 Gemini 키로 동작해요. 지금 안 해도 괜찮아요.</p>
+    <p class="hint">문제 만들기, AI 회화, 영작 첨삭은 AI 키로 동작해요. 처음이라면 무료인 Gemini를 추천해요. 지금 안 해도 괜찮아요.</p>
     <div id="wzAi"></div>${nav("다음", {})}`;
   const label = (st) => { const b = $('[data-wz="next"]', el); if (b) b.innerHTML = `${st.ready ? "다음" : "키 없이 시작"}${icon("chevron")}`; };
   wire(el, next);

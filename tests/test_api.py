@@ -13,7 +13,7 @@ def test_index_and_health(client, monkeypatch):
     assert client.get("/").status_code == 200
     monkeypatch.setenv("GEMINI_API_KEY", "x")
     body = client.get("/api/health").json()
-    assert body["ok"] and body["ai_ready"] and body["models"]
+    assert body["ok"] and body["ai_ready"] and body["providers"]
 
 
 def test_browser_checks_for_changed_files(client):
@@ -106,7 +106,7 @@ def test_gemini_errors_become_korean_messages():
     assert llm.to_http(e).status_code == 429
     e = errors.APIError(503, {"error": {"message": "overloaded", "status": "UNAVAILABLE"}})
     assert llm.to_http(e).status_code == 503
-    assert llm._retryable(e)
+    assert llm.PROVIDERS["gemini"].retryable(e)
 
 
 def _review(**kw):

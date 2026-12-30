@@ -1,4 +1,4 @@
-"""English Hub - AI 영어 학습 웹 앱 (FastAPI + Google Gemini)
+"""English Hub - AI 영어 학습 웹 앱 (FastAPI + Gemini · Claude · ChatGPT)
 
 실행: uv run uvicorn app.main:app --reload
 """
@@ -14,14 +14,14 @@ from app.routers import coach, conversation, reading, toeic, vocabulary
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="English Hub", version="3.5.0",
+app = FastAPI(title="English Hub", version="3.6.0",
               description="토익 · 회화 · 영문 해석 · 단어를 AI로 공부하는 웹 앱")
 for r in (conversation.router, reading.router, toeic.router, vocabulary.router, coach.router):
     app.include_router(r)
 
 
 class UserKeyMiddleware:
-    """X-Gemini-Key 헤더를 이 요청 동안만 llm.user_key에 넣는다.
+    """X-AI-Key · X-AI-Model 헤더를 이 요청 동안만 llm.user_key · user_model에 넣는다. (X-Gemini-Key는 예전 화면이 보내는 이름)
     순수 ASGI 미들웨어라서 스트리밍 응답이 끝날 때까지 값이 유지된다. 키는 저장·기록하지 않는다."""
 
     def __init__(self, app):
@@ -30,15 +30,18 @@ class UserKeyMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        raw = dict(scope.get("headers") or []).get(b"x-gemini-key", b"").decode("latin-1").strip()
+        headers = dict(scope.get("headers") or [])
+        raw = (headers.get(b"x-ai-key") or headers.get(b"x-gemini-key", b"")).decode("latin-1").strip()
         if raw and not llm.valid_key_format(raw):
-            resp = JSONResponse({"detail": "Gemini 키 모양이 올바르지 않아요. Google AI Studio에서 복사한 키 전체를 그대로 붙여 넣어 주세요."}, 400)
+            resp = JSONResponse({"detail": "키 모양이 올바르지 않아요. 복사한 키 전체를 그대로 붙여 넣어 주세요."}, 400)
             return await resp(scope, receive, send)
-        token = llm.user_key.set(raw)
+        key = llm.user_key.set(raw)
+        model = llm.user_model.set(headers.get(b"x-ai-model", b"").decode("latin-1").strip())
         try:
             await self.app(scope, receive, send)
         finally:
-            llm.user_key.reset(token)
+            llm.user_key.reset(key)
+            llm.user_model.reset(model)
 
 
 app.add_middleware(UserKeyMiddleware)
@@ -47,7 +50,9 @@ app.add_middleware(UserKeyMiddleware)
 @app.get("/api/health")
 async def health():
     """프론트엔드가 시작할 때 AI를 쓸 수 있는지 확인한다. ai_ready = 서버 키로 바로 쓸 수 있음"""
-    return {"ok": True, "ai_ready": llm.has_key(), "user_key": True, "models": llm.MODELS}
+    return {"ok": True, "ai_ready": llm.has_key(), "user_key": True,
+            "providers": [{"id": p.id, "label": p.label, "models": [{"id": i, "label": t} for i, t in p.models]}
+                          for p in llm.PROVIDERS.values()]}
 
 
 @app.post("/api/key-check")

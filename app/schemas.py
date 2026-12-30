@@ -1,4 +1,4 @@
-"""요청·응답 스키마. 응답 스키마는 Gemini structured output의 형식 정의로도 쓰인다."""
+"""요청·응답 스키마. 응답 스키마는 AI structured output의 형식 정의로도 쓰인다."""
 
 from typing import Literal
 

@@ -1,13 +1,8 @@
 // 서버 API 호출
-//
-// 🔑 내 Gemini 키: 사용자가 설정에 넣은 키는 학습 기록(englishHub.v1)과 따로, 이 브라우저에만 저장한다.
-//    (백업 파일에 섞여 나가지 않게) 요청마다 X-Gemini-Key 헤더로 보내고, 서버는 저장하지 않는다.
-const KEY_STORE = "englishHub.geminiKey";
-export const userKey = () => { try { return localStorage.getItem(KEY_STORE) || ""; } catch { return ""; } };
-export const looksLikeKey = (k) => /^[A-Za-z0-9._\-]{20,200}$/.test(k);
-export function setUserKey(k) { localStorage.setItem(KEY_STORE, k.trim()); status = null; }
-export function clearUserKey() { localStorage.removeItem(KEY_STORE); status = null; }
-const headers = () => ({ "Content-Type": "application/json", ...(userKey() ? { "X-Gemini-Key": userKey() } : {}) });
+// 🔑 내 AI 키는 aikeys.js가 이 브라우저에만 보관하고, 요청마다 X-AI-Key 헤더로 보낸다. 서버는 저장하지 않는다.
+import { activeAi, aiHeaders, headersForKey } from "./aikeys.js";
+
+const headers = (ai = aiHeaders()) => ({ "Content-Type": "application/json", ...ai });
 
 /** 사이트 주소(https)로 열었는지. 아니면 내 컴퓨터에서 start.bat으로 켠 서버다 */
 export const hosted = () => location.protocol === "https:";
@@ -63,15 +58,15 @@ export async function health() {
 }
 
 /**
- * AI를 쓸 수 있는지: { server: 서버 연결, serverKey: 서버에 키가 있음, mine: 내 키가 있음, ready }
- * 한 번 확인한 결과는 키를 바꾸기 전까지 다시 쓴다.
+ * AI를 쓸 수 있는지: { server: 서버 연결, serverKey: 서버에 키가 있음, mine: 내 키로 쓰는 회사(없으면 ""), ready, providers: 고를 수 있는 모델 }
+ * 한 번 확인한 결과를 다시 쓴다. 키를 바꾼 뒤에는 refresh로 부른다.
  */
 let status = null;
 export async function aiStatus(refresh = false) {
   if (!status || refresh) {
     const h = await health();
-    const mine = !!userKey();
-    status = { server: !!h.ok, serverKey: !!h.ai_ready, mine, ready: !!h.ok && (h.ai_ready || mine) };
+    const mine = activeAi();
+    status = { server: !!h.ok, serverKey: !!h.ai_ready, mine, ready: !!h.ok && (!!h.ai_ready || !!mine), providers: h.providers || [] };
   }
   return status;
 }
@@ -80,7 +75,7 @@ export async function aiStatus(refresh = false) {
 export async function checkKey(key) {
   let res;
   try {
-    res = await fetch("/api/key-check", { method: "POST", headers: { "Content-Type": "application/json", "X-Gemini-Key": key.trim() }, body: "{}" });
+    res = await fetch("/api/key-check", { method: "POST", headers: headers(headersForKey(key)), body: "{}" });
   } catch { throw new Error("서버에 연결할 수 없어요."); }
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();

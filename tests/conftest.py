@@ -1,4 +1,4 @@
-"""테스트는 실제 Gemini를 부르지 않는다. llm.ask_json / llm.stream_text를 가짜로 바꿔 끼운다."""
+"""테스트는 실제 AI를 부르지 않는다. llm.ask_json / llm.stream_text를 가짜로 바꿔 끼운다."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,7 +29,7 @@ class FakeLLM:
             raise reply
         return schema.model_validate(reply)
 
-    async def stream_text(self, system, contents):
+    async def stream_text(self, system, messages):
         self.calls.append(("stream", system))
         for part in ["Hi! ", "What can I ", "get you?"]:
             yield part

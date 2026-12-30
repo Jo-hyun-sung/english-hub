@@ -1,4 +1,4 @@
-"""e2e 테스트용 가짜 AI. 실제 Gemini 대신 스키마 이름별로 정해 둔 응답을 돌려준다.
+"""e2e 테스트용 가짜 AI. 실제 AI 대신 스키마 이름별로 정해 둔 응답을 돌려준다.
 
 CI에는 API 키가 없고, 있어도 테스트마다 사용량을 쓰거나 응답이 달라지면 안 되므로 항상 같은 답을 준다.
 """
@@ -60,7 +60,7 @@ class FakeAI:
             raise AssertionError(f"e2e 가짜 AI에 {schema.__name__} 응답이 없어요")
         return schema.model_validate(deepcopy(REPLIES[schema.__name__]))
 
-    async def stream_text(self, system, contents):
+    async def stream_text(self, system, messages):
         self.calls.append("stream")
         for part in ["Hi! ", "What would you ", "like to order?"]:
             yield part
