@@ -28,7 +28,7 @@
 
 - **👋 처음 쓰는 사람도 바로**: 첫 방문 때 1분 안내(닉네임 → 목표 → 수준·하루 단어 수 → AI 연결)를 거치면 목표에 맞춘 '시작 가이드' 3단계가 홈에 생겨요. 설정에서 다시 볼 수 있어요.
 - **🔑 AI 키 없이도 쓸 수 있음**: 토익 문제 은행(전 파트), 보스전, 레벨 테스트와 모의고사, 받아쓰기, 문법 레슨 18개, 토익 필수 단어 240개(12개 주제), 단어 복습은 AI 없이 동작해요. 키가 없으면 홈의 '오늘의 학습'은 회화 대신 문법 레슨이 들어간 코스로 바뀌어요.
-  - **문제 은행**: RC 262문제(Part 5 100 · Part 6 18지문 · Part 7 18지문), LC 159문제(Part 1 15 · Part 2 36 · Part 3 18세트 · Part 4 18세트). 직접 쓴 고정 문제이고, 고른 난이도의 안 푼 문제부터 나와요. AI를 연결했을 때도 골라 풀 수 있어요.
+  - **문제 은행**: RC 262문제(Part 5 100 · Part 6 18지문 · Part 7 18지문), LC 210문제(Part 1 30 · Part 2 72 · Part 3 18세트 · Part 4 18세트). 직접 쓴 고정 문제이고, 고른 난이도의 안 푼 문제부터 나와요. AI를 연결했을 때도 골라 풀 수 있어요.
 - **원하는 AI 연결**: 설정 → AI 연결에서 Gemini(무료) · Claude · ChatGPT 키를 넣을 수 있어요. 여러 개를 넣어 두고 골라 쓰고, Claude와 ChatGPT는 모델도 고를 수 있어요. 키는 그 브라우저에만 저장되고(백업 파일에도 안 들어감) 요청 헤더로만 서버에 전달돼요. 저장 전에 생성 사용량이 들지 않는 호출로 키를 확인해요.
 - **홈 · 오늘의 학습**: 닉네임 인사, 5단계 코스, 다음에 할 일 버튼 하나, 단계별 XP, 목표 점수 D-day, 주간 공부 시간
 - **🧭 AI 주간 플랜**: 약한 유형·RC/LC 정답률·공부 시간·발음 기록을 분석해 7일 계획을 짜요. 홈에서 오늘 할 일을 체크하고 [시작]으로 바로 해당 연습으로 이동해요.
@@ -199,7 +199,7 @@ uv run pytest -m e2e
 
 ## 사진 출처
 
-문제 은행 Part 1의 사진(`static/img/part1`)은 [Unsplash](https://unsplash.com/license) 사진입니다: Alejandro Escamilla(5, 7, 22), Alexander Shustov(76), May Pamintuan(77), Gozha Net(85), Jennifer Trovato(91), Charlie Foster(129), Dietmar Becker(133), Florian Klauer(146), Linh Nguyen(163, 164), Danka & Peter(177), Galymzhan Abdugalimov(180), Diogo Tavares(203).
+문제 은행 Part 1의 사진(`static/img/part1`)은 [Unsplash](https://unsplash.com/license) 사진입니다: Alejandro Escamilla(5, 7, 22), Alexander Shustov(76), May Pamintuan(77), Gozha Net(85), Jennifer Trovato(91), Charlie Foster(129), Dietmar Becker(133), Florian Klauer(146), Linh Nguyen(163, 164), Danka & Peter(177), Galymzhan Abdugalimov(180), Diogo Tavares(203), Luke Chesser(42), Tony Naccarato(58), Craig Garner(201), Kristian Karlsson(319), Steven Lewis(342), Caleb George(349), José Martín(364), Rayi Christian Wicaksono(366), James Tarbotton(367), Andrew Ruiz(376), Charles Forerunner(378), Jake Hills(389), Dogancan Ozturan(395), Ariana Prestes(409), POR7O(419).
 
 ## 라이선스
 
