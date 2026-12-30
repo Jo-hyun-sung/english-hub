@@ -59,19 +59,29 @@ async def key_check():
     return {"ok": True}
 
 
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+NO_CACHE = {"Cache-Control": "no-cache"}  # 저장은 하되 쓰기 전에 바뀌었는지 확인한다. 없으면 브라우저가 며칠씩 옛 파일을 쓸 수 있다
+
+
+class AppFiles(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        res = super().file_response(*args, **kwargs)
+        res.headers.update(NO_CACHE)
+        return res
+
+
+app.mount("/static", AppFiles(directory=STATIC), name="static")
 
 
 @app.get("/", include_in_schema=False)
 async def index():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers=NO_CACHE)
 
 
 # PWA: 서비스 워커는 사이트 전체(/)를 다루도록 루트 경로에서 내보낸다
 @app.get("/sw.js", include_in_schema=False)
 async def service_worker():
     return FileResponse(STATIC / "sw.js", media_type="text/javascript",
-                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+                        headers={**NO_CACHE, "Service-Worker-Allowed": "/"})
 
 
 @app.get("/manifest.webmanifest", include_in_schema=False)

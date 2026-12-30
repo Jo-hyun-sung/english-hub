@@ -5,7 +5,9 @@ const CACHE = "english-hub-v3.5";
 const SHELL = ["/", "/static/css/app.css", "/static/css/views.css", "/static/js/main.js", "/manifest.webmanifest", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // reload: 브라우저 캐시에 남은 옛 파일을 담지 않고 서버에서 새로 받는다. 브라우저 캐시도 함께 새 파일로 바뀐다
+  const fresh = SHELL.map((u) => new Request(u, { cache: "reload" }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -31,7 +33,8 @@ self.addEventListener("fetch", (e) => {
       if (hit) return hit;
     }
     try {
-      const res = await fetch(e.request);
+      // no-cache: 브라우저 캐시에 남은 옛 파일을 그냥 쓰지 않고, 바뀌었는지 서버에 확인한다
+      const res = await fetch(e.request, sameOrigin ? { cache: "no-cache" } : {});
       if (res.ok && (sameOrigin || res.type === "cors")) cache.put(e.request, res.clone());
       return res;
     } catch {

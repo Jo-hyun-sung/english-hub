@@ -3,8 +3,11 @@
 import json
 import re
 from datetime import date
+from mimetypes import guess_type
+from pathlib import Path
 
 import pytest
+from fastapi import Response
 from playwright.sync_api import expect
 
 from .conftest import open_app
@@ -44,9 +47,9 @@ def test_builtin_daily_words_without_ai(page, fake_ai):
     page.click("#dGet")
     while page.locator("#dNext").count():
         page.click("#dNext")
-    # 퀴즈: 다음 문제가 뜰 때까지 기다렸다가 누른다 (틀리면 다시 나오므로 횟수 대신 시간으로 제한)
+    # 퀴즈: 다음 문제가 뜰 때까지 기다렸다가 누른다 (틀리면 다시 나오므로 횟수를 넉넉히 준다)
     page.wait_for_selector(".answer:not([disabled])")
-    for _ in range(60):
+    for _ in range(400):
         page.wait_for_selector(".done-head, #qNext, .answer:not([disabled])")
         if page.locator(".done-head").count():
             break
@@ -371,6 +374,43 @@ def test_tampered_backup_cannot_run_from_open_screen(page):
     other.click("#wrongClear")
     expect(other.locator("#dlgOk")).to_be_visible()
     assert marks(other) == []
+
+
+@pytest.fixture()
+def changed(monkeypatch):
+    """캐시 규칙 없이 옛 파일을 보내는 서버. 돌려준 목록에 내용을 더하면 그 뒤로는 바뀐 파일을 보낸다"""
+    added = []
+
+    def without_cache_rule(self, path, *args):  # 오래된 파일을 캐시 규칙 없이 받으면, 브라우저는 한동안 묻지 않고 그대로 쓴다
+        return Response(Path(path).read_bytes() + b"".join(added), media_type=guess_type(path)[0],
+                        headers={"Last-Modified": "Mon, 01 Jan 2024 00:00:00 GMT"})
+
+    monkeypatch.setattr("app.main.AppFiles.file_response", without_cache_rule)
+    return added
+
+
+def test_new_service_worker_skips_browser_cache(browser, base_url, changed):
+    """서비스 워커를 설치할 때 담아 두는 기본 파일도 브라우저 캐시의 옛 파일이 아니라 새 파일이어야 한다"""
+    with browser.new_context() as ctx:
+        pg = ctx.new_page()
+        pg.goto(base_url + "/api/health")  # 서비스 워커가 없는 화면에서 옛 파일을 브라우저 캐시에 남긴다
+        pg.evaluate("fetch('/static/js/main.js').then((r) => r.text())")
+        changed.append(b"// changed")
+        pg.goto(base_url)
+        pg.wait_for_function("navigator.serviceWorker.controller")
+        assert pg.evaluate("caches.match('/static/js/main.js').then((r) => r.text())").endswith("// changed")
+
+
+def test_changed_files_replace_browser_cache(browser, base_url, changed):
+    """앱을 고치면, 브라우저 캐시에 옛 파일이 남아 있어도 서비스 워커가 새 파일을 받아 온다"""
+    with browser.new_context() as ctx:
+        pg = ctx.new_page()
+        pg.goto(base_url)
+        pg.wait_for_function("navigator.serviceWorker.controller")
+        load = "fetch('/static/js/main.js').then((r) => r.text())"
+        pg.evaluate(load)
+        changed.append(b"// changed")
+        assert pg.evaluate(load).endswith("// changed")
 
 
 def test_save_failure_is_visible(page):

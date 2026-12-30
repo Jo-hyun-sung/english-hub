@@ -16,6 +16,14 @@ def test_index_and_health(client, monkeypatch):
     assert body["ok"] and body["ai_ready"] and body["models"]
 
 
+def test_browser_checks_for_changed_files(client):
+    """앱을 고치면 바로 적용되게, 브라우저가 파일을 쓰기 전에 매번 바뀌었는지 묻는다 (그대로면 304)"""
+    for path in ("/", "/static/js/main.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
+    etag = client.get("/static/js/main.js").headers["etag"]
+    assert client.get("/static/js/main.js", headers={"If-None-Match": etag}).status_code == 304
+
+
 def test_health_without_key(client, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
