@@ -6,6 +6,7 @@ import { $, $$, esc, icon } from "../core/dom.js";
 import { register } from "../core/router.js";
 import { pageHead, segmented, toast, confirmDialog, applyTheme } from "../core/ui.js";
 import { speakLines, VOICES, canListen, micAllowed } from "../core/speech.js";
+import { hosted } from "../core/api.js";
 import { renderAiConnect } from "./aiconnect.js";
 import { clearSession } from "./exam.js";
 import { restartWelcome } from "./welcome.js";
@@ -105,7 +106,7 @@ function render() {
         <div class="set-row"><div><b>공부 안 한 날 알려 주기</b><p class="hint">정한 시간이 지나도 오늘 공부 기록이 없으면 하루 한 번 알려요</p></div>
           <label class="switch"><input type="checkbox" id="setRemind" ${s.remind?.on ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>알림 시간</b></div><input type="time" id="setRemindTime" value="${esc(s.remind?.time || "20:00")}"></div>
-        <p class="hint small">브라우저 한계: 앱이나 탭이 열려 있으면(최소화 포함) 정확히 알려 드려요. 창을 닫은 상태에서는 <b>설치한 앱</b>(Chrome·Edge)에서만, 브라우저가 정한 간격으로 가끔 확인해요. 서버(start.bat)가 꺼져 있어도 알림은 와요.</p>`
+        <p class="hint small">브라우저 한계: 앱이나 탭이 열려 있으면(최소화 포함) 정확히 알려 드려요. 창을 닫은 상태에서는 <b>설치한 앱</b>(Chrome·Edge)에서만, 브라우저가 정한 간격으로 가끔 확인해요. 서버${hosted() ? "" : "(start.bat)"}가 꺼져 있어도 알림은 와요.</p>`
         : `<p class="hint">이 브라우저나 주소에서는 알림을 쓸 수 없어요. Chrome·Edge에서 <b>localhost</b> 또는 https 주소로 열어 주세요.</p>`}
       </section>
 
@@ -132,14 +133,15 @@ function render() {
       </section>
 
       <section class="card">
-        <details class="howto" ${lan ? "open" : ""}>
+        <details class="howto" ${lan && !hosted() ? "open" : ""}>
           <summary><h3>${icon("phone")}휴대폰에서 쓰기</h3>${icon("chevron", "chev")}</summary>
-          <ol>
+          ${hosted() ? `<p>휴대폰 브라우저에서 <b>${esc(location.origin)}</b>을 열면 돼요. 홈 화면에 추가하면 앱처럼 쓸 수 있어요.</p>
+          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용).</p>` : `<ol>
             <li>휴대폰과 컴퓨터를 <b>같은 와이파이</b>에 연결해요.</li>
             <li>컴퓨터에서 <code>start_mobile.bat</code>을 실행해요. 처음에 Windows 방화벽 창이 뜨면 <b>개인 네트워크 허용</b>을 눌러요.</li>
             <li>검은 창에 나오는 주소(예: <code>http://192.168.0.5:8765</code>)를 휴대폰 브라우저에 입력해요.</li>
           </ol>
-          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용). 휴대폰에서는 보안 정책 때문에 음성 입력이 막힐 수 있어요. 같은 와이파이의 다른 사람도 접속할 수 있으니 공용 와이파이에서는 쓰지 마세요.</p>
+          <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용). 휴대폰에서는 보안 정책 때문에 음성 입력이 막힐 수 있어요. 같은 와이파이의 다른 사람도 접속할 수 있으니 공용 와이파이에서는 쓰지 마세요.</p>`}
         </details>
       </section>
       <p class="hint center small">English Hub v3 · FastAPI + Google Gemini · 기록은 이 브라우저에만 저장돼요</p>

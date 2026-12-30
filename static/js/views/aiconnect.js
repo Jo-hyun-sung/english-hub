@@ -1,7 +1,7 @@
 // 🔑 AI 연결: 서버 키 상태를 보여 주고, 없으면 사용자가 자기 무료 Gemini 키를 넣게 한다.
 // 설정 화면과 첫 방문 안내에서 함께 쓴다.
 import { $, esc, icon } from "../core/dom.js";
-import { aiStatus, checkKey, setUserKey, clearUserKey, userKey, looksLikeKey } from "../core/api.js";
+import { serverHelp, aiStatus, checkKey, setUserKey, clearUserKey, userKey, looksLikeKey } from "../core/api.js";
 import { toast, busy } from "../core/ui.js";
 import { emit } from "../core/store.js";
 
@@ -23,7 +23,7 @@ export async function renderAiConnect(el, { onChange, compact = false } = {}) {
   el.innerHTML = `<div class="hint">확인 중…</div>`;
   const st = await aiStatus(true);
   const mine = userKey();
-  const state = !st.server ? ["bad", "alert", "서버에 연결할 수 없어요", "start.bat으로 서버를 켰는지 확인해 주세요."]
+  const state = !st.server ? ["bad", "alert", "서버에 연결할 수 없어요", serverHelp()]
     : st.mine ? ["good", "check", "내 키로 연결됨", `키 ${esc(mine.slice(0, 6))}…${esc(mine.slice(-4))} · 이 브라우저에만 저장됨`]
     : st.serverKey ? ["good", "check", "AI 연결됨", "이 컴퓨터의 서버 키를 쓰고 있어요. 다른 사람과 같이 쓴다면 각자 키를 넣는 걸 추천해요."]
     : ["warn", "alert", "AI가 연결되지 않았어요", "지금도 문법 레슨 · 토익 필수 단어 · 단어 복습은 쓸 수 있어요. 무료 키를 넣으면 문제 생성 · 회화 · 첨삭 같은 AI 기능이 열려요."];

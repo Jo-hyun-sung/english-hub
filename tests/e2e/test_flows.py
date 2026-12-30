@@ -455,3 +455,26 @@ def test_save_failure_is_visible(page):
     page.evaluate(add, "beta")
     expect(page.locator("#saveBanner")).to_be_hidden()
     assert len(stored(page)["words"]) == 2
+
+
+def test_public_site_does_not_mention_local_server(page):
+    """사이트 주소(https)로 연 사람에게는 start.bat이나 같은 와이파이 이야기를 하지 않는다"""
+    site, down = "https://hub.test", []
+
+    def serve(route):
+        if down and "/api/" in route.request.url:
+            return route.abort()
+        route.fulfill(response=route.fetch(url=page.base.rstrip("/") + route.request.url.removeprefix(site)))
+
+    page.route(f"{site}/**", serve)
+    page.goto(f"{site}/api/health")
+    page.evaluate("d => localStorage.setItem('englishHub.v1', JSON.stringify(d))", RETURNING)
+    page.goto(f"{site}/#/settings")
+    page.click(".howto summary")
+    expect(page.locator(".howto")).to_contain_text(site)
+    assert "bat" not in page.locator("#view-settings").inner_text()
+    down.append(True)
+    page.reload()
+    expect(page.locator("#aiBanner")).to_contain_text("1분쯤")
+    expect(page.locator("#aiConnect")).to_contain_text("1분쯤")
+    assert "start.bat" not in page.locator("body").inner_text()

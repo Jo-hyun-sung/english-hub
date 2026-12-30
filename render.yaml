@@ -1,0 +1,14 @@
+# Render 배포 설정 (https://render.com/docs/blueprint-spec)
+services:
+  - type: web
+    name: english-hub-study
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: uv sync --frozen --no-dev
+    startCommand: uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass # CI를 통과한 main만 올린다
+    envVars:
+      - key: REQUIRE_USER_KEY # 공개 사이트: 서버 키 대신 방문자가 각자 자기 키를 쓴다
+        value: "1"

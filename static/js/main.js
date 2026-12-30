@@ -2,7 +2,7 @@
 import { db, save, saveFailed, emit, on } from "./core/store.js";
 import { $, icon, hydrateIcons } from "./core/dom.js";
 import { start } from "./core/router.js";
-import { aiStatus } from "./core/api.js";
+import { aiStatus, serverHelp } from "./core/api.js";
 import { applyTheme } from "./core/ui.js";
 import { renderProfile, checkBadges } from "./core/progress.js";
 import { installChartTips } from "./core/charts.js";
@@ -45,7 +45,7 @@ async function syncAiBanner() {
   b.className = `alert ${st.server ? "alert-warn" : "alert-bad"}`;
   b.innerHTML = `${icon("alert")}<div class="grow"><b>${st.server ? "AI가 아직 연결되지 않았어요." : "서버에 연결할 수 없어요."}</b>
     ${st.server ? "문법 레슨 · 토익 필수 단어 · 복습은 지금 바로 쓸 수 있어요. 문제 생성 · 회화 · 첨삭은 <a href=\"#/settings\">설정 → AI 연결</a>에서 무료 키를 넣으면 열려요."
-      : "<code>start.bat</code>으로 서버를 실행했는지 확인하세요."}</div>
+      : serverHelp()}</div>
     <button class="icon-btn sm" id="aiBannerClose" title="닫기">${icon("x")}</button>`;
   $("#aiBannerClose").onclick = () => { sessionStorage.setItem("aiBannerClosed", "1"); b.classList.add("hidden"); };
 }

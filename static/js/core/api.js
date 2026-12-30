@@ -9,6 +9,12 @@ export function setUserKey(k) { localStorage.setItem(KEY_STORE, k.trim()); statu
 export function clearUserKey() { localStorage.removeItem(KEY_STORE); status = null; }
 const headers = () => ({ "Content-Type": "application/json", ...(userKey() ? { "X-Gemini-Key": userKey() } : {}) });
 
+/** 사이트 주소(https)로 열었는지. 아니면 내 컴퓨터에서 start.bat으로 켠 서버다 */
+export const hosted = () => location.protocol === "https:";
+export const serverHelp = () => (hosted()
+  ? "잠시 뒤에 다시 열어 주세요. 한동안 아무도 쓰지 않았으면 서버가 켜지는 데 1분쯤 걸려요."
+  : "start.bat으로 서버를 켰는지 확인해 주세요.");
+
 /** fetch 자체가 실패하면(오프라인 · 서버 꺼짐) 이해하기 쉬운 메시지로 바꾼다 */
 async function post(path, body) {
   let res;
@@ -17,7 +23,7 @@ async function post(path, body) {
   } catch {
     throw new Error(navigator.onLine === false
       ? "인터넷 연결이 끊겼어요. 연결되면 다시 시도해 주세요."
-      : "서버에 연결할 수 없어요. start.bat 창이 켜져 있는지 확인해 주세요.");
+      : `서버에 연결할 수 없어요. ${serverHelp()}`);
   }
   if (!res.ok) throw new Error(await errorText(res));
   return res;
