@@ -6,12 +6,12 @@ const box = new Map();
 globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) };
 const { providerOf, saveKey, removeKey, keyOf, activeAi, useAi, setModel, modelOf, aiHeaders, looksLikeKey } = await import("../../static/js/core/aikeys.js");
 
-const G = "AIza" + "g".repeat(35), C = "sk-ant-api03-" + "c".repeat(90), O = "sk-proj-" + "o".repeat(150);
+const G = "AIza" + "g".repeat(35), C = "sk-ant-api03-" + "c".repeat(90), O = "sk-proj-" + "o".repeat(150), R = "sk-or-v1-" + "a".repeat(64);
 beforeEach(() => box.clear());
 
 test("키 모양으로 회사를 알아낸다", () => {
-  assert.deepEqual([G, C, O].map(providerOf), ["gemini", "claude", "openai"]);
-  assert.ok([G, C, O].every(looksLikeKey));
+  assert.deepEqual([G, C, O, R].map(providerOf), ["gemini", "claude", "openai", "openrouter"]);
+  assert.ok([G, C, O, R].every(looksLikeKey));
   assert.ok(!looksLikeKey("not a key!"));
 });
 

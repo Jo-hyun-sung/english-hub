@@ -1,6 +1,6 @@
 """AI 호출 창구. 라우터는 `llm.ask_json(...)`, `llm.stream_text(...)`만 부른다 (테스트에서 가짜로 바꿔 끼울 수 있다).
 
-- 어느 회사(Gemini · Claude · ChatGPT)로 보낼지는 키 모양으로 정한다 → app/providers/
+- 어느 회사(Gemini · Claude · ChatGPT · OpenRouter)로 보낼지는 키 모양으로 정한다 → app/providers/
 - 응답은 Pydantic 스키마로 강제한다 (structured output).
 """
 
@@ -50,10 +50,12 @@ def valid_key_format(key: str) -> bool:
 
 
 def provider_of(key: str) -> Provider:
-    """키 모양으로 회사를 정한다: sk-ant-… → Claude, sk-… → ChatGPT, 나머지 → Gemini.
+    """키 모양으로 회사를 정한다: sk-ant-… → Claude, sk-or-… → OpenRouter, sk-… → ChatGPT, 나머지 → Gemini.
     회사 이름을 따로 받지 않으므로 키가 엉뚱한 회사로 가지 않는다."""
     if key.startswith("sk-ant-"):
         return PROVIDERS["claude"]
+    if key.startswith("sk-or-"):
+        return PROVIDERS["openrouter"]
     return PROVIDERS["openai" if key.startswith("sk-") else "gemini"]
 
 

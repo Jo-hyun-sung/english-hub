@@ -1,4 +1,4 @@
-"""세 회사 API를 흉내 내는 작은 HTTP 서버. 진짜 SDK가 실제로 보내는 요청을 기록하고, 정해 둔 응답을 돌려준다."""
+"""AI 회사들의 API를 흉내 내는 작은 HTTP 서버. 진짜 SDK가 실제로 보내는 요청을 기록하고, 정해 둔 응답을 돌려준다."""
 
 import json
 import threading
@@ -38,6 +38,20 @@ def openai_stream(parts, failed=False):
     end = ({"type": "response.failed", "sequence_number": 99, "response": {**openai_response(), "status": "failed", "error": {"code": "server_error", "message": "x"}}}
            if failed else {"type": "response.completed", "sequence_number": 99, "response": openai_response("".join(parts))})
     return sse([{"type": "response.output_text.delta", "sequence_number": i, "delta": p, "logprobs": [], **base} for i, p in enumerate(parts)] + [end])
+
+
+def router_response(text="", finish="stop"):
+    return {"id": "gen-1", "object": "chat.completion", "created": 1, "model": "z-ai/glm-5.3:free",
+            "choices": [{"index": 0, "finish_reason": finish, "message": {"role": "assistant", "content": text}}]}
+
+
+def router_stream(parts, failed=False):
+    """OpenRouter는 스트림 중간에 ': OPENROUTER PROCESSING' 주석을 섞고, 오류도 200 스트림 안에 넣어 보낸다"""
+    def chunk(**kw):
+        return {"id": "gen-1", "object": "chat.completion.chunk", "created": 1, "model": "m", **kw}
+    end = (chunk(error={"code": 429, "message": "Rate limit exceeded"}, choices=[{"index": 0, "delta": {"content": ""}, "finish_reason": "error"}])
+           if failed else chunk(choices=[]))
+    return ": OPENROUTER PROCESSING\n\n" + sse([chunk(choices=[{"index": 0, "delta": {"content": p}, "finish_reason": None}]) for p in parts] + [end]) + "data: [DONE]\n\n"
 
 
 def gemini_response(text):

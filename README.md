@@ -29,7 +29,7 @@
 - **👋 처음 쓰는 사람도 바로**: 첫 방문 때 1분 안내(닉네임 → 목표 → 수준·하루 단어 수 → AI 연결)를 거치면 목표에 맞춘 '시작 가이드' 3단계가 홈에 생겨요. 설정에서 다시 볼 수 있어요.
 - **🔑 AI 키 없이도 쓸 수 있음**: 토익 문제 은행(전 파트), 보스전, 레벨 테스트와 모의고사, 받아쓰기, 문법 레슨 18개, 토익 필수 단어 240개(12개 주제), 단어 복습은 AI 없이 동작해요. 키가 없으면 홈의 '오늘의 학습'은 회화 대신 문법 레슨이 들어간 코스로 바뀌어요.
   - **문제 은행**: RC 262문제(Part 5 100 · Part 6 18지문 · Part 7 18지문), LC 210문제(Part 1 30 · Part 2 72 · Part 3 18세트 · Part 4 18세트). 직접 쓴 고정 문제이고, 고른 난이도의 안 푼 문제부터 나와요. AI를 연결했을 때도 골라 풀 수 있어요.
-- **원하는 AI 연결**: 설정 → AI 연결에서 Gemini(무료) · Claude · ChatGPT 키를 넣을 수 있어요. 여러 개를 넣어 두고 골라 쓰고, Claude와 ChatGPT는 모델도 고를 수 있어요. 키는 그 브라우저에만 저장되고(백업 파일에도 안 들어감) 요청 헤더로만 서버에 전달돼요. 저장 전에 생성 사용량이 들지 않는 호출로 키를 확인해요.
+- **원하는 AI 연결**: 설정 → AI 연결에서 Gemini(무료) · Claude · ChatGPT · OpenRouter 키를 넣을 수 있어요. 여러 개를 넣어 두고 골라 쓰고, Gemini 말고는 모델도 고를 수 있어요. 키는 그 브라우저에만 저장되고(백업 파일에도 안 들어감) 요청 헤더로만 서버에 전달돼요. 저장 전에 생성 사용량이 들지 않는 호출로 키를 확인해요.
 - **홈 · 오늘의 학습**: 닉네임 인사, 5단계 코스, 다음에 할 일 버튼 하나, 단계별 XP, 목표 점수 D-day, 주간 공부 시간
 - **🧭 AI 주간 플랜**: 약한 유형·RC/LC 정답률·공부 시간·발음 기록을 분석해 7일 계획을 짜요. 홈에서 오늘 할 일을 체크하고 [시작]으로 바로 해당 연습으로 이동해요.
 - **단어**: 토익 필수 단어(내장) 또는 AI가 고른 오늘의 단어 → 카드 → 퀴즈(틀리면 다시 출제) → 간격 반복 복습(SM-2 변형), 단어장 검색·수정·삭제 되돌리기, 60초 스피드런
@@ -68,7 +68,7 @@ english-hub/
 ├─ app/                      FastAPI 백엔드
 │  ├─ main.py                앱 생성, /api/health, 정적 파일
 │  ├─ llm.py                 AI 호출 창구: 키 모양으로 회사 결정, 모델 자동 대체, 오류 → 한국어 HTTP 응답
-│  ├─ providers/             gemini · claude · chatgpt (회사별 요청 모양과 오류)
+│  ├─ providers/             gemini · claude · chatgpt · openrouter (회사별 요청 모양과 오류)
 │  ├─ schemas.py             요청/응답 pydantic 모델 (입력 길이 제한 포함)
 │  ├─ prompts.py             모든 프롬프트
 │  ├─ verify.py              생성된 문제를 두 번째 AI 호출로 풀어 보고 검증
@@ -89,7 +89,7 @@ english-hub/
 ```
 
 ```
-브라우저 ──fetch/stream──▶ FastAPI 라우터 ──▶ llm.ask_json(스키마) ──▶ Gemini · Claude · ChatGPT
+브라우저 ──fetch/stream──▶ FastAPI 라우터 ──▶ llm.ask_json(스키마) ──▶ Gemini · Claude · ChatGPT · OpenRouter
    │                              │                    └─ Gemini는 실패 시 다음 모델로 대체
    │                              └─ verify.py: 정답 검증용 호출 ──▶ 같은 AI
    └─ localStorage (학습 기록, 서버에는 저장 안 함)
@@ -108,7 +108,7 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 
 - **백엔드**: Python 3.13, FastAPI, google-genai, anthropic, openai, pydantic, uv
 - **프론트엔드**: Vanilla JS (ES 모듈, 빌드 단계 없음), SVG 차트·아이콘 직접 구현, Web Speech API(TTS/STT), Pretendard
-- **테스트**: pytest + httpx(백엔드 77개), node:test(프론트 로직 48개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
+- **테스트**: pytest + httpx(백엔드 97개), node:test(프론트 로직 48개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
 
 ## 실행
 
@@ -131,6 +131,7 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 | Gemini | 무료 등급 | 자동 (혼잡하면 다음 모델로) |
 | Claude | 쓴 만큼 | `claude-opus-5-6`(기본) · `claude-sonnet-5-6` · `claude-haiku-5-5` |
 | ChatGPT | 쓴 만큼 | `gpt-6.2-sol`(기본) · `gpt-6.1-terra` · `gpt-6-luna` |
+| OpenRouter | 무료 모델 · 쓴 만큼 | 무료 모델 자동(기본, 하루 50번) · `deepseek-v4.1-flash` · `mistral-large-4-0` · `grok-4.7` |
 
 Claude Pro나 ChatGPT Plus 같은 구독과 API 요금은 별개입니다. 계정 로그인으로 연결하는 방식은 쓰지 않습니다. Anthropic은 다른 앱이 Claude 구독 로그인을 쓰는 것을 [허용하지 않고](https://code.claude.com/docs/en/legal-and-compliance), ChatGPT 로그인으로 구독 사용량을 쓰는 기능은 [승인된 앱](https://developers.openai.com/siwc/quickstart)만 쓸 수 있기 때문입니다(2026년 12월 기준).
 

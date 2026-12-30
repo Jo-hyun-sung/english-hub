@@ -74,7 +74,7 @@ function render() {
       </section>
 
       <section class="card" id="aiCard">
-        <div class="card-head"><h3>${icon("sparkles")}AI 연결</h3><span class="hint">Gemini(무료) · Claude · ChatGPT</span></div>
+        <div class="card-head"><h3>${icon("sparkles")}AI 연결</h3><span class="hint">Gemini(무료) · Claude · ChatGPT · OpenRouter</span></div>
         <div id="aiConnect"></div>
       </section>
 
@@ -144,7 +144,7 @@ function render() {
           <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용). 휴대폰에서는 보안 정책 때문에 음성 입력이 막힐 수 있어요. 같은 와이파이의 다른 사람도 접속할 수 있으니 공용 와이파이에서는 쓰지 마세요.</p>`}
         </details>
       </section>
-      <p class="hint center small">English Hub v3 · FastAPI + Gemini · Claude · ChatGPT · 기록은 이 브라우저에만 저장돼요</p>
+      <p class="hint center small">English Hub v3 · FastAPI + Gemini · Claude · ChatGPT · OpenRouter · 기록은 이 브라우저에만 저장돼요</p>
     </div>`;
 
   $("#nickForm", sec).onsubmit = (e) => {

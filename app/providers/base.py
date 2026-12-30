@@ -46,7 +46,7 @@ class Provider:
 
 
 class PaidProvider(Provider):
-    """Claude · ChatGPT: 두 SDK의 오류 모양이 같다 (status_code, message, body). 혼잡하면 SDK가 스스로 다시 시도한다"""
+    """Claude · ChatGPT · OpenRouter: SDK의 오류 모양이 같다 (status_code, message, body). 혼잡하면 SDK가 스스로 다시 시도한다"""
     timeout = 90.0
     max_retries = 1
     billing_url: str

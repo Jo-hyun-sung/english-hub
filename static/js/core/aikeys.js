@@ -1,6 +1,6 @@
-// 🔑 AI 키 보관함: Gemini · Claude · ChatGPT 키를 회사별로 하나씩, 이 브라우저에만 저장한다.
+// 🔑 AI 키 보관함: Gemini · Claude · ChatGPT · OpenRouter 키를 회사별로 하나씩, 이 브라우저에만 저장한다.
 //    학습 기록(englishHub.v1)과 따로 두어 백업 파일에 섞여 나가지 않게 한다.
-const STORE = { gemini: "englishHub.geminiKey", claude: "englishHub.claudeKey", openai: "englishHub.openaiKey" };
+const STORE = { gemini: "englishHub.geminiKey", claude: "englishHub.claudeKey", openai: "englishHub.openaiKey", openrouter: "englishHub.openrouterKey" };
 const CHOICE = "englishHub.ai"; // { use: 회사, model: { 회사: 모델 } }
 export const AI_IDS = Object.keys(STORE);
 
@@ -15,7 +15,7 @@ const setChoice = (c) => localStorage.setItem(CHOICE, JSON.stringify(c));
 
 export const looksLikeKey = (k) => /^[A-Za-z0-9._\-]{20,300}$/.test(k);
 /** 키 모양으로 회사를 알아낸다. 서버(llm.provider_of)와 같은 규칙 */
-export const providerOf = (key) => (key.startsWith("sk-ant-") ? "claude" : key.startsWith("sk-") ? "openai" : "gemini");
+export const providerOf = (key) => (key.startsWith("sk-ant-") ? "claude" : key.startsWith("sk-or-") ? "openrouter" : key.startsWith("sk-") ? "openai" : "gemini");
 
 export const keyOf = (id) => read(STORE[id]);
 /** 지금 쓰는 회사. 고른 회사의 키가 없으면 키가 있는 첫 회사, 하나도 없으면 "" */

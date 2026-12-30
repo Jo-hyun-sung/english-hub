@@ -1,4 +1,4 @@
-// 🔑 AI 연결: Gemini · Claude · ChatGPT 가운데 원하는 AI의 키를 넣고, 여러 개면 골라 쓴다.
+// 🔑 AI 연결: Gemini · Claude · ChatGPT · OpenRouter 가운데 원하는 AI의 키를 넣고, 여러 개면 골라 쓴다.
 // 설정 화면과 첫 방문 안내에서 함께 쓴다.
 import { $, esc, icon } from "../core/dom.js";
 import { serverHelp, aiStatus, checkKey } from "../core/api.js";
@@ -30,6 +30,14 @@ const AI = {
     steps: [`${link("https://platform.openai.com/api-keys", "OpenAI 키 페이지")}를 열고 로그인해요.`,
       "결제(Billing)에서 크레딧을 충전하고 <b>Create new secret key</b>를 눌러요."],
     notes: paidNotes("ChatGPT Plus · Pro"),
+  },
+  openrouter: {
+    name: "OpenRouter", guide: "OpenRouter 키 받는 법 (무료 모델 있음)", hint: "sk-or-로 시작하는 키를 붙여 넣으세요",
+    steps: [`${link("https://openrouter.ai/settings/keys", "OpenRouter 키 페이지")}를 열고 로그인해요.`,
+      "<b>Create Key</b>를 눌러요. 무료 모델만 쓸 거면 충전하지 않아도 돼요."],
+    notes: ["키 하나로 <b>무료 모델</b>과 DeepSeek · Mistral · Grok을 골라 쓸 수 있어요. 처음에는 무료 모델로 연결돼요.",
+      "무료 모델은 하루 50번까지예요. 문제 만들기는 정답 확인까지 한 번에 두 번 넘게 쓸 수 있어요. 유료 모델은 충전한 크레딧에서 쓴 만큼 빠져요.",
+      "모델에 따라 입력한 내용이 저장되거나 AI 학습에 쓰일 수 있으니 개인 정보는 넣지 마세요."],
   },
 };
 
@@ -84,14 +92,14 @@ export async function renderAiConnect(el, { onChange, compact = false, view } = 
     await redraw(v);
   };
   if (!st.server) return;
-  segmented($("#aiPick", el), AI_IDS.map((x) => [x, `${keyOf(x) ? icon("check") : ""}${AI[x].name}${x === "gemini" ? " <small>무료</small>" : ""}`]), id, redraw);
+  segmented($("#aiPick", el), AI_IDS.map((x) => [x, `${keyOf(x) ? icon("check") : ""}${AI[x].name}${x === "gemini" ? " <small>무료</small>" : x === "openrouter" ? " <small>일부 무료</small>" : ""}`]), id, redraw);
   $("#aiUse", el)?.addEventListener("click", () => { useAi(id); changed(`이제 ${ai.name}를 써요`, id); });
   $("#aiModel", el)?.addEventListener("change", (e) => { setModel(id, e.target.value); toast("모델을 바꿨어요", "good"); });
   $("#keyClear", el)?.addEventListener("click", () => { removeKey(id); changed("키를 지웠어요", id); });
   $("#keyForm", el)?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const key = $("#keyInput", el).value.trim(), found = providerOf(key);
-    // Claude · ChatGPT 칸에 다른 모양의 키를 넣으면 엉뚱한 회사로 보내게 되므로 막는다
+    // Gemini가 아닌 칸에 다른 모양의 키를 넣으면 엉뚱한 회사로 보내게 되므로 막는다
     if (!looksLikeKey(key) || (id !== "gemini" && found === "gemini")) {
       toast(`${ai.name} 키 모양이 아니에요. 키 전체를 복사해 다시 붙여 넣어 주세요. (앞뒤 공백·줄바꿈 없이)`, "bad");
       return;
