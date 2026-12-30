@@ -1,6 +1,6 @@
 // 🏁 레벨 테스트 · 미니 모의고사 · 실전 모의고사 · 🎯 목표
 // 여러 파트를 AI로 만들거나(키가 없으면 문제 은행에서 꺼내) 제한 시간 안에 풀고, 정답률로 토익 점수를 대략 추정한다.
-import { db, save, logActivity, DAY, LEVELS } from "../core/store.js";
+import { db, save, batch, logActivity, DAY, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shortDate, pct } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
 import { pickBank, markSeen, fullMock, FULL_PARTS } from "../core/bank.js";
@@ -256,7 +256,10 @@ function run(results, kept = null) {
   tick();
 }
 
-function finish() {
+// 문제마다 저장하면 기록이 많을수록 화면이 오래 멈춘다. 채점이 끝날 때 한 번만 저장한다
+const finish = () => batch(gradeExam);
+
+function gradeExam() {
   if (!test?.running) return;
   clearInterval(test.timer);
   test.running = false;

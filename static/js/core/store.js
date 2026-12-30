@@ -36,9 +36,20 @@ let failed = false; // 마지막 저장이 실패했는지 (저장 공간 부족
 let locked = false; // 백업을 불러온 뒤 새로고침할 때까지 덮어쓰지 않게 막는다
 export const saveFailed = () => failed;
 
+let depth = 0, pending = false; // batch 안인지, 그동안 저장할 것이 생겼는지
+
+/** fn 안의 save()를 모아 끝날 때 한 번만 쓴다. 도중에 오류가 나도 그때까지의 기록은 쓴다 (fn은 동기 함수여야 한다) */
+export function batch(fn) {
+  depth++;
+  try { return fn(); } finally {
+    if (!--depth && pending) { pending = false; save(); }
+  }
+}
+
 /** 저장하고 성공 여부를 돌려준다. 실패·회복은 'savestate' 이벤트로 알린다 */
 export function save() {
   if (locked) return true;
+  if (depth) { pending = true; return !failed; }
   const before = failed;
   try {
     const raw = JSON.stringify(db);

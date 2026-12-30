@@ -302,7 +302,7 @@
 .battle-msg.bad { color: var(--bad); }
 
 /* 모의고사 */
-.exam-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.exam-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
 .exam-grid .card { margin: 0; }
 .exam-grid .pred-card { grid-column: 1 / -1; }
 .test-card { display: flex; flex-direction: column; }

@@ -607,7 +607,15 @@ def test_exam_from_the_bank_without_a_key(page, fake_ai, kind):
     page.reload()
     page.click("#exResume")
     expect(page.locator("#examPanel .choice input:checked")).to_have_count(total)
-    page.click("#tSubmit")
+    writes = page.evaluate("""() => {
+      let n = 0;
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { if (k === "englishHub.v1") n++; return set.call(this, k, v); };
+      document.querySelector("#tSubmit").click();
+      Storage.prototype.setItem = set;
+      return n;
+    }""")
+    assert writes == 1  # 문제마다 저장하면 기록이 많은 사람은 채점할 때 화면이 몇 초씩 멈춘다
     expect(page.locator(".result-card .big-num")).to_be_visible()
     data = stored(page)
     assert data["toeic"]["total"] == total and data["tests"][0]["level"] == {"level": "intermediate", "mock": "basic", "full": "mixed"}[kind]
