@@ -32,11 +32,11 @@ export async function startBoss(area, onExit) {
   stopBoss();
   const focus = weakestCategory();
   const k = Math.floor(Math.random() * FACES.length);
-  boss = { name: `${focus || "토익"} ${SUFFIX[k]}`, face: FACES[k], hp: 100, hearts: HEARTS, i: 0, qs: [], area, onExit };
+  boss = { name: `${focus || "토익"} ${SUFFIX[k]}`, face: FACES[k], hp: 100, hearts: HEARTS, i: 0, qs: [], level: db.settings.level, area, onExit };
   area.innerHTML = `<div class="card focus-card center"><div class="boss-face shake">${boss.face}</div>
     <h2>${esc(boss.name)}이(가) 다가오고 있다…</h2><div class="loading center"><span class="spin"></span><span>AI가 문제를 만드는 중 (10~30초)</span></div></div>`;
   try {
-    const set = await api("/api/toeic", { part: "5", count: BOSS_Q, focus, level: db.settings.level });
+    const set = await api("/api/toeic", { part: "5", count: BOSS_Q, focus, level: boss.level });
     if (!boss) return;
     boss.qs = set.questions;
     db.game.bossFights++;
@@ -86,7 +86,7 @@ function answer(j) {
   const q = boss.qs[boss.i];
   const ok = j === q.answer_index;
   const fast = Date.now() - boss.start < 10_000;
-  recordToeic(q, ok);
+  recordToeic(q, ok, "", "rc", { part: "5", level: boss.level });
   const btns = $$(".answer", boss.area);
   btns.forEach((b) => (b.disabled = true));
   btns[q.answer_index].classList.add("correct");

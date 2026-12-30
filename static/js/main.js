@@ -1,5 +1,5 @@
 // English Hub — 앱 시작점. 화면 모듈을 불러오면 각 모듈이 라우터에 자신을 등록한다.
-import { db, save, emit, on } from "./core/store.js";
+import { db, save, saveFailed, emit, on } from "./core/store.js";
 import { $, icon, hydrateIcons } from "./core/dom.js";
 import { start } from "./core/router.js";
 import { aiStatus } from "./core/api.js";
@@ -7,6 +7,7 @@ import { applyTheme } from "./core/ui.js";
 import { renderProfile, checkBadges } from "./core/progress.js";
 import { installChartTips } from "./core/charts.js";
 import { startReminders } from "./core/remind.js";
+import { exportData } from "./views/settings.js";
 import { needsWelcome } from "./views/welcome.js";
 import "./views/home.js";
 import "./views/words.js";
@@ -21,10 +22,15 @@ import "./views/lookup.js";
 
 applyTheme(db.settings.theme);
 hydrateIcons();
+const syncSaveBanner = () => $("#saveBanner").classList.toggle("hidden", !saveFailed());
+on("savestate", syncSaveBanner);
+$("#saveBackup").onclick = exportData;
 save(); // 새로 생긴 기본값 저장
 renderProfile();
 installChartTips();
 on("activity", renderProfile);
+// 다른 탭에서 공부한 내용을 받아 왔을 때
+on("sync", () => { applyTheme(db.settings.theme); renderProfile(); emit("words"); emit("toeic"); });
 // 처음 온 사람은 시작 안내로 (주소에 다른 화면이 지정돼 있어도 첫 방문이면 안내부터)
 if (needsWelcome()) location.hash = "#/welcome";
 start();

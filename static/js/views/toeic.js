@@ -8,12 +8,14 @@ import { stopSpeaking } from "../core/speech.js";
 import { renderQuestionSet, recordToeic, verifiedBadge, PART_LABEL } from "./questions.js";
 import { generateLC, renderDictationIntro } from "./listening.js";
 import { renderExam, startTest, isTesting } from "./exam.js";
+import { WRONG_GOAL, partOf, isReady, gradeWrong, filterWrong, countBy } from "../core/wrongnote.js";
 import { startBoss, stopBoss, bossIntro } from "./boss.js";
 
 const PARTS = [
   ["lc1", "LC", "Part 1", "사진 묘사"], ["lc2", "LC", "Part 2", "질문-응답"], ["lc3", "LC", "Part 3", "짧은 대화"], ["lc4", "LC", "Part 4", "짧은 담화"],
   ["5", "RC", "Part 5", "단문 빈칸"], ["6", "RC", "Part 6", "장문 빈칸"], ["7", "RC", "Part 7", "독해"],
 ];
+const PART_ORDER = PARTS.map(([id]) => id);
 const COUNTS = { lc1: [1, 3, 5], lc2: [3, 5, 10], lc3: [1, 2, 3], lc4: [1, 2, 3], 5: [3, 5, 10], 6: [], 7: [2, 3, 5] };
 const UNIT = { lc3: "세트", lc4: "세트" };
 
@@ -117,10 +119,12 @@ async function generate() {
       return;
     }
     area.innerHTML = loadingCard("실전형 문제를 만들고 정답을 검증하는 중…", "보통 5~15초 걸려요");
-    const set = await api("/api/toeic", { part: state.part, count: state.count, focus: state.focus, level: db.settings.level });
+    // 푸는 동안 다른 파트나 난이도를 눌러도, 만든 조건 그대로 기록한다
+    const { part, focus } = state, level = db.settings.level;
+    const set = await api("/api/toeic", { part, count: state.count, focus, level });
     renderQuestionSet(area, set, {
-      head: `${verifiedBadge(set.verified)}<span class="tag">${PART_LABEL[state.part]}</span><span class="tag">${LEVELS[db.settings.level]}</span>${state.focus ? `<span class="tag">${esc(state.focus)}</span>` : ""}`,
-      onAnswer: (q, ok, s) => recordToeic(q, ok, s.passage, "rc"),
+      head: `${verifiedBadge(set.verified)}<span class="tag">${PART_LABEL[part]}</span><span class="tag">${LEVELS[level]}</span>${focus ? `<span class="tag">${esc(focus)}</span>` : ""}`,
+      onAnswer: (q, ok, s) => recordToeic(q, ok, s.passage, "rc", { part, level }),
       actions: [[`${icon("left")}파트 선택`, backToParts], ["오답 노트", () => go("toeic", "wrong")], [`${icon("repeat")}새 문제`, generate, true]],
     });
   } catch (e) {
@@ -158,14 +162,36 @@ function updateWrongCount() {
 }
 on("toeic", updateWrongCount);
 
+const WRONG_PAGE = 10;
+const wrongFilter = { part: "", cat: "" };
+
 function renderWrong() {
   const box = $("#wrongBox", sec);
   if (!db.wrong.length) {
-    box.innerHTML = `<div class="card">${empty("check", "틀린 문제가 없어요", "문제를 풀면 틀린 문제가 여기에 모여요. 다시 풀어서 맞히면 빠져요.")}</div>`;
+    box.innerHTML = `<div class="card">${empty("check", "틀린 문제가 없어요", "문제를 풀면 틀린 문제가 여기에 모여요. 서로 다른 날 두 번 연속 맞히면 빠져요.")}</div>`;
     return;
   }
-  box.innerHTML = `<div class="row between"><span class="hint">틀린 문제 ${db.wrong.length}개 · 최근 20개를 다시 풀어요. 맞히면 노트에서 빠져요.</span>
-    <button class="sm ghost" id="wrongClear">${icon("trash")}모두 지우기</button></div><div id="wrongSet"></div>`;
+  const parts = countBy(db.wrong, partOf).sort((a, b) => PART_ORDER.indexOf(a[0]) - PART_ORDER.indexOf(b[0]));
+  if (!parts.some(([p]) => p === wrongFilter.part)) wrongFilter.part = "";
+  const cats = countBy(filterWrong(db.wrong, { part: wrongFilter.part }), (w) => w.category);
+  if (!cats.some(([c]) => c === wrongFilter.cat)) wrongFilter.cat = "";
+  const found = filterWrong(db.wrong, wrongFilter);
+  const ready = found.filter((w) => isReady(w));
+  const items = ready.slice(0, WRONG_PAGE);
+  const waiting = found.length - ready.length;
+
+  box.innerHTML = `<div class="card wrong-tools">
+      <div class="row wrap">
+        <div id="wrongPart" role="group" aria-label="파트"></div>
+        <select id="wrongCat" aria-label="문제 유형"><option value="">모든 유형</option>${cats.map(([c, n]) => `<option value="${esc(c)}" ${c === wrongFilter.cat ? "selected" : ""}>${esc(c)} (${n})</option>`).join("")}</select>
+        <span class="grow"></span>
+        <button class="sm ghost" id="wrongClear">${icon("trash")}모두 지우기</button>
+      </div>
+      <p class="hint">지금 풀 문제 ${ready.length}개${ready.length > WRONG_PAGE ? ` 중 최근 ${WRONG_PAGE}개` : ""}${waiting ? ` · 내일 다시 나올 문제 ${waiting}개` : ""}. 서로 다른 날 ${WRONG_GOAL}번 연속 맞히면 노트에서 빠져요.</p>
+    </div><div id="wrongSet"></div>`;
+  segmented($("#wrongPart", box), [["", `전체 ${db.wrong.length}`], ...parts.map(([p, n]) => [p, `${esc(PART_LABEL[p] || p)} <small>${n}</small>`])], wrongFilter.part,
+    (v) => { Object.assign(wrongFilter, { part: v, cat: "" }); renderWrong(); });
+  $("#wrongCat", box).onchange = (e) => { wrongFilter.cat = e.target.value; renderWrong(); };
   $("#wrongClear", box).onclick = async () => {
     if (!(await confirmDialog({ title: "오답 노트를 비울까요?", body: `틀린 문제 ${db.wrong.length}개가 모두 지워져요.`, ok: "모두 지우기", danger: true }))) return;
     db.wrong = [];
@@ -173,16 +199,24 @@ function renderWrong() {
     updateWrongCount();
     renderWrong();
   };
-  const items = db.wrong.slice(0, 20);
+  if (!items.length) {
+    $("#wrongSet", box).innerHTML = `<div class="card">${empty("check", "오늘 풀 오답은 다 풀었어요", "한 번 맞힌 문제는 기억이 흐려질 때쯤인 내일 다시 나와요.")}</div>`;
+    return;
+  }
   renderQuestionSet($("#wrongSet", box), {
     passage: "",
     questions: items.map((w) => ({ ...w, question: (w.passage ? `[${w.section === "lc" ? "대본" : "지문"}]\n${w.passage}\n\n` : "") + w.question })),
   }, {
     retry: true,
     onAnswer: (q, ok) => {
-      if (ok) { db.wrong = db.wrong.filter((w) => w.id !== q.id); save(); updateWrongCount(); }
+      const w = db.wrong.find((x) => x.id === q.id);
+      if (!w) return "";
+      const out = gradeWrong(w, ok);
+      if (out) db.wrong = db.wrong.filter((x) => x !== w);
+      save();
+      updateWrongCount();
+      return out ? `${WRONG_GOAL}번 연속 맞혀서 노트에서 뺐어요.` : ok ? `${w.hits} / ${WRONG_GOAL}번 맞혔어요. 내일 한 번 더 풀어요.` : "틀린 문제는 노트에 그대로 남아요.";
     },
-    actions: [[`${icon("repeat")}다시 불러오기`, renderWrong, true]],
+    actions: [[`${icon("repeat")}다음 문제`, renderWrong, true]],
   });
-
 }

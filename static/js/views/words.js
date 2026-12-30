@@ -5,10 +5,10 @@ import { $, $$, esc, icon, shuffle } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
 import { THEMES, themeWords, pickBuiltinWords, ALL_WORDS } from "../data/words.js";
 import { register, go, currentView } from "../core/router.js";
-import { pageHead, tabsHtml, showTab, segmented, errorBox, loadingCard, empty, celebrate, toast, busy, confirmDialog } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, segmented, errorBox, loadingCard, empty, celebrate, toast, busy, confirmDialog, formDialog } from "../core/ui.js";
 import { speak, stopSpeaking } from "../core/speech.js";
 import { gainXP } from "../core/progress.js";
-import { dueWords, addWord, removeWord, gradeWord, schedule, intervalLabel, nextDueText, addLearnedWords, addWords } from "../core/srs.js";
+import { dueWords, addWord, removeWord, gradeWord, schedule, intervalLabel, nextDueText, addLearnedWords, addWords, updateWord } from "../core/srs.js";
 
 let sec, tab = "daily";
 const TOPICS = { toeic: "토익 빈출", conversation: "일상 회화", business: "비즈니스" };
@@ -19,7 +19,7 @@ register("words", {
     sec = el;
     el.innerHTML = `
       ${pageHead("단어", "매일 새 단어를 외우고, 잊어버릴 때쯤 다시 복습해요.")}
-      ${tabsHtml([["daily", "오늘의 단어"], ["review", `복습 <span class="count" id="wDue"></span>`], ["themes", "주제별 단어"], ["list", "단어장"], ["speed", "스피드런"]])}
+      ${tabsHtml([["daily", "오늘의 단어"], ["review", `복습 <span class="count" id="wDue"></span>`], ["themes", "주제별"], ["list", "단어장"], ["speed", "스피드런"]])}
       <div data-panel="daily"><div id="dailyBox"></div></div>
       <div data-panel="themes"><div id="themeBox"></div></div>
       <div data-panel="review"><div id="reviewBox"></div></div>
@@ -31,7 +31,7 @@ register("words", {
           </form>
           <div class="list-tools"><span class="hint" id="listInfo"></span><span class="grow"></span>
             <label class="search">${icon("search")}<input id="wSearch" placeholder="검색"></label></div>
-          <div class="table-wrap"><table class="table words-table"><thead><tr><th>단어</th><th>뜻</th><th class="hide-sm">품사</th><th>다음 복습</th><th></th></tr></thead><tbody id="wBody"></tbody></table></div>
+          <div class="table-wrap"><table class="table words-table"><thead><tr><th>단어</th><th>뜻</th><th class="hide-sm">품사</th><th class="hide-sm">다음 복습</th><th></th></tr></thead><tbody id="wBody"></tbody></table></div>
         </div>
       </div>
       <div data-panel="speed"><div id="speedBox"></div></div>`;
@@ -57,6 +57,20 @@ function updateCounts() {
   if (nav) { nav.textContent = due; nav.classList.toggle("hidden", !due); }
 }
 on("words", updateCounts);
+// 다른 탭에서 기록이 바뀌었을 때 (외우기·퀴즈 도중인 화면은 건드리지 않는다)
+on("sync", () => { if (isActive("list")) renderList(); if (isActive("review")) renderReview(); });
+
+const editWord = (w) => formDialog({
+  title: "단어 수정",
+  fields: [
+    { name: "word", label: "단어", value: w.word, required: true },
+    { name: "meaning_ko", label: "뜻", value: w.meaning_ko, required: true, maxLength: 200 },
+    { name: "part_of_speech", label: "품사", value: w.part_of_speech || "", maxLength: 40 },
+    { name: "example_en", label: "영어 예문", value: w.example_en || "", multiline: true },
+    { name: "example_ko", label: "예문 해석", value: w.example_ko || "", multiline: true },
+  ],
+  onSubmit: (values) => updateWord(w, values),
+});
 
 const isActive = (t) => currentView() === "words" && tab === t;
 
@@ -332,7 +346,7 @@ function renderReview() {
   }
   const w = due[0];
   box.innerHTML = `<div class="card focus-card">
-    <div class="row between"><span class="hint">남은 복습 ${due.length}개</span><span class="hint hide-sm"><kbd>Space</kbd> 뒤집기 · <kbd>1</kbd>–<kbd>4</kbd> 평가</span></div>
+    <div class="row between"><span class="hint">남은 복습 ${due.length}개</span>${flipped ? `<button class="sm ghost" id="fEdit">${icon("pen")}수정</button>` : ""}<span class="hint hide-sm"><kbd>Space</kbd> 뒤집기 · <kbd>1</kbd>–<kbd>4</kbd> 평가</span></div>
     <div class="flash ${flipped ? "flipped" : ""}" id="flash">
       <div class="word-big">${esc(w.word)}<button class="icon-btn" id="fSpeak">${icon("volume")}</button></div>
       ${flipped ? `<span class="tag">${esc(w.part_of_speech || "단어")}</span>
@@ -348,6 +362,7 @@ function renderReview() {
   if (!flipped) {
     $("#flipBtn", box).onclick = () => { flipped = true; renderReview(); speak(w.word); };
   } else {
+    $("#fEdit", box).onclick = async () => { if (await editWord(w)) { toast("수정했어요", "good"); renderReview(); } };
     $$("[data-q]", box).forEach((b) => (b.onclick = () => { gradeWord(w, +b.dataset.q); flipped = false; renderReview(); }));
   }
 }
@@ -377,11 +392,19 @@ function renderList() {
   $("#wBody", sec).innerHTML = rows.slice(0, 300).map((w) => `<tr>
       <td><button class="icon-btn sm" data-say="${esc(w.word)}" title="발음">${icon("volume")}</button><b>${esc(w.word)}</b></td>
       <td>${esc(w.meaning_ko)}${w.source ? ` <span class="tag tag-src">${esc(w.source)}</span>` : ""}</td><td class="hint hide-sm">${esc(w.part_of_speech || "")}</td>
-      <td class="hint">${days(w) <= 0 ? `<span class="badge badge-accent">오늘</span>` : `${days(w)}일 후`}</td>
-      <td class="right"><button class="icon-btn sm" data-del="${esc(w.word)}" title="삭제">${icon("trash")}</button></td></tr>`).join("")
+      <td class="hint hide-sm nowrap">${days(w) <= 0 ? `<span class="badge badge-accent">오늘</span>` : `${days(w)}일 후`}</td>
+      <td class="right nowrap"><button class="icon-btn sm" data-edit="${esc(w.word)}" title="수정">${icon("pen")}</button><button class="icon-btn sm" data-del="${esc(w.word)}" title="삭제">${icon("trash")}</button></td></tr>`).join("")
     || `<tr><td colspan="5" class="hint center">${db.words.length ? "검색 결과가 없어요" : "아직 단어가 없어요. 위에서 추가하거나 오늘의 단어를 받아 보세요."}</td></tr>`;
   $$("#wBody [data-say]", sec).forEach((b) => (b.onclick = () => speak(b.dataset.say)));
-  $$("#wBody [data-del]", sec).forEach((b) => (b.onclick = () => { removeWord(b.dataset.del); toast("삭제했어요"); renderList(); }));
+  $$("#wBody [data-del]", sec).forEach((b) => (b.onclick = () => {
+    const word = b.dataset.del, undo = removeWord(word);
+    renderList();
+    toast(`'${word}' 삭제했어요`, "", { label: "되돌리기", fn: () => { if (undo()) toast("되돌렸어요", "good"); if (isActive("list")) renderList(); } });
+  }));
+  $$("#wBody [data-edit]", sec).forEach((b) => (b.onclick = async () => {
+    const w = db.words.find((x) => x.word === b.dataset.edit);
+    if (w && (await editWord(w))) { toast("수정했어요", "good"); renderList(); }
+  }));
 }
 
 // ---------------------------------------------------------------------------

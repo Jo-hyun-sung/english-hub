@@ -9,14 +9,14 @@ import { stopSpeaking } from "../core/speech.js";
 import { lineChart } from "../core/charts.js";
 import { buildLcBlock } from "./listening.js";
 import { rcBlock, prediction } from "./questions.js";
-import { weeklyChange, MIN_ANSWERS } from "../core/predict.js";
+import { weeklyChange, estSection } from "../core/predict.js";
 import { today } from "../core/store.js";
 
 export const TEST_TYPES = {
   level: {
-    name: "레벨 테스트", min: 12, icon: "target", maxPlays: 0,
+    name: "레벨 테스트", min: 12, icon: "target", maxPlays: 0, level: "intermediate", // 누가 봐도 같은 기준이 되게 난이도를 고정한다
     desc: "지금 실력과 약점을 확인하고, 목표 점수에 맞는 하루 학습량을 정해요.",
-    meta: ["LC 7 · RC 9문제", "약 12분"],
+    meta: ["LC 7 · RC 9문제", "약 12분", "난이도 중급 고정"],
     parts: [
       { label: "LC Part 2", sec: "lc", path: "/api/lc/part2", body: { count: 4 } },
       { label: "LC Part 3", sec: "lc", path: "/api/lc/talk", body: { part: "3", sets: 1 } },
@@ -40,17 +40,57 @@ export const TEST_TYPES = {
   },
 };
 
-/** 정답률 → 섹션 점수(5~495). 공식 환산표가 아닌 대략적인 추정치다 */
-export const estSection = (acc) => Math.max(5, Math.min(495, Math.round((5 + acc * 490) / 5) * 5));
+const testLevel = (T) => T.level || db.settings.level;
 export const latestScore = () => (db.tests.length ? db.tests[db.tests.length - 1].total : null);
 export const isTesting = () => !!test?.running;
 
 let test = null;
 let panel = null;
 
+// ---------------------------------------------------------------------------
+// 진행 중인 시험 보관: 새로고침하거나 창을 닫아도 문제 · 답 · 남은 시간 · 들은 횟수가 남는다
+// ---------------------------------------------------------------------------
+const SESSION = "englishHub.exam";
+
+function loadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION) || "null");
+    return s && TEST_TYPES[s.type] && Array.isArray(s.results) ? s : null;
+  } catch { return null; }
+}
+export const clearSession = () => { try { localStorage.removeItem(SESSION); } catch {} };
+function keepSession() {
+  if (!test?.running) return;
+  const { id, type, level, end, results, plays } = test;
+  const picks = test.blocks.map((b) => $$(".q", b.el).map((q) => +(q.querySelector(".choice input:checked")?.value ?? -1)));
+  try { localStorage.setItem(SESSION, JSON.stringify({ id, type, level, end, results, plays, picks })); test.kept = true; }
+  catch (e) { test.kept = false; console.warn("시험 보관 실패", e); }
+}
+
+function resumeCard(s) {
+  const T = TEST_TYPES[s.type], left = Math.ceil((s.end - Date.now()) / 60_000);
+  panel.innerHTML = `<div class="card focus-card center" id="examResume">
+    <div class="test-icon big">${icon(T.icon)}</div><h2>풀던 ${T.name}가 있어요</h2>
+    <p class="hint">${left > 0 ? `고른 답은 그대로 남아 있어요. 남은 시간은 약 ${left}분이고, 지금도 줄고 있어요.` : "제한 시간이 끝났어요. 지금까지 고른 답으로 채점할 수 있어요."}</p>
+    <div class="row center"><button id="exDrop">그만두기</button><button class="primary" id="exResume">${left > 0 ? "이어서 풀기" : "채점하기"}</button></div></div>`;
+  $("#exResume", panel).onclick = () => {
+    const now = loadSession(); // 그사이 다른 탭에서 끝냈을 수 있다
+    if (now?.id !== s.id) return renderExam(panel);
+    test = { ...now, T, running: false, blocks: [] };
+    run(now.results, now);
+  };
+  $("#exDrop", panel).onclick = async () => {
+    if (!(await confirmDialog({ title: "시험을 그만둘까요?", body: "지금까지 고른 답이 사라지고 점수는 기록되지 않아요.", ok: "그만두기", danger: true }))) return;
+    clearSession();
+    renderExam(panel);
+  };
+}
+
 export function renderExam(root) {
   panel = root;
   if (test) return; // 준비 중이거나 시험 중이면 그대로 둔다
+  const kept = loadSession();
+  if (kept) return resumeCard(kept);
   root.innerHTML = `
     <div class="exam-grid">
       ${Object.entries(TEST_TYPES).map(([k, T]) => `
@@ -77,7 +117,7 @@ function renderHistory(box) {
   }
   const recent = db.tests.slice(-8);
   box.innerHTML = scoreChart(recent) + `<table class="table"><thead><tr><th>날짜</th><th>종류</th><th>LC</th><th>RC</th><th>예상 총점</th></tr></thead><tbody>${
-    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${TEST_TYPES[t.type]?.name || t.type}</td><td>${t.lc}</td><td>${t.rc}</td><td><b>${t.total}</b></td></tr>`).join("")
+    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${TEST_TYPES[t.type]?.name || t.type}${t.level ? ` <span class="hint small">${LEVELS[t.level]}</span>` : ""}</td><td>${t.lc}</td><td>${t.rc}</td><td><b>${t.total}</b></td></tr>`).join("")
   }</tbody></table>`;
 }
 
@@ -91,8 +131,12 @@ export const scoreChart = (tests) => lineChart(
 // ---------------------------------------------------------------------------
 export async function startTest(type) {
   const T = TEST_TYPES[type];
+  if (test?.running || loadSession()) { // 풀던 시험을 말없이 버리지 않는다
+    toast("풀던 시험이 있어요. 먼저 끝내거나 그만둬 주세요.");
+    return renderExam(panel);
+  }
   stopSpeaking();
-  test = { type, T, running: false, blocks: [] };
+  test = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, type, T, level: testLevel(T), running: false, blocks: [], plays: {} };
   panel.innerHTML = `<div class="card focus-card center">
     <div class="test-icon big">${icon(T.icon)}</div><h2>${T.name} 준비 중</h2>
     <p class="hint">AI가 문제를 만들고 정답을 검증하고 있어요. 30초~1분 정도 걸려요.</p>
@@ -108,7 +152,7 @@ export async function startTest(type) {
     while (next < T.parts.length && !failed && test === me) {
       const k = next++;
       const p = T.parts[k];
-      try { results[k] = await api(p.path, { ...p.body, level: db.settings.level }); }
+      try { results[k] = await api(p.path, { ...p.body, level: me.level }); }
       catch (e) { failed = e; return; }
       done++;
       const bar = $("#genBar", panel);
@@ -127,8 +171,10 @@ export async function startTest(type) {
   run(results);
 }
 
-function run(results) {
-  const { T } = test;
+/** 시험 화면을 만든다. kept가 있으면 보관해 둔 답과 시간으로 이어서 푼다 */
+function run(results, kept = null) {
+  const { T, level } = test;
+  test.results = results;
   panel.innerHTML = `
     <div class="test-bar"><b>${icon(T.icon)}${T.name}</b><span class="grow"></span>
       <span class="hint" id="tAnswered"></span><span class="timer" id="tTimer"></span><button class="primary sm" id="tSubmit">제출</button></div>
@@ -139,13 +185,23 @@ function run(results) {
   T.parts.forEach((p, k) => {
     const r = results[k];
     const add = (b, target) => { b.label = p.label; b.sec = p.sec; test.blocks.push(b); $(target, panel).appendChild(b.el); no += b.count; };
-    if (p.path === "/api/lc/part2") r.items.forEach((it) => add(buildLcBlock("part2", it, { startNo: no, maxPlays: T.maxPlays }), "#tLC"));
-    else if (p.path === "/api/lc/talk") r.sets.forEach((t) => add(buildLcBlock("talk", t, { startNo: no, maxPlays: T.maxPlays }), "#tLC"));
-    else add(rcBlock(r, no), "#tRC");
+    const lcOpts = (part) => {
+      const i = test.blocks.length;
+      return { startNo: no, maxPlays: T.maxPlays, plays: test.plays[i] || 0, onPlay: (n) => { test.plays[i] = n; keepSession(); }, part, level };
+    };
+    if (p.path === "/api/lc/part2") r.items.forEach((it) => add(buildLcBlock("part2", it, lcOpts("lc2")), "#tLC"));
+    else if (p.path === "/api/lc/talk") r.sets.forEach((t) => add(buildLcBlock("talk", t, lcOpts(`lc${p.body.part}`)), "#tLC"));
+    else add(rcBlock(r, no, { part: p.body.part, level }), "#tRC");
   });
+  kept?.picks?.forEach((picks, i) => picks.forEach((v, j) => {
+    const input = v >= 0 && $$(".choice input", $$(".q", test.blocks[i]?.el)[j])[v];
+    if (input) input.checked = true;
+  }));
   const total = no - 1;
   test.running = true;
-  test.end = Date.now() + T.min * 60_000;
+  test.end = kept?.end ?? Date.now() + T.min * 60_000;
+  keepSession();
+  for (const b of test.blocks) b.el.addEventListener("change", keepSession);
   const tick = () => {
     if (!test?.running) return;
     const left = Math.max(0, test.end - Date.now());
@@ -157,7 +213,6 @@ function run(results) {
     if (!left) { toast("시간이 끝나 자동으로 제출했어요"); finish(); }
   };
   test.timer = setInterval(tick, 500);
-  tick();
   const submit = async () => {
     const answered = $$("input:checked", panel).length;
     if (answered < total && !(await confirmDialog({ title: "제출할까요?", body: `아직 ${total - answered}문제를 풀지 않았어요. 안 푼 문제는 오답으로 처리돼요.`, ok: "제출" }))) return;
@@ -165,6 +220,7 @@ function run(results) {
   };
   $("#tSubmit", panel).onclick = submit;
   $("#tSubmit2", panel).onclick = submit;
+  tick();
 }
 
 function finish() {
@@ -172,17 +228,23 @@ function finish() {
   clearInterval(test.timer);
   test.running = false;
   stopSpeaking();
-  const { T, type } = test;
+  if (test.kept && loadSession()?.id !== test.id) { // 같은 시험을 두 번 기록하지 않는다
+    test = null;
+    toast("이 시험은 다른 탭에서 이미 끝냈어요");
+    return renderExam(panel);
+  }
+  clearSession();
+  const { T, type, level } = test;
   const parts = {};
   const sec = { lc: { ok: 0, n: 0 }, rc: { ok: 0, n: 0 } };
   for (const b of test.blocks) {
     const p = (parts[b.label] ||= { ok: 0, n: 0 });
     for (const r of b.grade()) { p.n++; sec[b.sec].n++; if (r.ok) { p.ok++; sec[b.sec].ok++; } }
   }
-  const lc = estSection(sec.lc.ok / Math.max(1, sec.lc.n));
-  const rc = estSection(sec.rc.ok / Math.max(1, sec.rc.n));
+  const lc = estSection(sec.lc.ok / Math.max(1, sec.lc.n), level);
+  const rc = estSection(sec.rc.ok / Math.max(1, sec.rc.n), level);
   const prev = latestScore();
-  const rec = { date: Date.now(), type, lc, rc, total: lc + rc, parts };
+  const rec = { date: Date.now(), type, level, lc, rc, total: lc + rc, parts };
   db.tests.push(rec);
   save();
   logActivity("test");
@@ -196,7 +258,7 @@ function finish() {
     <div class="hint">${T.name} 결과 · 예상 점수</div>
     <div class="big-num">${rec.total}<small>점</small></div>
     <div class="result-sub">LC <b>${lc}</b> · RC <b>${rc}</b>${prev != null ? ` · 지난번보다 <b class="${rec.total >= prev ? "up" : "down"}">${rec.total >= prev ? "+" : ""}${rec.total - prev}</b>` : ""}</div>
-    <p class="hint small">정답률로 계산한 대략적인 점수예요. 실제 토익 점수와 다를 수 있어요.</p>
+    <p class="hint small">${LEVELS[level]} 난이도 정답률로 계산한 대략적인 점수예요.${level === "advanced" ? "" : " 실제 시험보다 쉬운 만큼 조금 낮춰 계산했어요."} 실제 토익 점수와 다를 수 있어요.</p>
     <div class="part-bars">${Object.entries(parts).map(([name, p]) => {
       const v = pct(p.ok, p.n);
       return `<div class="pbar"><span>${esc(name)}</span><div class="meter"><i style="width:${v}%" class="${v < 60 ? "low" : ""}"></i></div><b>${p.ok}/${p.n}</b></div>`;

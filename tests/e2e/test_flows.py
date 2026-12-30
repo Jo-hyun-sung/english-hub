@@ -140,3 +140,125 @@ def test_mobile_navigation(page):
         expect(page.locator(f"#view-{view}")).to_have_class(re.compile(r"\bactive\b"))
         box = page.locator(f'.nav a[data-view="{view}"]').bounding_box()
         assert box["y"] > 700, "휴대폰에서는 메뉴가 화면 아래에 있어야 해요"
+
+
+def word(name, **kw):
+    return {"word": name, "meaning_ko": f"{name} 뜻", "part_of_speech": "n", "example_en": "", "example_ko": "",
+            "ease": 2.5, "interval": 0, "reps": 0, "due": 0, "added": 0, **kw}
+
+
+def stored(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('englishHub.v1'))")
+
+
+def test_two_tabs_keep_both_changes(page):
+    """탭 두 개에서 번갈아 공부해도 서로의 기록을 덮어쓰지 않는다"""
+    add = "async (w) => (await import('/static/js/core/srs.js')).addWord({ word: w, meaning_ko: w })"
+    open_app(page, "#/words/list", RETURNING)
+    other = page.context.new_page()
+    other.goto(page.base + "#/words/list")
+    expect(other.locator("#listInfo")).to_contain_text("단어 0개")
+    page.evaluate(add, "alpha")
+    expect(other.locator("#wBody")).to_contain_text("alpha")  # 열려 있는 화면도 새로 그려진다
+    other.evaluate(add, "beta")
+    expect(page.locator("#wBody")).to_contain_text("beta")
+    page.evaluate(add, "gamma")
+    assert {w["word"] for w in stored(page)["words"]} == {"alpha", "beta", "gamma"}
+
+
+def test_exam_survives_reload_and_scores_by_level(page):
+    """시험 중 새로고침 → 답과 남은 시간이 그대로 → 제출하면 난이도를 보정한 점수가 한 번만 기록된다"""
+    open_app(page, "#/toeic/exam", {**RETURNING, "settings": {"level": "basic"}})
+    page.click('[data-start="mock"]')
+    page.wait_for_selector("#tTimer")
+    for q in page.locator("#examPanel .q").all():
+        q.locator(".choice").first.click()
+    answered = page.locator("#examPanel .choice input:checked").count()
+    page.locator("#examPanel .play").first.click()  # 한 번 들었다
+    end = page.evaluate("JSON.parse(localStorage.getItem('englishHub.exam')).end")
+    page.reload()
+
+    page.click("#exResume")
+    expect(page.locator("#examPanel .choice input:checked")).to_have_count(answered)
+    expect(page.locator("#examPanel .play").first).to_contain_text("1회 남음")
+    assert page.evaluate("JSON.parse(localStorage.getItem('englishHub.exam')).end") == end
+    page.click("#tSubmit")
+    expect(page.locator(".result-card .big-num")).to_be_visible()
+    data = stored(page)
+    test = data["tests"][0]
+    assert len(data["tests"]) == 1 and test["level"] == "basic"
+    # 모든 문제에서 1번을 골라 1/3을 맞혔다: 보정 전에는 섹션마다 170점쯤
+    assert test["lc"] < 120 and test["rc"] < 120
+    assert {w["part"] for w in data["wrong"]} == {"lc2", "lc3", "lc4", "5", "6", "7"}
+    page.reload()
+    expect(page.locator('[data-start="mock"]')).to_be_visible()  # 끝낸 시험은 다시 안 뜬다
+
+
+def test_word_edit_and_delete_undo(page):
+    """단어장: 고치기(중복은 막기), 지우고 되돌리기. 복습 일정은 그대로"""
+    open_app(page, "#/words/list", {**RETURNING, "words": [word("invoice", reps=3, interval=8), word("budget")]})
+    page.click('[data-edit="invoice"]')
+    page.fill('dialog [name="word"]', "budget")
+    page.click('dialog [type="submit"]')
+    expect(page.locator("dialog .dlg-error")).to_contain_text("이미 단어장에 있어요")
+    page.fill('dialog [name="word"]', "invoice")
+    page.fill('dialog [name="meaning_ko"]', "청구서")
+    page.press('dialog [name="meaning_ko"]', "Enter")
+    expect(page.locator("#wBody")).to_contain_text("청구서")
+    page.click('[data-del="invoice"]')
+    expect(page.locator("#wBody")).not_to_contain_text("청구서")
+    page.evaluate("async () => (await import('/static/js/core/ui.js')).toast('다른 알림')")  # 되돌리기 버튼을 덮으면 안 된다
+    page.click(".toast-act")
+    expect(page.locator("#wBody tr").first).to_contain_text("청구서")
+    w = stored(page)["words"][0]
+    assert (w["word"], w["reps"], w["interval"]) == ("invoice", 3, 8)
+
+
+def test_wrong_note_filter_and_graduation(page):
+    """오답 노트: 파트로 거르고, 한 번 맞히면 내일로, 두 번째 맞히면 빠진다"""
+    q = {"question": "It is due ------- Friday.", "choices": ["by", "until", "at", "in"], "answer_index": 0, "explanation_ko": "마감",
+         "section": "rc", "passage": "", "date": 0}
+    open_app(page, "#/toeic/wrong", {**RETURNING, "wrong": [
+        {**q, "id": "a", "category": "전치사", "hits": 1, "next": 0}, {**q, "id": "b", "category": "전치사"}, {**q, "id": "c", "category": "품사"},
+        {**q, "id": "d", "category": "의문사", "section": "lc", "question": "[듣기] When?"}]})
+    page.click('#wrongPart [data-v="5"]')
+    expect(page.locator("#wrongSet .q")).to_have_count(3)
+    page.select_option("#wrongCat", "전치사")
+    expect(page.locator("#wrongSet .q")).to_have_count(2)
+    for box in page.locator("#wrongSet .q").all():
+        box.locator(".choice").first.click()
+    page.click("#wrongSet .submit")
+    expect(page.locator("#wrongSet .q").nth(0)).to_contain_text("노트에서 뺐어요")
+    expect(page.locator("#wrongSet .q").nth(1)).to_contain_text("내일 한 번 더")
+    page.click('#wrongSet [data-act="0"]')
+    expect(page.locator(".wrong-tools")).to_contain_text("내일 다시 나올 문제 1개")
+    assert [w["id"] for w in stored(page)["wrong"]] == ["b", "c", "d"]
+
+
+def test_nickname_dialog_enter_saves(page):
+    """닉네임 창: Enter는 저장, Esc와 취소는 그대로 두기"""
+    open_app(page, "#/home", RETURNING)
+    page.click("#pfNick")
+    page.fill("#dlgInput", "민지")
+    page.press("#dlgInput", "Enter")
+    expect(page.locator("#pfNick")).to_contain_text("민지")
+    for cancel in (lambda: page.keyboard.press("Escape"), lambda: page.click("dialog [data-cancel]")):
+        page.click("#pfNick")
+        page.fill("#dlgInput", "다른 이름")
+        cancel()
+        expect(page.locator("dialog")).to_be_hidden()
+        assert stored(page)["settings"]["nickname"] == "민지"
+
+
+def test_save_failure_is_visible(page):
+    """저장 공간이 부족하면 '저장했어요' 대신 경고를 보여 주고, 다시 저장되면 사라진다"""
+    open_app(page, "#/words/list", RETURNING)
+    add = "async (w) => (await import('/static/js/core/srs.js')).addWord({ word: w, meaning_ko: w })"
+    page.evaluate("() => { window._set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('full'); }; }")
+    page.evaluate(add, "alpha")
+    expect(page.locator("#toast")).to_contain_text("저장하지 못했어요")
+    expect(page.locator("#saveBanner")).to_be_visible()
+    page.evaluate("() => { Storage.prototype.setItem = window._set; }")
+    page.evaluate(add, "beta")
+    expect(page.locator("#saveBanner")).to_be_hidden()
+    assert len(stored(page)["words"]) == 2

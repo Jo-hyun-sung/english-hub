@@ -1,7 +1,7 @@
 // 📈 기록: 이번 주 요약 · 공부 시간 · 학습 잔디 · 토익 유형별 정답률 · 점수 추이 · 배지
-import { db, dayKey, studied, streak } from "../core/store.js";
+import { db, dayKey, studied, streak, on } from "../core/store.js";
 import { $, $$, esc, icon, pct } from "../core/dom.js";
-import { register } from "../core/router.js";
+import { register, currentView } from "../core/router.js";
 import { pageHead, empty } from "../core/ui.js";
 import { barChart, heatmap } from "../core/charts.js";
 import { BADGES, levelInfo } from "../core/progress.js";
@@ -15,6 +15,8 @@ register("records", {
   init(el) { sec = el; },
   enter: render,
 });
+
+on("sync", () => currentView() === "records" && render());
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 

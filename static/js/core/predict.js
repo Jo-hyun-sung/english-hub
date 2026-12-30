@@ -13,6 +13,10 @@ const TEST_WEIGHT = 8, TEST_STALE_DAYS = 30, PRIOR = 0.45, PRIOR_WEIGHT = 3;
 
 /** 정답률 → 섹션 점수(5~495, 5점 단위) */
 export const sectionScore = (acc) => Math.max(5, Math.min(495, Math.round((5 + Math.max(0, Math.min(1, acc)) * 490) / 5) * 5));
+/** 쉬운 난이도로 푼 정답률은 실제 시험보다 높게 나오므로 난이도만큼 깎는다 */
+export const adjustAcc = (acc, level) => acc - (LEVEL_PENALTY[level] ?? LEVEL_PENALTY.intermediate);
+/** 시험 정답률 → 섹션 점수(5~495) */
+export const estSection = (acc, level) => sectionScore(adjustAcc(acc, level));
 const accOf = (score) => (score - 5) / 490;
 
 /**
@@ -26,7 +30,7 @@ export function predictSection(recent, section, test, now = Date.now()) {
   items.forEach((r, i) => {
     const w = 0.5 ** ((n - 1 - i) / HALF_LIFE);
     sw += w; sw2 += w * w;
-    sum += w * ((r.ok ? 1 : 0) - (LEVEL_PENALTY[r.lv] ?? LEVEL_PENALTY.intermediate));
+    sum += w * adjustAcc(r.ok ? 1 : 0, r.lv);
   });
   const hasTest = test && Number.isFinite(test[section]);
   if (n < MIN_ANSWERS && !hasTest) return { score: null, n, need: MIN_ANSWERS - n };

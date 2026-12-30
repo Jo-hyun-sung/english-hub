@@ -1,11 +1,12 @@
 // ⚙️ 설정: 학습량 · 음성 · 화면 · 데이터 백업 · 휴대폰 접속
-import { db, save, KEY, today, LEVELS, on, emit } from "../core/store.js";
+import { db, save, replaceAll, KEY, today, LEVELS, on, emit } from "../core/store.js";
 import { levelInfo, nickname, renderProfile, NICK_MAX } from "../core/progress.js";
 import { $, $$, esc, icon } from "../core/dom.js";
 import { register } from "../core/router.js";
 import { pageHead, segmented, toast, confirmDialog, applyTheme } from "../core/ui.js";
 import { speakLines, VOICES, canListen, micAllowed } from "../core/speech.js";
 import { renderAiConnect } from "./aiconnect.js";
+import { clearSession } from "./exam.js";
 import { restartWelcome } from "./welcome.js";
 import { remindSupported, enableReminder, disableReminder, showReminder, syncReminderState } from "../core/remind.js";
 
@@ -47,7 +48,7 @@ function importData(file) {
       ok: "불러오기", danger: true,
     });
     if (!ok) return;
-    localStorage.setItem(KEY, JSON.stringify(data));
+    try { replaceAll(data); } catch { return toast("저장 공간이 부족해서 불러오지 못했어요", "bad"); }
     toast("불러왔어요. 새로고침합니다", "good");
     setTimeout(() => location.reload(), 700);
   };
@@ -196,6 +197,7 @@ function render() {
     const ok = await confirmDialog({ title: "모든 기록을 지울까요?", body: "단어장, 토익 기록, XP, 대화 기록이 모두 사라지고 되돌릴 수 없어요. 계속하려면 <b>초기화</b>라고 입력하세요.", ok: "모두 지우기", danger: true, input: "초기화" });
     if (!ok) return toast("취소했어요");
     localStorage.removeItem(KEY);
+    clearSession();
     location.reload();
   };
 }

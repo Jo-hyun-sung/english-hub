@@ -175,3 +175,80 @@ test("가져온 자막 정리: 시간 표시 · [음악] · SRT 번호를 지우
   assert.equal(matchMine("formats", new Set(["form"])), null);
   assert.equal(matchMine("company’s", new Set(["company"])), "company");
 });
+
+test("schedule: '어려움'은 항상 '알맞음'보다 먼저 다시 나온다", () => {
+  for (const w of [{ reps: 0, interval: 0, ease: 2.5 }, { reps: 1, interval: 1, ease: 2.5 }, { reps: 2, interval: 3, ease: 2.5 },
+    { reps: 3, interval: 8, ease: 2.5 }, { reps: 5, interval: 3, ease: 1.3 }, { reps: 9, interval: 60, ease: 1.3 }]) {
+    const [again, hard, good, easy] = [0, 3, 4, 5].map((q) => schedule(w, q));
+    assert.ok(again.due < hard.due && hard.due < good.due && good.due < easy.due, JSON.stringify([w, hard.interval, good.interval, easy.interval]));
+  }
+  assert.equal(intervalLabel(schedule({ reps: 0, interval: 0, ease: 2.5 }, 3)), "10분");
+});
+
+test("시험 점수: 같은 정답률이면 쉬운 난이도가 더 낮고, 기초 만점은 990점이 아니다", async () => {
+  const { estSection } = await import("../../static/js/core/predict.js");
+  assert.ok(estSection(0.8, "basic") < estSection(0.8, "intermediate") && estSection(0.8, "intermediate") < estSection(0.8, "advanced"));
+  assert.ok(estSection(1, "basic") * 2 < 900);
+  assert.equal(estSection(1, "advanced"), 495);
+  assert.equal(estSection(0, "basic"), 5);
+});
+
+test("오답 노트: 다른 날 두 번 연속 맞혀야 빠지고, 틀리면 처음부터", async () => {
+  const { gradeWrong, isReady } = await import("../../static/js/core/wrongnote.js");
+  const now = new Date(2026, 0, 5, 21, 0).getTime(), tomorrow = new Date(2026, 0, 6, 0, 0).getTime();
+  const w = {};
+  assert.ok(isReady(w, now)); // 예전 기록(hits·next 없음)은 바로 풀 수 있다
+  assert.equal(gradeWrong(w, true, now), false);
+  assert.ok(!isReady(w, now) && isReady(w, tomorrow));
+  assert.equal(gradeWrong(w, false, tomorrow), false);
+  assert.equal(w.hits, 0);
+  assert.ok(isReady(w, tomorrow));
+  gradeWrong(w, true, tomorrow);
+  assert.equal(gradeWrong(w, true, tomorrow + DAY), true);
+});
+
+test("오답 노트: 파트가 없는 예전 기록도 파트를 알아내고 거를 수 있다", async () => {
+  const { partOf, filterWrong, countBy } = await import("../../static/js/core/wrongnote.js");
+  const list = [
+    { section: "rc", question: "The ------- report", passage: "", category: "품사" },
+    { section: "rc", question: "(1)", passage: "Dear all, please (1) ------- it.", category: "어휘" },
+    { section: "rc", question: "What is it about?", passage: "Dear all, thank you.", category: "주제" },
+    { section: "lc", question: "[듣기] Where is it?", passage: "", category: "의문사" },
+    { section: "lc", question: "[사진] 회의", passage: "", category: "사진" },
+    { section: "lc", question: "What?", passage: "M: Hi\nW: Hello", category: "주제" },
+    { section: "lc", question: "What?", passage: "W: Hi\nW: Welcome", category: "주제" },
+    { section: "rc", part: "7", question: "x", passage: "", category: "주제" },
+  ];
+  assert.deepEqual(list.map(partOf), ["5", "6", "7", "lc2", "lc1", "lc3", "lc4", "7"]);
+  assert.equal(partOf({ section: "rc", part: "<img src=x onerror=alert(1)>", question: "x" }), "5"); // 백업 파일의 이상한 값은 쓰지 않는다
+  assert.equal(filterWrong(list, { part: "7" }).length, 2);
+  assert.equal(filterWrong(list, { part: "lc3", cat: "주제" }).length, 1);
+  assert.deepEqual(countBy(list, (w) => w.category)[0], ["주제", 4]);
+});
+
+test("단어 삭제 되돌리기와 수정: 위치와 복습 일정이 그대로다", async () => {
+  const { db } = await import("../../static/js/core/store.js");
+  const { removeWord, updateWord } = await import("../../static/js/core/srs.js");
+  db.words = ["a", "b", "c"].map((word, i) => ({ word, meaning_ko: word, due: i, reps: i, interval: i, ease: 2.5 }));
+  const undo = removeWord("b");
+  assert.deepEqual(db.words.map((w) => w.word), ["a", "c"]);
+  assert.equal(undo(), true);
+  assert.equal(undo(), false); // 두 번 눌러도 한 번만
+  assert.deepEqual(db.words.map((w) => w.word), ["a", "b", "c"]);
+  assert.equal(db.words[1].reps, 1);
+  const b = db.words[1];
+  assert.match(updateWord(b, { word: "C", meaning_ko: "x" }), /이미/);
+  assert.match(updateWord(b, { word: "b", meaning_ko: " " }), /비워/);
+  assert.equal(b.meaning_ko, "b");
+  updateWord(b, { word: "bee", meaning_ko: "벌" });
+  assert.deepEqual([b.word, b.meaning_ko, b.reps, b.due], ["bee", "벌", 1, 1]);
+});
+
+test("adopt: 다른 탭의 기록을 받아도 화면이 들고 있던 객체는 그대로 이어진다", async () => {
+  const { adopt } = await import("../../static/js/core/store.js");
+  const db = { settings: { rate: 1, old: 1 }, words: [{ word: "a", n: 1 }, { word: "b", n: 1 }], days: {} };
+  const { settings, words } = db, b = words[1];
+  adopt(db, { settings: { rate: 2 }, words: [{ word: "new", n: 0 }, { word: "b", n: 5 }], days: { d: { rc: 1 } } });
+  assert.ok(db.settings === settings && db.words === words && db.words[1] === b);
+  assert.deepEqual(db, { settings: { rate: 2 }, words: [{ word: "new", n: 0 }, { word: "b", n: 5 }], days: { d: { rc: 1 } } });
+});

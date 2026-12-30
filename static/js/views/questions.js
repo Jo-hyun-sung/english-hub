@@ -110,8 +110,8 @@ function addAskBox(ex, box, q, pick, ok) {
   };
 }
 
-/** 정답/오답 기록 (section: rc | lc). 신고하면 되돌릴 수 있게 기록 정보를 돌려준다 */
-export function recordToeic(q, ok, passage = "", section = "rc") {
+/** 정답/오답 기록 (section: rc | lc, part: PART_LABEL의 키, level: 문제를 만든 난이도). 신고하면 되돌릴 수 있게 기록 정보를 돌려준다 */
+export function recordToeic(q, ok, passage = "", section = "rc", { part = "", level = db.settings.level } = {}) {
   const t = db.toeic;
   t.total++; if (ok) t.correct++;
   const sec = (t[section] ||= { correct: 0, total: 0 });
@@ -124,13 +124,13 @@ export function recordToeic(q, ok, passage = "", section = "rc") {
   let wrongId = null;
   if (!ok) {
     wrongId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    db.wrong.unshift({ ...q, passage, section, id: wrongId, date: Date.now() });
+    db.wrong.unshift({ ...q, passage, section, part, id: wrongId, date: Date.now() });
     db.wrong = db.wrong.slice(0, 200);
     addMistakeWord(q);
   }
   if (section === "lc") adaptRate(ok);
   const stamp = Date.now() + Math.random();
-  (t.recent ||= []).push({ s: section, ok: ok ? 1 : 0, lv: db.settings.level, t: stamp });
+  (t.recent ||= []).push({ s: section, ok: ok ? 1 : 0, lv: level, t: stamp });
   if (t.recent.length > 300) t.recent.splice(0, t.recent.length - 300);
   trackPrediction();
   logActivity(ok ? "toeic_ok" : "toeic");
@@ -228,7 +228,7 @@ export const scoreLine = (ok, n) =>
 
 /**
  * RC 문제 세트를 그린다 (연습 · 오답 노트).
- * opts.onAnswer(q, ok, set) → 기록 정보(rec) / opts.actions: [[label, fn, primary?]]
+ * opts.onAnswer(q, ok, set) → 기록 정보(rec), 다시 풀기(retry)면 해설 아래에 보여 줄 문구 / opts.actions: [[label, fn, primary?]]
  */
 export function renderQuestionSet(container, set, { onAnswer, retry = false, head = "", actions = [] } = {}) {
   const id = uid("rc");
@@ -259,6 +259,7 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
       if (ok) correct++;
       const rec = onAnswer?.(q, ok, set);
       if (rec && !retry) addReportLink(box, q, ok, rec);
+      if (rec && retry) $(".explain", box).insertAdjacentHTML("beforeend", `<div class="hint small">${esc(rec)}</div>`);
     });
     const foot = $(".qset-foot", root);
     foot.innerHTML = scoreLine(correct, n) + `<span class="grow"></span>` +
@@ -269,7 +270,7 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
 }
 
 /** 모의고사용 RC 블록 — 채점은 시험 끝에 한꺼번에 */
-export function rcBlock(set, startNo) {
+export function rcBlock(set, startNo, { part = "", level } = {}) {
   const el = document.createElement("div");
   el.className = "block";
   const id = uid("rc");
@@ -279,7 +280,7 @@ export function rcBlock(set, startNo) {
     const box = $$(".q", el)[i];
     const pick = picked(el, `${id}-${i}`);
     const ok = markQuestion(box, q, pick, `<span class="tag">${esc(q.category)}</span>`);
-    recordToeic(q, ok, set.passage, "rc");
+    recordToeic(q, ok, set.passage, "rc", { part, level });
     return { q, ok };
   });
   return { el, grade, count: set.questions.length };

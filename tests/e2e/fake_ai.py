@@ -14,7 +14,17 @@ PART5 = [
      "answer_index": 2, "category": "동사 시제", "explanation_ko": "next Monday는 미래라서 will lead가 맞아요.", "key_word": "session", "key_word_ko": "시간, 회의"},
 ]
 
+PART2 = [
+    {"question": q, "question_ko": "질문", "choices": ["At nine.", "In the lobby.", "Ms. Lee did."], "choices_ko": ["9시에요.", "로비에서요.", "이 씨가요."],
+     "answer_index": a, "category": "의문사 의문문", "explanation_ko": "의문사를 들어요.", "key_word": "", "key_word_ko": ""}
+    for a, q in enumerate(["When does it start?", "Where is the meeting?", "Who wrote the report?"])
+]
+TALK_QS = [{**q, "category": "세부 사항", "key_word": "", "key_word_ko": ""} for q in PART5]
+
 REPLIES = {
+    "Part2Set": {"items": PART2},
+    "TalkResponse": {"sets": [{"setting_ko": "사무실", "script_ko": "대화", "questions": TALK_QS,
+                               "lines": [{"speaker": "M", "text": "Is the report ready?"}, {"speaker": "W", "text": "Almost."}]}]},
     "ToeicSet": {"passage": "", "questions": PART5},
     "Solved": {"answers": [q["answer_index"] for q in PART5]},
     "QuestionAnswer": {"reply_ko": "빈칸 뒤 Friday afternoon은 마감 시점이라 '~까지'를 뜻하는 by가 와요. until은 계속되는 상태에 써요."},

@@ -1,13 +1,27 @@
 // 공통 UI 조각: 토스트 · 로딩 · 오류 · 대화상자 · 탭 · 축하
 import { $, $$, esc, icon, h, hydrateIcons } from "./dom.js";
 
-export function toast(msg, kind = "") {
+/** action = { label, fn }을 주면 버튼이 붙고 더 오래 보인다 (예: 되돌리기) */
+export function toast(msg, kind = "", action = null) {
+  // 버튼이 있는 알림은 다른 알림(배지 등)이 덮지 않게, 끝난 뒤에 차례로 보여 준다
+  if (toast.held && !action) { toast.queue.push([msg, kind]); return; }
   const t = $("#toast");
   t.className = `toast show ${kind}`;
-  t.innerHTML = `${kind === "good" ? icon("check") : kind === "bad" ? icon("alert") : ""}<span>${esc(msg)}</span>`;
+  t.innerHTML = `${kind === "good" ? icon("check") : kind === "bad" ? icon("alert") : ""}<span>${esc(msg)}</span>${action ? `<button type="button" class="toast-act">${esc(action.label)}</button>` : ""}`;
+  $(".toast-act", t)?.addEventListener("click", () => { close(); action.fn(); });
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove("show"), 2600);
+  toast.held = !!action;
+  const close = () => {
+    clearTimeout(toast.timer);
+    t.classList.remove("show");
+    toast.held = false;
+    const next = toast.queue.shift();
+    if (next) toast.timer = setTimeout(() => toast(...next), 250);
+  };
+  toast.timer = setTimeout(close, action ? 7000 : 2600);
 }
+toast.held = false;
+toast.queue = [];
 
 export const spinner = (msg) => `<div class="loading"><span class="spin"></span><span>${esc(msg)}</span></div>`;
 export const loadingCard = (msg, sub = "") =>
@@ -103,14 +117,49 @@ export function promptDialog({ title, body = "", value = "", placeholder = "", m
       ${body ? `<p>${body}</p>` : ""}
       <input id="dlgInput" autocomplete="off" maxlength="${maxLength}" placeholder="${esc(placeholder)}" value="${esc(value)}">
       <div class="dlg-actions">
-        <button value="cancel" type="submit">취소</button>
+        <button type="button" data-cancel>취소</button>
         <button value="ok" type="submit" class="primary" id="dlgOk">${esc(ok)}</button>
       </div>
     </form>`;
   return new Promise((resolve) => {
     dlg.onclose = () => resolve(dlg.returnValue === "ok" ? $("#dlgInput").value.trim() : null);
+    $("[data-cancel]", dlg).onclick = () => dlg.close("cancel"); // submit 버튼이면 Enter가 '취소'로 처리된다
+    dlg.returnValue = "";
     dlg.showModal();
     $("#dlgInput").select();
+  });
+}
+
+/**
+ * 여러 칸 입력 대화상자. fields: [{ name, label, value, required, multiline, maxLength }]
+ * onSubmit(values)이 문구를 돌려주면 닫지 않고 그 문구를 보여 준다. 저장하면 true, 취소하면 false
+ */
+export function formDialog({ title, fields, ok = "저장", onSubmit }) {
+  const dlg = $("#dialog");
+  dlg.innerHTML = `
+    <form class="dlg">
+      <h3>${esc(title)}</h3>
+      ${fields.map((f) => `<label class="field"><span class="field-label">${esc(f.label)}</span>${f.multiline
+        ? `<textarea name="${f.name}" rows="2" maxlength="${f.maxLength || 300}">${esc(f.value)}</textarea>`
+        : `<input name="${f.name}" autocomplete="off" maxlength="${f.maxLength || 100}" value="${esc(f.value)}" ${f.required ? "required" : ""}>`}</label>`).join("")}
+      <p class="dlg-error" role="alert"></p>
+      <div class="dlg-actions">
+        <button type="button" data-cancel>취소</button>
+        <button type="submit" class="primary">${esc(ok)}</button>
+      </div>
+    </form>`;
+  return new Promise((resolve) => {
+    dlg.returnValue = "";
+    dlg.onclose = () => resolve(dlg.returnValue === "ok");
+    $("[data-cancel]", dlg).onclick = () => dlg.close("cancel");
+    $("form", dlg).onsubmit = (e) => {
+      e.preventDefault();
+      const error = onSubmit(Object.fromEntries(new FormData(e.target)));
+      if (error) $(".dlg-error", dlg).textContent = error;
+      else dlg.close("ok");
+    };
+    dlg.showModal();
+    $("input", dlg).focus();
   });
 }
 

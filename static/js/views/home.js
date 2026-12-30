@@ -20,7 +20,7 @@ register("home", {
   init(el) { sec = el; },
   enter: render,
 });
-for (const evt of ["activity", "words", "toeic", "profile", "plan", "ai"]) on(evt, () => currentView() === "home" && render());
+for (const evt of ["activity", "words", "toeic", "profile", "plan", "ai", "sync"]) on(evt, () => currentView() === "home" && render());
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 

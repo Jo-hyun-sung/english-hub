@@ -17,12 +17,12 @@ const part2Lines = (it) => [
 
 const part1Lines = (it) => it.choices.map((c, j) => ({ speaker: "M", text: `${"ABCD"[j]}. ${c}` }));
 
-/** 재생 버튼. maxPlays를 주면 재생 횟수를 제한한다 (모의고사) */
-export function playButton(lines, { label = "듣기", maxPlays = 0, onLine } = {}) {
+/** 재생 버튼. maxPlays를 주면 재생 횟수를 제한한다 (모의고사). plays: 이미 들은 횟수 */
+export function playButton(lines, { label = "듣기", maxPlays = 0, plays = 0, onPlay, onLine } = {}) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "play";
-  let plays = 0, playing = false;
+  let playing = false;
   const idle = () => {
     btn.innerHTML = `${icon("play")}<span>${label}</span>${maxPlays ? `<small>${maxPlays - plays}회 남음</small>` : ""}`;
     btn.classList.remove("on");
@@ -33,6 +33,7 @@ export function playButton(lines, { label = "듣기", maxPlays = 0, onLine } = {
     if (playing) { stopSpeaking(); return; }
     if (maxPlays && plays >= maxPlays) return;
     plays++;
+    onPlay?.(plays);
     $$(".play.on").forEach((b) => b.dispatchEvent(new Event("stopped")));
     playing = true;
     btn.classList.add("on");
@@ -45,7 +46,7 @@ export function playButton(lines, { label = "듣기", maxPlays = 0, onLine } = {
 }
 
 /** LC 블록. kind: part1 | part2 | talk → { el, grade(record), answered(), count, subtitles(on) } */
-export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles = false } = {}) {
+export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0, onPlay, subtitles = false, part = "", level } = {}) {
   const el = document.createElement("div");
   el.className = "block lc";
   const id = uid("lc");
@@ -58,14 +59,14 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles 
       <img class="p1-photo" src="${data.photoUrl}" alt="Part 1 문제 사진">
       <div class="script ${subtitles ? "" : "hidden"}">${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
       ${questionHtml(startNo, qs[0], `${id}-0`, { title: "사진을 가장 잘 묘사한 문장은?", textless: true })}`;
-    el.querySelector(".play-slot").appendChild(playButton(part1Lines(data), { maxPlays }));
+    el.querySelector(".play-slot").appendChild(playButton(part1Lines(data), { maxPlays, plays, onPlay }));
   } else if (kind === "part2") {
     qs = [{ question: data.question, choices: data.choices, answer_index: data.answer_index, category: data.category, explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko }];
     el.innerHTML = `
       <div class="lc-top"><span class="play-slot"></span><span class="hint">질문을 듣고 가장 알맞은 응답을 고르세요</span></div>
       <div class="script ${subtitles ? "" : "hidden"}"><div class="line"><b>Q</b> ${esc(data.question)}</div>${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
       ${questionHtml(startNo, qs[0], `${id}-0`, { title: "가장 알맞은 응답은?", textless: true })}`;
-    el.querySelector(".play-slot").appendChild(playButton(part2Lines(data), { maxPlays }));
+    el.querySelector(".play-slot").appendChild(playButton(part2Lines(data), { maxPlays, plays, onPlay }));
   } else {
     qs = data.questions;
     el.innerHTML = `
@@ -73,7 +74,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles 
       <div class="script ${subtitles ? "" : "hidden"}">${data.lines.map((l, k) => `<div class="line" data-k="${k}"><b>${esc(l.speaker)}</b> ${esc(l.text)}</div>`).join("")}</div>
       ${qs.map((q, i) => questionHtml(startNo + i, q, `${id}-${i}`)).join("")}`;
     const highlight = (k) => $$(".line", el).forEach((x) => x.classList.toggle("now", +x.dataset.k === k));
-    el.querySelector(".play-slot").appendChild(playButton(data.lines, { label: kind === "talk" && data.lines.every((l) => l.speaker === data.lines[0].speaker) ? "담화 듣기" : "대화 듣기", maxPlays, onLine: highlight }));
+    el.querySelector(".play-slot").appendChild(playButton(data.lines, { label: kind === "talk" && data.lines.every((l) => l.speaker === data.lines[0].speaker) ? "담화 듣기" : "대화 듣기", maxPlays, plays, onPlay, onLine: highlight }));
   }
 
   const answered = () => qs.every((_, i) => picked(el, `${id}-${i}`) >= 0);
@@ -100,7 +101,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, subtitles 
     if (record) {
       const script = kind !== "talk" ? "" : data.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
       results.forEach((r) => {
-        const rec = recordToeic({ ...r.q, question: kind === "part2" ? `[듣기] ${data.question}` : r.q.question }, r.ok, script, "lc");
+        const rec = recordToeic({ ...r.q, question: kind === "part2" ? `[듣기] ${data.question}` : r.q.question }, r.ok, script, "lc", { part, level });
         addReportLink(r.box, r.q, r.ok, rec);
       });
     }
@@ -116,20 +117,22 @@ export async function generateLC(area, part, count, { again, home, photos } = {}
   area.innerHTML = loadingCard(part === "lc1" ? "사진을 보고 문제를 만들고, 다른 AI가 사진을 보며 정답을 검증하는 중…" : "듣기 대본과 문제를 만들고 정답을 검증하는 중…",
     part === "lc1" ? "사진 한 장에 5~10초쯤 걸려요" : "보통 5~15초 걸려요");
   let blocks, verified;
+  const level = db.settings.level; // 푸는 동안 설정을 바꿔도 만든 난이도로 기록한다
+  const opts = { subtitles: db.settings.subtitles, part, level };
   try {
     if (part === "lc1") {
       const items = await part1Items(photos, area);
       verified = true;
-      blocks = items.map((it, i) => buildLcBlock("part1", it, { startNo: i + 1, subtitles: db.settings.subtitles }));
+      blocks = items.map((it, i) => buildLcBlock("part1", it, { ...opts, startNo: i + 1 }));
     } else if (part === "lc2") {
-      const res = await api("/api/lc/part2", { count, level: db.settings.level });
+      const res = await api("/api/lc/part2", { count, level });
       verified = res.verified;
-      blocks = res.items.map((it, i) => buildLcBlock("part2", it, { startNo: i + 1, subtitles: db.settings.subtitles }));
+      blocks = res.items.map((it, i) => buildLcBlock("part2", it, { ...opts, startNo: i + 1 }));
     } else {
-      const res = await api("/api/lc/talk", { part: part.slice(2), sets: Math.min(count, 3), level: db.settings.level });
+      const res = await api("/api/lc/talk", { part: part.slice(2), sets: Math.min(count, 3), level });
       verified = res.verified;
       let no = 1;
-      blocks = res.sets.map((t) => { const b = buildLcBlock("talk", t, { startNo: no, subtitles: db.settings.subtitles }); no += b.count; return b; });
+      blocks = res.sets.map((t) => { const b = buildLcBlock("talk", t, { ...opts, startNo: no }); no += b.count; return b; });
     }
   } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home, photos }), home); return; }
 

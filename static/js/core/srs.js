@@ -1,5 +1,5 @@
 // 단어장과 간격 반복(SM-2를 단순화한 방식)
-import { db, save, emit, logActivity, DAY } from "./store.js";
+import { db, save, emit, logActivity, saveFailed, DAY } from "./store.js";
 import { toast } from "./ui.js";
 
 export const dueWords = () => db.words.filter((w) => w.due <= Date.now());
@@ -14,7 +14,8 @@ export function addWord(info) {
   db.words.unshift({ ...info, ease: 2.5, interval: 0, reps: 0, due: Date.now(), added: Date.now() });
   logActivity("word");
   emit("words");
-  toast(`'${info.word}' 저장했어요`, "good");
+  if (saveFailed()) toast("저장 공간이 부족해서 저장하지 못했어요", "bad");
+  else toast(`'${info.word}' 저장했어요`, "good");
   return true;
 }
 
@@ -30,23 +31,50 @@ export function addWords(list) {
   return n;
 }
 
+/** 단어를 지우고, 되돌리는 함수를 돌려준다 (복습 기록까지 그대로 살아난다) */
 export function removeWord(word) {
-  db.words = db.words.filter((w) => w.word !== word);
+  const index = db.words.findIndex((w) => w.word === word);
+  if (index < 0) return () => false;
+  const [removed] = db.words.splice(index, 1);
   save();
   emit("words");
+  return () => {
+    if (hasWord(removed.word)) return false;
+    db.words.splice(Math.min(index, db.words.length), 0, removed);
+    save();
+    emit("words");
+    return true;
+  };
+}
+
+const EDITABLE = ["word", "part_of_speech", "meaning_ko", "example_en", "example_ko"];
+
+/** 단어 내용만 고친다 (복습 일정은 그대로). 문제가 있으면 안내 문구, 잘 되면 "" */
+export function updateWord(w, values) {
+  const next = Object.fromEntries(EDITABLE.map((k) => [k, String(values[k] ?? w[k] ?? "").trim()]));
+  if (!next.word || !next.meaning_ko) return "단어와 뜻은 비워 둘 수 없어요";
+  if (db.words.some((x) => x !== w && x.word.toLowerCase() === next.word.toLowerCase())) return `'${next.word}'은(는) 이미 단어장에 있어요`;
+  Object.assign(w, next);
+  const ok = save();
+  emit("words");
+  return ok ? "" : "저장 공간이 부족해서 저장하지 못했어요";
 }
 
 /** 평가(q)에 따른 다음 일정 계산 — 부작용 없음. q: 0=다시, 3=어려움, 4=알맞음, 5=쉬움 */
 export function schedule(w, q) {
   if (q < 3) return { reps: 0, interval: 0, ease: w.ease, due: Date.now() + 60_000 };
+  // 처음 보는 단어가 어려웠으면 내일로 넘기지 않고 오늘 조금 뒤에 한 번 더
+  if (q === 3 && w.reps === 0) return { reps: 0, interval: 0, ease: w.ease, due: Date.now() + 10 * 60_000 };
   const reps = w.reps + 1;
-  let interval = reps === 1 ? 1 : reps === 2 ? 3 : Math.round(w.interval * w.ease);
+  const hard = Math.max(w.interval + 1, Math.round(w.interval * 1.2)); // "어려움"은 조금만 늘린다
+  let interval = reps === 1 ? 1 : reps === 2 ? 3 : Math.max(hard + 1, Math.round(w.interval * w.ease));
+  if (q === 3) interval = Math.min(hard, interval - 1);
   if (q === 5) interval = Math.max(interval + 1, Math.round(interval * 1.3)); // "쉬움"은 항상 "알아요"보다 길게
   const ease = Math.max(1.3, w.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
   return { reps, interval, ease, due: Date.now() + interval * DAY };
 }
 
-export const intervalLabel = (s) => (s.interval ? `${s.interval}일` : "1분");
+export const intervalLabel = (s) => (s.interval ? `${s.interval}일` : `${Math.max(1, Math.round((s.due - Date.now()) / 60_000))}분`);
 
 export function gradeWord(w, q) {
   Object.assign(w, schedule(w, q));
@@ -56,7 +84,9 @@ export function gradeWord(w, q) {
 
 export function nextDueText() {
   if (!db.words.length) return "";
-  const days = Math.ceil((Math.min(...db.words.map((w) => w.due)) - Date.now()) / DAY);
+  const left = Math.min(...db.words.map((w) => w.due)) - Date.now();
+  if (left < 60 * 60_000) return `${Math.max(1, Math.ceil(left / 60_000))}분 후`;
+  const days = Math.ceil(left / DAY);
   return days <= 1 ? "내일" : `${days}일 후`;
 }
 
