@@ -1,5 +1,6 @@
 // ⚙️ 설정: 학습량 · 음성 · 화면 · 데이터 백업 · 휴대폰 접속
 import { db, save, replaceAll, KEY, today, LEVELS, on, emit } from "../core/store.js";
+import { backupProblem } from "../core/backup.js";
 import { levelInfo, nickname, renderProfile, NICK_MAX } from "../core/progress.js";
 import { $, $$, esc, icon } from "../core/dom.js";
 import { register } from "../core/router.js";
@@ -40,7 +41,9 @@ function importData(file) {
     let parsed;
     try { parsed = JSON.parse(reader.result); } catch { return toast("백업 파일을 읽을 수 없어요 (JSON이 아님)", "bad"); }
     const data = parsed?.app === "english-hub" ? parsed.data : parsed;
-    if (!data || !Array.isArray(data.words) || typeof data.days !== "object") return toast("English Hub 백업 파일이 아니에요", "bad");
+    if (!data || !data.words || !("days" in data)) return toast("English Hub 백업 파일이 아니에요", "bad");
+    const problem = backupProblem(data);
+    if (problem) return toast(`백업 파일이 손상돼서 불러올 수 없어요 (${problem}). 지금 기록은 그대로예요`, "bad");
     const when = parsed.exported ? new Date(parsed.exported).toLocaleString("ko-KR") : "알 수 없음";
     const ok = await confirmDialog({
       title: "백업을 불러올까요?",

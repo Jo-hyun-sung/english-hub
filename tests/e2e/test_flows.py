@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from mimetypes import guess_type
 from pathlib import Path
 
@@ -298,12 +298,42 @@ def tampered(**kw):
         **kw}
 
 
-def import_backup(page, data):
-    """설정 화면에서 백업 파일을 불러오고 새로고침까지 기다린다"""
-    page.goto(page.base + "#/settings")
+def pick_backup(page, data):
     page.set_input_files("#importFile", {"name": "backup.json", "mimeType": "application/json", "buffer": json.dumps(data).encode()})
+
+
+def store_backup(page, data):
+    """손댄 백업이 이미 저장된 상태. 불러올 때의 형식 검사를 빠져나간 값이 있어도 화면이 스스로 막아야 한다"""
+    page.evaluate("d => localStorage.setItem('englishHub.v1', d)", json.dumps(data))
+    page.reload()
+
+
+def test_short_plan_does_not_break_home(page):
+    """AI가 7일보다 짧은 플랜을 주기도 한다. 플랜이 끝난 뒤에도 홈이 열려야 한다"""
+    days = [{"day_ko": f"{n}일차", "tasks": [{"kind": "words", "label_ko": "단어"}]} for n in (1, 2, 3)]
+    start = (date.today() - timedelta(days=4)).isoformat()
+    open_app(page, "#/home", {**RETURNING, "plan": {"start": start, "done": {}, "headline_ko": "계획", "focus": [], "days": days}})
+    expect(page.locator("#view-home .card").first).to_be_visible()
+
+
+def test_import_backup_replaces_records(page):
+    """정상 백업은 불러오면 그대로 살아난다"""
+    open_app(page, "#/settings", RETURNING)
+    pick_backup(page, {"app": "english-hub", "version": 3, "data": {**RETURNING, "xp": 70, "words": [word("alpha")], "days": {}}})
     with page.expect_navigation():
         page.click("#dlgOk")
+    expect(page.locator("#profile")).to_contain_text("70/100 XP")
+    assert [w["word"] for w in stored(page)["words"]] == ["alpha"]
+
+
+@pytest.mark.parametrize("change", [{"xp": 1e308}, {"settings": {"nickname": 5}}, {"toeic": "x"}, {"days": None}], ids=["xp", "nickname", "toeic", "days"])
+def test_broken_backup_keeps_records(page, change):
+    """앱을 못 쓰게 만드는 백업은 묻기 전에 막고, 지금 기록은 그대로 둔다"""
+    open_app(page, "#/settings", {**RETURNING, "words": [word("alpha")]})
+    pick_backup(page, {**RETURNING, "words": [], "days": {}, **change})
+    expect(page.locator("#toast")).to_contain_text("지금 기록은 그대로예요")
+    expect(page.locator("dialog")).to_be_hidden()
+    assert [w["word"] for w in stored(page)["words"]] == ["alpha"]
 
 
 # 저장된 기록이 보이는 화면과, 거기서 차례로 누를 것 (눌러야 나오는 상태)
@@ -334,9 +364,9 @@ def injected(page, screens):
 
 
 def test_tampered_backup_cannot_run_scripts(page):
-    """남이 손댄 백업을 불러와도 그 안의 스크립트가 어느 화면에서도 실행되지 않는다"""
+    """남이 손댄 백업이 저장돼 있어도 그 안의 스크립트가 어느 화면에서도 실행되지 않는다"""
     open_app(page, "#/settings", RETURNING)
-    import_backup(page, tampered())
+    store_backup(page, tampered())
     assert injected(page, SCREENS) == []
 
 
@@ -358,7 +388,7 @@ def test_tampered_backup_cannot_reach_other_tab(page):
     other = page.context.new_page()
     other.goto(page.base + "#/home")
     # 모든 객체가 물려받는 자리에 끼어들면, 화면 조각이 비워 둔 옵션(head)에 값이 들어간다
-    import_backup(page, {**RETURNING, "words": [], "days": {}, "wrong": tampered()["wrong"], "__proto__": {"head": evil("__proto__")}})
+    store_backup(page, {**RETURNING, "words": [], "days": {}, "wrong": tampered()["wrong"], "__proto__": {"head": evil("__proto__")}})
     other.wait_for_function("async () => (await import('/static/js/core/store.js')).db.wrong.length === 1")
     assert injected(other, [("toeic/wrong",)]) == []
 
@@ -369,7 +399,7 @@ def test_tampered_backup_cannot_run_from_open_screen(page):
     other = page.context.new_page()
     other.goto(page.base + "#/toeic/wrong")
     expect(other.locator("#wrongClear")).to_be_visible()
-    import_backup(page, {**RETURNING, "words": [], "days": {}, "wrong": {"length": evil("wrong.length")}})
+    store_backup(page, {**RETURNING, "words": [], "days": {}, "wrong": {"length": evil("wrong.length")}})
     other.wait_for_function("async () => typeof (await import('/static/js/core/store.js')).db.wrong.length === 'string'")
     other.click("#wrongClear")
     expect(other.locator("#dlgOk")).to_be_visible()

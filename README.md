@@ -105,7 +105,7 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 
 - **백엔드**: Python 3.13, FastAPI, google-genai, pydantic, uv
 - **프론트엔드**: Vanilla JS (ES 모듈, 빌드 단계 없음), SVG 차트·아이콘 직접 구현, Web Speech API(TTS/STT), Pretendard
-- **테스트**: pytest + httpx(백엔드 32개), node:test(프론트 로직 24개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
+- **테스트**: pytest + httpx(백엔드 32개), node:test(프론트 로직 25개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
 
 ## 실행
 
@@ -148,7 +148,8 @@ uv run pytest -m e2e
   - 단어 수정·삭제 되돌리기, 오답 노트 거르기와 졸업
   - 휴대폰 화면에서 아래 메뉴로 모든 화면 이동
   - 앱을 고치면, 브라우저 캐시에 옛 파일이 남아 있어도 새 파일을 받아 오는지
-  - 모든 칸에 스크립트를 심은 백업 파일을 불러와도 어느 화면에서나, 열어 둔 다른 탭에서도 실행되지 않는지
+  - 손상된 백업 파일은 막고 지금 기록을 그대로 두는지, 7일보다 짧은 주간 플랜이 끝나도 홈이 열리는지
+  - 모든 칸에 스크립트를 심은 백업이 저장돼 있어도 어느 화면에서나, 열어 둔 다른 탭에서도 실행되지 않는지
   - 테스트 중 페이지에서 JS 오류가 하나라도 나면 실패로 처리합니다.
 - push할 때마다 GitHub Actions가 백엔드 테스트, JS 문법 검사·단위 테스트, 화면 e2e를 각각 실행합니다.
 

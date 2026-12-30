@@ -56,11 +56,11 @@ export function planStats() {
   };
 }
 
-/** 오늘이 플랜의 몇 번째 날인지 (0~6). 플랜이 없거나 끝났으면 -1 */
+/** 오늘이 플랜의 몇 번째 날인지 (0부터, AI가 7일보다 짧게 줄 때도 있다). 플랜이 없거나 끝났으면 -1 */
 export function planDayIndex(p = db.plan) {
   if (!p) return -1;
   const i = Math.floor((new Date(today()) - new Date(p.start)) / DAY);
-  return i >= 0 && i < 7 ? i : -1;
+  return i >= 0 && i < p.days.length ? i : -1;
 }
 
 export async function makePlan(box, onDone) {

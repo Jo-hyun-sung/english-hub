@@ -263,3 +263,25 @@ test("adopt: 조작된 기록의 __proto__ 키가 다른 객체로 번지지 않
     assert.equal(db.settings.rate, 2); // 나머지 기록은 그대로 받아 온다
   } finally { delete Object.prototype.head; }
 });
+
+test("백업 검사: 정상 · 예전 · 빈 기록은 통과하고, 앱이 못 읽는 기록은 어디가 문제인지 알려 준다", async () => {
+  const { backupProblem } = await import("../../static/js/core/backup.js");
+  const word = { word: "alpha", meaning_ko: "뜻", ease: 2.5, interval: 0, reps: 0, due: 1, added: 1 };
+  const base = { words: [word], days: { "2026-01-01": { rc_total: 3, sec: 60 } } };
+  const good = [
+    base, { words: [], days: {} }, { ...base, goal: null, plan: null, starter: null, writeDraft: null, onboarded: null },
+    { ...base, xp: null, words: [{ word: "a", example_ko: null, due: null }] }, // 계산할 수 없던 숫자(NaN)는 null로 저장된다
+    { ...base, settings: { rate: 0.9, nickname: "민지" }, somethingNew: [1] }, // 더 새 버전에서 만든 백업
+  ];
+  for (const data of good) assert.equal(backupProblem(data), "");
+  const bad = [
+    [{ xp: 1e308 }, "경험치"], [{ xp: "5" }, "경험치"], [{ xp: -1 }, "경험치"], [{ settings: { nickname: 5 } }, "설정"], [{ settings: "x" }, "설정"],
+    [{ toeic: "x" }, "토익 기록"], [{ toeic: { cats: { 품사: null } } }, "토익 기록"], [{ days: null }, "학습 기록"], [{ days: { "2026-01-01": null } }, "학습 기록"],
+    [{ words: {} }, "단어장"], [{ words: [null] }, "단어장"], [{ words: [{ meaning_ko: "뜻" }] }, "단어장"],
+    [{ daily: { sets: { "2026-01-01": { words: [word], i: 3, stage: "learn", queue: [] } } } }, "오늘의 단어"],
+    [{ wrong: [{ question: "Q" }] }, "오답 노트"], [{ chats: [{ id: "c" }] }, "대화 기록"], [{ plan: { start: "2026-01-01" } }, "주간 플랜"],
+    [{ plan: { start: "2026-01-01", done: {}, focus: [], days: [{ tasks: [{ kind: "없는 종류" }] }] } }, "주간 플랜"],
+    [{ daily: {} }, "오늘의 단어"], [{ expressions: [{ corrected: "a" }] }, "표현 노트"], [{ library: [{ title: "글", text: "Hi" }] }, "내 글"], [{ settings: { goalType: "x" } }, "설정"],
+  ];
+  for (const [change, where] of bad) assert.equal(backupProblem({ ...base, ...change }), where, JSON.stringify(change));
+});
