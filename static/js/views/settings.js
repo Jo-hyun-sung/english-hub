@@ -135,7 +135,7 @@ function render() {
       <section class="card">
         <details class="howto" ${lan && !hosted() ? "open" : ""}>
           <summary><h3>${icon("phone")}휴대폰에서 쓰기</h3>${icon("chevron", "chev")}</summary>
-          ${hosted() ? `<p>휴대폰 브라우저에서 <b>${esc(location.origin)}</b>을 열면 돼요. 홈 화면에 추가하면 앱처럼 쓸 수 있어요.</p>
+          ${hosted() ? `<p>휴대폰 브라우저에서 <b>${esc(location.origin + location.pathname)}</b>을 열면 돼요. 홈 화면에 추가하면 앱처럼 쓸 수 있어요.</p>
           <p class="hint">학습 기록은 기기마다 따로 저장돼요 (옮기려면 백업 파일 사용).</p>` : `<ol>
             <li>휴대폰과 컴퓨터를 <b>같은 와이파이</b>에 연결해요.</li>
             <li>컴퓨터에서 <code>start_mobile.bat</code>을 실행해요. 처음에 Windows 방화벽 창이 뜨면 <b>개인 네트워크 허용</b>을 눌러요.</li>

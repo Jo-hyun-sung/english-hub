@@ -12,3 +12,5 @@ services:
     envVars:
       - key: REQUIRE_USER_KEY # 공개 사이트: 서버 키 대신 방문자가 각자 자기 키를 쓴다
         value: "1"
+      - key: ALLOWED_ORIGINS # GitHub Pages에 올린 화면이 이 서버의 AI 기능을 부를 수 있게 한다
+        value: https://jo-hyun-sung.github.io

@@ -3,9 +3,11 @@
 실행: uv run uvicorn app.main:app --reload
 """
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -14,7 +16,7 @@ from app.routers import coach, conversation, reading, toeic, vocabulary
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="English Hub", version="3.9.0",
+app = FastAPI(title="English Hub", version="3.10.0",
               description="토익 · 회화 · 영문 해석 · 단어를 AI로 공부하는 웹 앱")
 for r in (conversation.router, reading.router, toeic.router, vocabulary.router, coach.router):
     app.include_router(r)
@@ -47,12 +49,24 @@ class UserKeyMiddleware:
 app.add_middleware(UserKeyMiddleware)
 
 
+def site_origins() -> list[str]:
+    """이 서버를 부를 수 있는 다른 주소의 화면 (ALLOWED_ORIGINS, 쉼표로 구분). 비어 있으면 이 서버가 보낸 화면만"""
+    return [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+
+
+def cors(origins: list[str]) -> dict:
+    return {"allow_origins": origins, "allow_methods": ["GET", "POST"], "max_age": 86400,
+            "allow_headers": ["Content-Type", "X-AI-Key", "X-AI-Model"]}
+
+
+if site_origins():
+    app.add_middleware(CORSMiddleware, **cors(site_origins()))
+
+
 @app.get("/api/health")
 async def health():
     """프론트엔드가 시작할 때 AI를 쓸 수 있는지 확인한다. ai_ready = 서버 키로 바로 쓸 수 있음"""
-    return {"ok": True, "ai_ready": llm.has_key(), "user_key": True,
-            "providers": [{"id": p.id, "label": p.label, "models": [{"id": i, "label": t} for i, t in p.models]}
-                          for p in llm.PROVIDERS.values()]}
+    return {"ok": True, "ai_ready": llm.has_key(), "user_key": True, "providers": llm.provider_list()}
 
 
 @app.post("/api/key-check")

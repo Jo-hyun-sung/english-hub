@@ -58,7 +58,7 @@ test("Part 7: 지문마다 문제 다섯 개, 동의어 문제의 낱말은 지�
 test("LC Part 1·2: 사진 파일이 있고, 보기마다 해석이 있다", () => {
   for (const it of LC1) {
     checkQuestion(it, it.bank);
-    assert.ok(existsSync(new URL(`../..${it.photoUrl}`, import.meta.url)), it.photoUrl);
+    assert.ok(existsSync(new URL(`../../${it.photoUrl}`, import.meta.url)), it.photoUrl);
     assert.ok(ko.test(it.scene_ko) && it.choices_ko.length === 4 && it.choices_ko.every((c) => ko.test(c)), it.bank);
   }
   assert.equal(new Set(LC1.map((x) => x.photoUrl)).size, LC1.length);

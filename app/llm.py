@@ -83,6 +83,11 @@ def connect() -> tuple[Provider, Any, list[str]]:
     return p, c, p.models_to_try(user_model.get())
 
 
+def provider_list() -> list[dict]:
+    """화면의 AI 고르기에 보여 줄 회사와 모델"""
+    return [{"id": p.id, "label": p.label, "models": [{"id": i, "label": t} for i, t in p.models]} for p in PROVIDERS.values()]
+
+
 def to_http(e: Exception, provider: Provider = PROVIDERS["gemini"]) -> HTTPException:
     """AI 회사의 오류를 사용자에게 보여 줄 한국어 메시지로 바꾼다."""
     return e if isinstance(e, HTTPException) else provider.to_http(e)

@@ -85,7 +85,7 @@ english-hub/
 ├─ tests/                    pytest(가짜 LLM으로 API 계약 검증) · tests/js(프론트 순수 로직 node:test)
 ├─ evals/                    AI 시험지: 여러 AI를 같은 문제로 채점해 비교
 ├─ .github/workflows/ci.yml  push마다 백엔드·프론트 테스트 자동 실행
-└─ scripts/check_models.py   사용 가능한 Gemini 모델 목록
+└─ scripts/                  check_models(Gemini 모델 목록) · build_pages(GitHub Pages용 화면 묶음)
 ```
 
 ```
@@ -108,7 +108,7 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 
 - **백엔드**: Python 3.13, FastAPI, google-genai, anthropic, openai, pydantic, uv
 - **프론트엔드**: Vanilla JS (ES 모듈, 빌드 단계 없음), SVG 차트·아이콘 직접 구현, Web Speech API(TTS/STT), Pretendard
-- **테스트**: pytest + httpx(백엔드 74개), node:test(프론트 로직 48개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
+- **테스트**: pytest + httpx(백엔드 77개), node:test(프론트 로직 48개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
 
 ## 실행
 
@@ -146,14 +146,28 @@ $env:EVAL_KEY = "내 키"; uv run python -m evals.run
 
 ## 사이트로 열기 (배포)
 
-누구나 주소로 접속하게 하려면 [Render](https://render.com)의 무료 요금제에 올립니다. 설정은 `render.yaml`에 들어 있습니다.
+화면과 AI 서버를 따로 올립니다. 둘 다 무료입니다.
+
+| | 하는 일 | 특징 |
+|---|---|---|
+| **GitHub Pages** | 화면, 문제 은행, 모의고사, 단어, 문법 | 잠들지 않아서 바로 열림 |
+| **[Render](https://render.com)** | AI 기능(문제 생성, 회화, 첨삭) | 15분 동안 안 쓰면 잠들고, 켜지는 데 1분쯤 걸림 |
+
+**AI 서버 (Render)**: 설정은 `render.yaml`에 들어 있습니다.
 
 1. Render에 GitHub 계정으로 로그인하고 **New → Blueprint**에서 이 저장소를 고릅니다.
 2. **Apply**를 누르면 몇 분 뒤 `https://….onrender.com` 주소가 생깁니다. 그 뒤로는 `main`에 올린 내용이 CI를 통과하면 자동으로 반영됩니다.
+3. `render.yaml`의 `ALLOWED_ORIGINS`에 화면 주소를 적습니다. 여기 적힌 주소의 화면만 이 서버를 부를 수 있습니다.
+
+**화면 (GitHub Pages)**
+
+1. 저장소의 **Settings → Pages → Source**를 **GitHub Actions**로 바꿉니다.
+2. `.github/workflows/ci.yml`의 `build_pages` 줄에 AI 서버 주소를 적습니다. `main`에 올린 내용이 테스트를 통과하면 `https://아이디.github.io/저장소이름/`에 올라갑니다.
 
 - 공개 사이트에서는 서버 키를 쓰지 않습니다(`REQUIRE_USER_KEY=1`). 방문자는 토익 문제 은행·모의고사·단어·문법·복습을 바로 쓰고, AI 기능은 설정에서 자기 키를 넣어 씁니다.
 - 학습 기록은 각자의 브라우저에 저장됩니다. `localhost`에서 쌓은 기록은 설정의 백업 내려받기 → 사이트에서 백업 불러오기로 옮깁니다.
-- 무료 요금제는 15분 동안 접속이 없으면 서버가 잠들고, 다음 접속 때 켜지는 데 1분쯤 걸립니다.
+- 주소가 바뀌면 기록이 따라오지 않으므로 백업 파일로 옮깁니다.
+- 화면은 AI 서버를 기다리지 않습니다. 내 키를 넣은 사람이 화면을 열면 미리 깨우고, 그래도 늦으면 "AI 서버를 켜는 중"이라고 알려 줍니다.
 
 ## 테스트
 

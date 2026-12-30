@@ -2,7 +2,7 @@
 import { db, save, saveFailed, emit, on } from "./core/store.js";
 import { $, icon, hydrateIcons } from "./core/dom.js";
 import { start } from "./core/router.js";
-import { aiStatus, serverHelp } from "./core/api.js";
+import { aiStatus, serverHelp, warmUp } from "./core/api.js";
 import { applyTheme } from "./core/ui.js";
 import { renderProfile, checkBadges } from "./core/progress.js";
 import { installChartTips } from "./core/charts.js";
@@ -55,6 +55,11 @@ addEventListener("hashchange", markWelcome); markWelcome();
 syncAiBanner();
 on("ai", () => { sessionStorage.removeItem("aiBannerClosed"); syncAiBanner(); });
 
+// AI 서버가 켜지기를 기다리는 동안
+on("waking", (yes) => $("#wakeBanner").classList.toggle("hidden", !yes));
+warmUp();
+on("ai", warmUp);
+
 // 오프라인 안내
 const syncOnline = () => $("#offlineBanner").classList.toggle("hidden", navigator.onLine);
 addEventListener("online", syncOnline);
@@ -67,5 +72,5 @@ addEventListener("appinstalled", () => { window.installPrompt = null; emit("inst
 
 // 앱 설치(PWA)와 오프라인 실행. 개발 중 캐시 문제를 피하려고 localhost에서도 네트워크 우선 전략을 쓴다.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname))) {
-  navigator.serviceWorker.register("/sw.js").then(startReminders).catch((e) => console.warn("서비스 워커 등록 실패", e));
+  navigator.serviceWorker.register("sw.js").then(startReminders).catch((e) => console.warn("서비스 워커 등록 실패", e));
 }

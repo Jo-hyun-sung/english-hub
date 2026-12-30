@@ -38,7 +38,7 @@ export async function showReminder(force = false) {
   if (Notification.permission !== "granted") return false;
   const reg = await navigator.serviceWorker.ready;
   const { title, body } = message();
-  await reg.showNotification(title, { body, tag: TAG, icon: "/static/icons/icon-192.png", badge: "/static/icons/icon-192.png", data: { url: "/#/home" } });
+  await reg.showNotification(title, { body, tag: TAG, icon: "static/icons/icon-192.png", badge: "static/icons/icon-192.png", data: { url: "./#/home" } });
   if (!force) { c.last = today(); save(); syncReminderState(); }
   return true;
 }

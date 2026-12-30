@@ -131,7 +131,7 @@ const RAW1 = [
 ];
 
 export const LC1 = RAW1.map(([level, photo, scene_ko, category, choices, explanation_ko, key_word, key_word_ko], i) => ({
-  bank: `lc1-${i + 1}`, level, photoUrl: `/static/img/part1/${photo}.jpg`, scene_ko, category,
+  bank: `lc1-${i + 1}`, level, photoUrl: `static/img/part1/${photo}.jpg`, scene_ko, category,
   choices: choices.map((c) => c[0]), choices_ko: choices.map((c) => c[1]), answer_index: 0, explanation_ko, key_word, key_word_ko,
 }));
 
