@@ -66,7 +66,7 @@ if site_origins():
 @app.get("/api/health")
 async def health():
     """프론트엔드가 시작할 때 AI를 쓸 수 있는지 확인한다. ai_ready = 서버 키로 바로 쓸 수 있음"""
-    return {"ok": True, "ai_ready": llm.has_key(), "user_key": True, "providers": llm.provider_list(), "sync": sync.configured()}
+    return {"ok": True, "ai_ready": llm.has_key(), "local_ai": llm.uses_local(), "user_key": True, "providers": llm.provider_list(), "sync": sync.configured()}
 
 
 @app.post("/api/key-check")

@@ -9,6 +9,7 @@
     모델 지정:   $env:EVAL_MODEL = "claude-haiku-5-5"
     직접 만든 AI: OpenAI Responses API와 호환되는 서버를 띄운 뒤
                  $env:OPENAI_BASE_URL = "http://localhost:8000/v1"; $env:EVAL_KEY = "sk-local-0000000000000000"; $env:EVAL_MODEL = "내 모델"
+    앱이 쓰는 그대로: start_my_ai.bat을 켠 채로 $env:LOCAL_AI_URL = "http://127.0.0.1:8766/v1"; $env:LOCAL_AI_LORA = "0.5" (EVAL_KEY 없이)
 
 결과는 evals/results/에 저장되고, 지금까지 채점한 AI를 표로 비교한다. 문제는 사이트의 문제 은행과 겹치지 않는다.
 ⚠️ evals/의 문제를 AI 학습 자료에 넣지 말 것 (답을 외우면 점수를 믿을 수 없다).
@@ -139,8 +140,8 @@ def main() -> None:
         p.models_to_try = lambda choice: [model]
     llm.user_key.set(key)
     try:
-        first = llm.connect()[2][0]
-        name = model or f"{p.label} {first}"
+        p, _, models = llm.connect()
+        name = model or f"{p.label} {models[0]}"
     except HTTPException as e:
         sys.exit(f"{e.detail}\n이 채점기는 환경 변수 EVAL_KEY(또는 GEMINI_API_KEY)의 키를 써요.")
     print(f"{name} 채점 중… (AI를 {len(QUESTIONS) // 10 + len(SENTENCES) + 3}번 불러요)")

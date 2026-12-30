@@ -31,6 +31,7 @@ async def toeic_rc(req: ToeicRequest):
     data.questions = well_formed(data.questions)
     if req.part == "5":
         data.passage = ""
+        data.questions = [q for q in data.questions if "---" in q.question] or data.questions  # 빈칸을 빠뜨린 문제
     if not data.questions:
         raise HTTPException(502, FAILED)
     data.verified = False

@@ -99,7 +99,7 @@ export async function health() {
 }
 
 /**
- * AI를 쓸 수 있는지: { server: 서버 연결, serverKey: 서버에 키가 있음, mine: 내 키로 쓰는 회사(없으면 ""), ready, providers: 고를 수 있는 모델 }
+ * AI를 쓸 수 있는지: { server: 서버 연결, serverKey: 서버에 키가 있음, local: 그 서버가 이 컴퓨터의 AI를 씀, mine: 내 키로 쓰는 회사(없으면 ""), ready, providers: 고를 수 있는 모델 }
  * 한 번 확인한 결과를 다시 쓴다. 키를 바꾼 뒤에는 refresh로 부른다.
  * AI 서버가 따로 있으면 자고 있을 수 있으므로 묻지 않고 바로 답한다. 그 서버에는 공용 키가 없어 내 키만 보면 된다.
  */
@@ -109,7 +109,7 @@ export async function aiStatus(refresh = false) {
   if (!status || refresh) {
     const h = await health();
     const mine = activeAi();
-    status = { server: !!h.ok, serverKey: !!h.ai_ready, mine, ready: !!h.ok && (!!h.ai_ready || !!mine), providers: h.providers || [] };
+    status = { server: !!h.ok, serverKey: !!h.ai_ready, local: !!h.local_ai, mine, ready: !!h.ok && (!!h.ai_ready || !!mine), providers: h.providers || [] };
   }
   return status;
 }

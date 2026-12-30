@@ -303,3 +303,14 @@ def test_text_words_drops_words_not_in_text(client, fake):
     r = client.post("/api/text-words", json={"text": text, "count": 5, "exclude": ["debate"]})
     assert r.status_code == 200
     assert [x["word"] for x in r.json()["words"]] == ["approve", "budget", "renovation"]
+
+
+def test_questions_with_repeated_choices_or_no_blank_are_dropped(client, fake):
+    """작은 AI가 실제로 만든 것: 보기 네 개가 모두 update, 빈칸이 없는 문장"""
+    def q(question, choices):
+        return {"question": question, "choices": choices, "answer_index": 0, "category": "어휘", "explanation_ko": "설명"}
+    good = q("We must ------- the plan.", ["submit", "submits", "submitted", "submitting"])
+    fake.on("ToeicSet", {"passage": "", "questions": [q("They will ------- it.", ["update", "Update ", "update", "update"]),
+                                                       q("The budget was approved.", ["is", "was", "were", "be"]), good]})
+    r = client.post("/api/toeic", json={"part": "5", "verify": False})
+    assert [x["question"] for x in r.json()["questions"]] == [good["question"]]

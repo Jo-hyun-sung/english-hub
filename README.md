@@ -71,7 +71,7 @@ english-hub/
 ├─ app/                      FastAPI 백엔드
 │  ├─ main.py                앱 생성, /api/health, 정적 파일
 │  ├─ llm.py                 AI 호출 창구: 키 모양으로 회사 결정, 모델 자동 대체, 오류 → 한국어 HTTP 응답
-│  ├─ providers/             gemini · claude · chatgpt · openrouter (회사별 요청 모양과 오류)
+│  ├─ providers/             gemini · claude · chatgpt · openrouter · local(내 컴퓨터) (회사별 요청 모양과 오류)
 │  ├─ schemas.py             요청/응답 pydantic 모델 (입력 길이 제한 포함)
 │  ├─ prompts.py             모든 프롬프트
 │  ├─ verify.py              생성된 문제를 두 번째 AI 호출로 풀어 보고 검증
@@ -88,7 +88,7 @@ english-hub/
 ├─ tests/                    pytest(가짜 LLM으로 API 계약 검증) · tests/js(프론트 순수 로직 node:test)
 ├─ evals/                    AI 시험지: 여러 AI를 같은 문제로 채점해 비교
 ├─ .github/workflows/ci.yml  push마다 백엔드·프론트 테스트 자동 실행
-└─ scripts/                  check_models(Gemini 모델 목록) · build_pages(GitHub Pages용 화면 묶음) · build_audio(문제 은행 듣기 음성)
+└─ scripts/                  check_models(Gemini 모델 목록) · build_pages(GitHub Pages용 화면 묶음) · build_audio(문제 은행 듣기 음성) · my_ai(내 AI 학습)
 ```
 
 ```
@@ -112,7 +112,7 @@ LLM이 만든 객관식 문제는 가끔 정답이 틀리거나 정답이 두 �
 
 - **백엔드**: Python 3.13, FastAPI, google-genai, anthropic, openai, pydantic, uv
 - **프론트엔드**: Vanilla JS (ES 모듈, 빌드 단계 없음), SVG 차트·아이콘 직접 구현, Web Speech API(TTS/STT), Pretendard
-- **테스트**: pytest + httpx(백엔드 106개), node:test(프론트 로직 66개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
+- **테스트**: pytest + httpx(백엔드 118개), node:test(프론트 로직 66개), GitHub Actions CI, Playwright로 실제 브라우저 E2E 확인
 
 ## 실행
 
@@ -148,6 +148,14 @@ $env:EVAL_KEY = "내 키"; uv run python -m evals.run
 ```
 
 직접 만든 AI를 채점하는 방법은 `evals/run.py` 맨 위에 있습니다. `evals/`의 문제는 AI 학습 자료에 넣지 마세요.
+
+### 내 컴퓨터의 AI
+
+그래픽카드가 있으면 키 없이 내 컴퓨터에서 AI를 돌릴 수 있습니다. 요금과 하루 한도가 없고, 쓴 글이 밖으로 나가지 않습니다. `start_my_ai.bat`이 AI와 앱을 함께 켭니다.
+
+모델은 Qwen3.5-4B(Apache 2.0)이고, 사람이 고친 영어 문장 6,000개쯤으로 문장 교정을 더 가르쳤습니다. 문장 교정과 회화에 알맞고, 새 문제 만들기와 단어 뜻은 틀릴 때가 많아 Gemini를 권합니다. 만드는 방법과 채점 결과는 [scripts/my_ai](scripts/my_ai/README.md)에 있습니다. 모델 파일은 커서 저장소에 없습니다.
+
+OpenAI Responses API와 같은 모양의 다른 서버를 쓰려면 앱을 켤 때 `LOCAL_AI_URL`에 주소를 넣습니다. `REQUIRE_USER_KEY=1`인 서버에서는 쓰지 않습니다.
 
 ## 사이트로 열기 (배포)
 

@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from app.providers import PROVIDERS, Provider, strict_schema  # noqa: F401
 from app.providers.base import Images
+from app.providers.local import Local, local_url
 
 NO_KEY = ("AI 기능을 쓰려면 AI 키가 필요해요 (Gemini는 무료). 설정 → AI 연결에서 내 키를 넣어 주세요. "
           "키 없이도 토익 문제 은행(전 파트), 모의고사, 문법 레슨, 필수 단어, 단어 복습은 쓸 수 있어요.")
@@ -24,13 +25,14 @@ NO_KEY = ("AI 기능을 쓰려면 AI 키가 필요해요 (Gemini는 무료). 설
 T = TypeVar("T", bound=BaseModel)
 
 # 🔑 키 두 종류
-# - 서버 키: 환경 변수 GEMINI_API_KEY (내 컴퓨터에서 혼자 쓸 때)
+# - 서버 키: 환경 변수 GEMINI_API_KEY (내 컴퓨터에서 혼자 쓸 때). LOCAL_AI_URL이 있으면 키 대신 내 컴퓨터의 AI를 쓴다
 # - 사용자 키: 요청 헤더 X-AI-Key (각자 자기 키로). 저장하거나 기록하지 않는다.
 # REQUIRE_USER_KEY=1 이면 서버 키를 쓰지 않는다 (공개 배포에서 내 키 사용량이 바닥나지 않게).
 user_key: ContextVar[str] = ContextVar("user_key", default="")
 user_model: ContextVar[str] = ContextVar("user_model", default="")
 # 키 형식은 바뀔 수 있다: 헤더에 안전한 문자와 길이만 확인한다
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9._\-]{20,300}$")
+LOCAL = Local()
 _server_client: Any = None
 _user_clients: "OrderedDict[str, Any]" = OrderedDict()
 MAX_USER_CLIENTS = 64
@@ -42,7 +44,12 @@ def server_key_allowed() -> bool:
 
 def has_key() -> bool:
     """서버 키로 AI를 쓸 수 있는가 (사용자 키는 요청마다 따로 온다)"""
-    return server_key_allowed() and bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+    return uses_local() or server_key_allowed() and bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+
+
+def uses_local() -> bool:
+    """키 없는 요청을 내 컴퓨터의 AI로 보내는가"""
+    return server_key_allowed() and bool(local_url())
 
 
 def valid_key_format(key: str) -> bool:
@@ -81,6 +88,7 @@ def connect() -> tuple[Provider, Any, list[str]]:
     elif not has_key():
         raise HTTPException(401, NO_KEY)
     else:
+        p = LOCAL if uses_local() else p
         c = _server_client = _server_client or p.make_client("")
     return p, c, p.models_to_try(user_model.get())
 
