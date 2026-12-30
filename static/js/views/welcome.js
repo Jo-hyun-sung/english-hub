@@ -77,7 +77,7 @@ function name(el) {
   el.innerHTML = `
     <p class="eyebrow">1 / 4</p><h2>뭐라고 불러 드릴까요?</h2>
     <p class="hint">홈 인사와 프로필에 보여요. 나중에 바꿀 수 있어요.</p>
-    <input id="wzNick" class="wz-input" maxlength="${NICK_MAX}" placeholder="닉네임 (예: 현성)" value="${esc(pick.nick)}" autocomplete="off">
+    <input id="wzNick" class="wz-input" maxlength="${NICK_MAX}" placeholder="닉네임 (예: 토익왕)" value="${esc(pick.nick)}" autocomplete="off">
     ${nav("다음", { skip: "건너뛰기" })}`;
   const inp = $("#wzNick", el);
   inp.focus();

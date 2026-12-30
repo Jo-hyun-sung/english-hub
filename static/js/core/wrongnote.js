@@ -1,6 +1,6 @@
 // 오답 노트 규칙: 파트 알아내기 · 거르기 · 졸업(서로 다른 날 두 번 연속 정답)
 export const WRONG_GOAL = 2;
-const PARTS = new Set(["lc1", "lc2", "lc3", "lc4", "5", "6", "7"]);
+const PARTS = new Set(["lc1", "lc2", "lc3", "lc4", "5", "6", "7", "7m"]);
 
 /** 파트 id. part가 없거나(예전 기록) 모르는 값이면(손댄 백업 파일) 문제 모양으로 짐작한다 */
 export function partOf(w) {

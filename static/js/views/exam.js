@@ -1,15 +1,15 @@
-// 🏁 레벨 테스트 · 미니 모의고사 · 🎯 목표
+// 🏁 레벨 테스트 · 미니 모의고사 · 실전 모의고사 · 🎯 목표
 // 여러 파트를 AI로 만들거나(키가 없으면 문제 은행에서 꺼내) 제한 시간 안에 풀고, 정답률로 토익 점수를 대략 추정한다.
 import { db, save, logActivity, DAY, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shortDate, pct } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
-import { pickBank, markSeen } from "../core/bank.js";
+import { pickBank, markSeen, fullMock, FULL_PARTS } from "../core/bank.js";
 import { toast, errorBox, celebrate, confirmDialog } from "../core/ui.js";
 import { gainXP } from "../core/progress.js";
 import { stopSpeaking } from "../core/speech.js";
 import { lineChart } from "../core/charts.js";
 import { buildLcBlock } from "./listening.js";
-import { rcBlock, prediction } from "./questions.js";
+import { rcBlock, prediction, PART_LABEL } from "./questions.js";
 import { weeklyChange, estSection } from "../core/predict.js";
 import { today } from "../core/store.js";
 
@@ -39,7 +39,17 @@ export const TEST_TYPES = {
       { label: "RC Part 7", sec: "rc", path: "/api/toeic", body: { part: "7", count: 3 } },
     ],
   },
+  full: {
+    name: "실전 모의고사", min: 120, icon: "award", maxPlays: 1, level: "mixed", bank: true, // 문제 은행에서만 낸다
+    desc: "실제 토익과 문제 수·시간이 같아요. 문제 은행에서 난이도를 섞어 뽑아서 AI 없이 바로 시작해요.",
+    meta: ["LC 100 · RC 100문제", "120분", "듣기 1회"],
+    parts: FULL_PARTS.map((part) => ({ label: PART_LABEL[part], sec: part.startsWith("lc") ? "lc" : "rc", part })),
+  },
 };
+const LEVEL_NAME = { ...LEVELS, mixed: "혼합" };
+
+/** 시험 구성의 한 줄이 어느 파트인지 (PART_LABEL의 키) */
+const partId = (p) => p.part || (p.path === "/api/lc/part2" ? "lc2" : p.path === "/api/lc/talk" ? `lc${p.body.part}` : p.body.part);
 
 const testLevel = (T) => T.level || db.settings.level;
 export const latestScore = () => (db.tests.length ? db.tests[db.tests.length - 1].total : null);
@@ -118,7 +128,7 @@ function renderHistory(box) {
   }
   const recent = db.tests.slice(-8);
   box.innerHTML = scoreChart(recent) + `<table class="table"><thead><tr><th>날짜</th><th>종류</th><th>LC</th><th>RC</th><th>예상 총점</th></tr></thead><tbody>${
-    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${esc(TEST_TYPES[t.type]?.name || t.type)}${t.level ? ` <span class="hint small">${LEVELS[t.level]}</span>` : ""}</td><td>${esc(t.lc)}</td><td>${esc(t.rc)}</td><td><b>${esc(t.total)}</b></td></tr>`).join("")
+    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${esc(TEST_TYPES[t.type]?.name || t.type)}${t.level ? ` <span class="hint small">${esc(LEVEL_NAME[t.level] || t.level)}</span>` : ""}</td><td>${esc(t.lc)}</td><td>${esc(t.rc)}</td><td><b>${esc(t.total)}</b></td></tr>`).join("")
   }</tbody></table>`;
 }
 
@@ -133,9 +143,8 @@ export const scoreChart = (tests) => lineChart(
 /** 문제 은행으로 시험을 꾸민다. 같은 파트가 두 번 나와도 앞에서 고른 지문은 뒤로 미룬다 */
 function bankResults(T, level) {
   let seen = db.bankSeen;
-  return T.parts.map(({ path, body }) => {
-    const part = path === "/api/lc/part2" ? "lc2" : path === "/api/lc/talk" ? `lc${body.part}` : body.part;
-    const r = pickBank(part, { count: body.count || body.sets || 1, level, seen });
+  return T.parts.map((p) => {
+    const { body } = p, r = pickBank(partId(p), { count: body.count || body.sets || 1, level, seen });
     seen = markSeen(seen, (r.items || r.sets || r.questions).map((x) => x.bank));
     return r;
   });
@@ -150,6 +159,7 @@ export async function startTest(type) {
   stopSpeaking();
   test = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, type, T, level: testLevel(T), running: false, blocks: [], plays: {} };
   const me = test;
+  if (T.bank) return run(fullMock(db.bankSeen).map((p) => p.result));
   const { ready } = await aiStatus();
   if (test !== me) return;
   if (!ready) return run(bankResults(T, me.level));
@@ -192,21 +202,23 @@ function run(results, kept = null) {
   test.results = results;
   panel.innerHTML = `
     <div class="test-bar"><b>${icon(T.icon)}${T.name}</b><span class="grow"></span>
-      <span class="hint" id="tAnswered"></span><span class="timer" id="tTimer"></span><button class="primary sm" id="tSubmit">제출</button></div>
+      <button class="hint" id="tAnswered" title="안 푼 문제로 이동"></button><span class="timer" id="tTimer"></span><button class="primary sm" id="tSubmit">제출</button></div>
     <div class="card"><div class="card-head"><h3>${icon("headphones")}LC · 듣기</h3><span class="hint">${T.maxPlays ? `문제마다 ${T.maxPlays}번까지 들을 수 있어요` : "재생 버튼을 눌러 듣고 답을 고르세요"}</span></div><div id="tLC"></div></div>
     <div class="card"><div class="card-head"><h3>${icon("book")}RC · 읽기</h3></div><div id="tRC"></div></div>
     <div class="row center"><button class="primary lg" id="tSubmit2">제출하기</button></div>`;
   let no = 1;
   T.parts.forEach((p, k) => {
     const r = results[k];
+    const part = partId(p);
+    if (p.label !== T.parts[k - 1]?.label) $(p.sec === "lc" ? "#tLC" : "#tRC", panel).insertAdjacentHTML("beforeend", `<h4 class="exam-part">${esc(p.label.slice(3))}</h4>`);
     const add = (b, target) => { b.label = p.label; b.sec = p.sec; test.blocks.push(b); $(target, panel).appendChild(b.el); no += b.count; };
-    const lcOpts = (part) => {
+    const lcOpts = () => {
       const i = test.blocks.length;
       return { startNo: no, maxPlays: T.maxPlays, plays: test.plays[i] || 0, onPlay: (n) => { test.plays[i] = n; keepSession(); }, part, level };
     };
-    if (p.path === "/api/lc/part2") r.items.forEach((it) => add(buildLcBlock("part2", it, lcOpts("lc2")), "#tLC"));
-    else if (p.path === "/api/lc/talk") r.sets.forEach((t) => add(buildLcBlock("talk", t, lcOpts(`lc${p.body.part}`)), "#tLC"));
-    else add(rcBlock(r, no, { part: p.body.part, level }), "#tRC");
+    if (r.items) r.items.forEach((it) => add(buildLcBlock(part === "lc1" ? "part1" : "part2", it, lcOpts()), "#tLC"));
+    else if (r.sets) r.sets.forEach((t) => add(buildLcBlock("talk", t, lcOpts()), "#tLC"));
+    else add(rcBlock(r, no, { part, level }), "#tRC");
   });
   kept?.picks?.forEach((picks, i) => picks.forEach((v, j) => {
     const input = v >= 0 && $$(".choice input", $$(".q", test.blocks[i]?.el)[j])[v];
@@ -232,6 +244,12 @@ function run(results, kept = null) {
     const answered = $$("input:checked", panel).length;
     if (answered < total && !(await confirmDialog({ title: "제출할까요?", body: `아직 ${total - answered}문제를 풀지 않았어요. 안 푼 문제는 오답으로 처리돼요.`, ok: "제출" }))) return;
     finish();
+  };
+  $("#tAnswered", panel).onclick = () => {
+    const q = $$(".q", panel).find((x) => !$("input:checked", x));
+    if (!q) return toast("모든 문제에 답했어요");
+    q.scrollIntoView({ behavior: "smooth", block: "center" });
+    $("input", q).focus({ preventScroll: true });
   };
   $("#tSubmit", panel).onclick = submit;
   $("#tSubmit2", panel).onclick = submit;
@@ -263,7 +281,7 @@ function finish() {
   db.tests.push(rec);
   save();
   logActivity("test");
-  gainXP(type === "mock" ? 80 : 50, T.name);
+  gainXP({ mock: 80, full: 300 }[type] || 50, T.name);
   test = null;
 
   const weak = Object.entries(parts).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n)[0];
@@ -273,7 +291,7 @@ function finish() {
     <div class="hint">${T.name} 결과 · 예상 점수</div>
     <div class="big-num">${rec.total}<small>점</small></div>
     <div class="result-sub">LC <b>${lc}</b> · RC <b>${rc}</b>${prev != null ? ` · 지난번보다 <b class="${rec.total >= prev ? "up" : "down"}">${rec.total >= prev ? "+" : ""}${rec.total - prev}</b>` : ""}</div>
-    <p class="hint small">${LEVELS[level]} 난이도 정답률로 계산한 대략적인 점수예요.${level === "advanced" ? "" : " 실제 시험보다 쉬운 만큼 조금 낮춰 계산했어요."} 실제 토익 점수와 다를 수 있어요.</p>
+    <p class="hint small">${level === "mixed" ? "난이도를 섞은 문제의" : `${LEVELS[level]} 난이도`} 정답률로 계산한 대략적인 점수예요.${level === "advanced" ? "" : " 실제 시험보다 쉬운 만큼 조금 낮춰 계산했어요."} 실제 토익 점수와 다를 수 있어요.</p>
     <div class="part-bars">${Object.entries(parts).map(([name, p]) => {
       const v = pct(p.ok, p.n);
       return `<div class="pbar"><span>${esc(name)}</span><div class="meter"><i style="width:${v}%" class="${v < 60 ? "low" : ""}"></i></div><b>${p.ok}/${p.n}</b></div>`;

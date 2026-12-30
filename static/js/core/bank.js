@@ -2,6 +2,7 @@
 import { PART5 } from "../data/part5.js";
 import { PART6 } from "../data/part6.js";
 import { PART7 } from "../data/part7.js";
+import { PART7M, DOC_BREAK } from "../data/part7multi.js";
 import { LC1, LC2, LC3, LC4 } from "../data/listening.js";
 import { matchLesson } from "../data/grammar.js";
 import { ALL_WORDS } from "../data/words.js";
@@ -15,11 +16,20 @@ function sameType(category, focus) {
   return lesson ? matchLesson(category)?.id === lesson.id : focus.includes(category) || category.includes(focus);
 }
 
+/** 세 수준을 번갈아 늘어놓는다. 안 푼 문제가 먼저, 그다음은 오래전에 푼 순서 */
+function evenly(list, last) {
+  const turn = {}, ago = (x) => (last.has(x.bank) ? last.get(x.bank) : -1);
+  return shuffle(list).sort((a, b) => ago(a) - ago(b))
+    .map((x) => [last.has(x.bank) ? 1 : 0, (turn[x.level] = (turn[x.level] || 0) + 1), x])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x);
+}
+
 /** 집중 유형 → 고른 수준 → 안 푼 문제 → 오래전에 푼 문제 순서로 count개. seen은 푼 문제 번호(최근에 푼 것이 뒤) */
 function choose(list, { count, level, focus = "", seen = [] }) {
   const last = new Map((Array.isArray(seen) ? seen : []).map((n, i) => [n, i]));
   const hasType = (x) => (x.questions || [x]).some((q) => sameType(q.category, focus));
   const rank = (x) => [hasType(x) ? 0 : 1, x.level === level ? 0 : 1, last.has(x.bank) ? last.get(x.bank) : -1];
+  if (level === "mixed") return shuffle(evenly(list, last).slice(0, count));
   const ranked = shuffle(list).map((x) => [rank(x), x]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
   return shuffle(ranked.slice(0, count)).map(([, x]) => x);
 }
@@ -43,7 +53,7 @@ function someQuestions(qs, count, focus) {
   return qs.filter((q) => picked.includes(q));
 }
 
-/** part: 5 · 6 · 7 · lc1~lc4. RC는 { passage, questions }, LC Part 1·2는 { items }, Part 3·4는 { sets } */
+/** part: 5 · 6 · 7 · 7m(다중 지문) · lc1~lc4. level이 "mixed"면 세 수준을 고르게 섞는다. RC는 { passage, questions }, LC Part 1·2는 { items }, Part 3·4는 { sets } */
 export function pickBank(part, opts) {
   const { count, focus } = opts;
   switch (part) {
@@ -53,12 +63,35 @@ export function pickBank(part, opts) {
       const s = choose(PART7, { ...opts, count: 1 })[0];
       return mixSet(s, someQuestions(s.questions, count, focus));
     }
+    case "7m": return mixSet(choose(PART7M, { ...opts, count: 1 })[0]);
     case "lc1": return { items: choose(LC1, opts).map(mix) };
     case "lc2": return { items: choose(LC2, opts).map(mix) };
     case "lc3": return { sets: choose(LC3, opts).map((s) => mixSet(s)) };
     case "lc4": return { sets: choose(LC4, opts).map((s) => mixSet(s)) };
   }
   throw new Error(`문제 은행에 없는 파트: ${part}`);
+}
+
+// ---------------------------------------------------------------------------
+// 실전 모의고사: 실제 토익과 같은 200문제 (LC 6·25·39·30, RC 30·16·54)
+// ---------------------------------------------------------------------------
+const SINGLES = [2, 2, 2, 2, 3, 3, 3, 4, 4, 4]; // 단일 지문 10개, 29문제
+const MULTI = [2, 2, 3, 3, 3];                  // 이중 지문 2개, 삼중 지문 3개, 25문제
+const rep = (part, n) => Array(n).fill(part);
+/** 화면에 나오는 순서대로 적은 파트. fullMock의 결과와 하나씩 짝이 맞는다 */
+export const FULL_PARTS = ["lc1", "lc2", "lc3", "lc4", "5", ...rep("6", 4), ...rep("7", SINGLES.length), ...rep("7m", MULTI.length)];
+
+export function fullMock(seen = []) {
+  const take = (list, count) => choose(list, { count, level: "mixed", seen });
+  const docs = (s) => s.passage.split(DOC_BREAK).length;
+  const multi = (n) => take(PART7M.filter((s) => docs(s) === n), MULTI.filter((x) => x === n).length);
+  const results = [
+    ...[["lc1", 6], ["lc2", 25], ["lc3", 13], ["lc4", 10], ["5", 30]].map(([part, count]) => pickBank(part, { count, level: "mixed", seen })),
+    ...take(PART6, 4).map((s) => mixSet(s)),
+    ...take(PART7, SINGLES.length).map((s, i) => mixSet(s, someQuestions(s.questions, SINGLES[i], ""))),
+    ...[...multi(2), ...multi(3)].map((s) => mixSet(s)),
+  ];
+  return results.map((result, i) => ({ part: FULL_PARTS[i], result }));
 }
 
 /** 받아쓰기 문장: 필수 단어의 예문. 오늘의 단어가 들어간 문장 → 고른 수준 순서로 */
@@ -76,7 +109,7 @@ export function pickDictation({ count, level, words = [] }) {
 
 const inSets = (list) => list.reduce((n, s) => n + s.questions.length, 0);
 /** 문제 은행의 문제 수 (화면 안내용) */
-export const BANK_SIZE = { rc: PART5.length + inSets(PART6) + inSets(PART7), lc: LC1.length + LC2.length + inSets(LC3) + inSets(LC4) };
+export const BANK_SIZE = { rc: PART5.length + inSets(PART6) + inSets(PART7) + inSets(PART7M), lc: LC1.length + LC2.length + inSets(LC3) + inSets(LC4) };
 
 /** 방금 푼 문제 번호를 기록 맨 뒤로 옮긴다 */
 export const markSeen = (seen, ids) => [...(Array.isArray(seen) ? seen : []).filter((n) => !ids.includes(n)), ...ids];

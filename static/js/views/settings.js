@@ -69,7 +69,7 @@ function render() {
       <section class="card">
         <div class="card-head"><h3>${icon("award")}프로필</h3><span class="hint">Lv.${levelInfo().lv} ${esc(levelInfo().title)} · 총 ${esc(db.xp)} XP</span></div>
         <form class="set-row" id="nickForm"><div><b>닉네임</b><p class="hint">홈 인사와 프로필에 보여요. 레벨 칭호(${esc(levelInfo().title)})는 그대로 함께 보여요.</p></div>
-          <div class="row"><input id="setNick" maxlength="${NICK_MAX}" placeholder="예: 현성" value="${esc(nickname())}" autocomplete="off"><button class="sm primary">저장</button></div></form>
+          <div class="row"><input id="setNick" maxlength="${NICK_MAX}" placeholder="예: 토익왕" value="${esc(nickname())}" autocomplete="off"><button class="sm primary">저장</button></div></form>
         <div class="set-row"><div><b>처음 안내 다시 보기</b><p class="hint">목표·수준을 다시 고르고 맞춤 시작 가이드를 받아요. 학습 기록은 그대로예요.</p></div><button class="sm" id="reWelcome">${icon("repeat")}다시 보기</button></div>
       </section>
 
@@ -84,18 +84,18 @@ function render() {
         <div class="set-row"><div><b>하루 단어</b><p class="hint">내일 받는 단어부터 적용</p></div><div id="setWords"></div></div>
         <div class="set-row"><div><b>토익 RC · LC</b><p class="hint">하루 문제 수</p></div>
           <div class="row"><label class="num">RC<input type="number" id="setRc" min="1" max="50" value="${esc(s.plan.rc)}"></label><label class="num">LC<input type="number" id="setLc" min="1" max="50" value="${esc(s.plan.lc)}"></label></div></div>
-        <div class="set-row"><div><b>틀린 문제 단어 자동 저장</b><p class="hint">토익에서 틀린 문제의 핵심 단어를 단어장에 넣고 내일부터 복습해요</p></div><label class="switch"><input type="checkbox" id="setMistake" ${s.mistakeWords !== false ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>틀린 문제 단어 자동 저장</b><p class="hint">토익에서 틀린 문제의 핵심 단어를 단어장에 넣고 내일부터 복습해요</p></div><label class="switch"><input type="checkbox" id="setMistake" aria-label="틀린 문제 단어 자동 저장" ${s.mistakeWords !== false ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>회화</b><p class="hint">하루 문장 수</p></div><label class="num"><input type="number" id="setSpk" min="1" max="50" value="${esc(s.plan.speaking)}">문장</label></div>
         <p class="hint small">토익 &gt; 모의고사에서 목표 점수를 정하면 알맞은 학습량을 자동으로 추천해요.</p>
       </section>
 
       <section class="card">
         <div class="card-head"><h3>${icon("volume")}음성</h3><button class="sm" id="voiceTest">${icon("play")}목소리 들어보기</button></div>
-        <div class="set-row"><div><b>읽기 속도</b><p class="hint">LC · 단어 발음 · 회화</p></div><div class="row"><input type="range" id="setRate" min="0.6" max="1.2" step="0.05" value="${esc(s.rate)}"><b id="rateVal" class="num-val">${esc(s.rate)}×</b></div></div>
-        <div class="set-row"><div><b>LC 속도 자동 조절</b><p class="hint">최근 LC 정답률이 85% 이상이면 0.1배 빠르게, 40% 이하면 느리게 (0.8~1.2배)</p></div><label class="switch"><input type="checkbox" id="setAutoRate" ${s.autoRate !== false ? "checked" : ""}><span></span></label></div>
-        <div class="set-row"><div><b>회화 답변 읽어 주기</b></div><label class="switch"><input type="checkbox" data-set="autoRead" ${s.autoRead ? "checked" : ""}><span></span></label></div>
-        <div class="set-row"><div><b>말하기가 끝나면 바로 보내기</b><p class="hint">🎤 음성 입력 후 자동 전송</p></div><label class="switch"><input type="checkbox" data-set="autoSend" ${s.autoSend ? "checked" : ""}><span></span></label></div>
-        <div class="set-row"><div><b>LC 자막 기본으로 켜기</b></div><label class="switch"><input type="checkbox" data-set="subtitles" ${s.subtitles ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>읽기 속도</b><p class="hint">LC · 단어 발음 · 회화</p></div><div class="row"><input type="range" id="setRate" aria-label="읽기 속도" min="0.6" max="1.2" step="0.05" value="${esc(s.rate)}"><b id="rateVal" class="num-val">${esc(s.rate)}×</b></div></div>
+        <div class="set-row"><div><b>LC 속도 자동 조절</b><p class="hint">최근 LC 정답률이 85% 이상이면 0.1배 빠르게, 40% 이하면 느리게 (0.8~1.2배)</p></div><label class="switch"><input type="checkbox" id="setAutoRate" aria-label="LC 속도 자동 조절" ${s.autoRate !== false ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>회화 답변 읽어 주기</b></div><label class="switch"><input type="checkbox" data-set="autoRead" aria-label="회화 답변 읽어 주기" ${s.autoRead ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>말하기가 끝나면 바로 보내기</b><p class="hint">🎤 음성 입력 후 자동 전송</p></div><label class="switch"><input type="checkbox" data-set="autoSend" aria-label="말하기가 끝나면 바로 보내기" ${s.autoSend ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>LC 자막 기본으로 켜기</b></div><label class="switch"><input type="checkbox" data-set="subtitles" aria-label="LC 자막 기본으로 켜기" ${s.subtitles ? "checked" : ""}><span></span></label></div>
         <p class="hint small">${VOICES.length ? `영어 목소리 ${VOICES.length}개 사용 가능.` : "영어 목소리를 찾지 못했어요. Windows 설정 › 시간 및 언어 › 음성에서 영어 음성을 추가하면 더 자연스러워요."}
           ${canListen() ? (micAllowed() ? "🎤 음성 입력 사용 가능." : "🎤 이 주소(http)에서는 음성 입력이 막혀요 (localhost·https에서만 동작).") : "🎤 음성 입력은 Chrome·Edge에서만 돼요."}</p>
       </section>
@@ -104,8 +104,8 @@ function render() {
         <div class="card-head"><h3>${icon("bell")}학습 알림</h3>${remindSupported() && Notification.permission === "granted" ? `<button class="sm ghost" id="remindTest">${icon("play")}테스트</button>` : ""}</div>
         ${remindSupported() ? `
         <div class="set-row"><div><b>공부 안 한 날 알려 주기</b><p class="hint">정한 시간이 지나도 오늘 공부 기록이 없으면 하루 한 번 알려요</p></div>
-          <label class="switch"><input type="checkbox" id="setRemind" ${s.remind?.on ? "checked" : ""}><span></span></label></div>
-        <div class="set-row"><div><b>알림 시간</b></div><input type="time" id="setRemindTime" value="${esc(s.remind?.time || "20:00")}"></div>
+          <label class="switch"><input type="checkbox" id="setRemind" aria-label="공부 안 한 날 알려 주기" ${s.remind?.on ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>알림 시간</b></div><input type="time" id="setRemindTime" aria-label="알림 시간" value="${esc(s.remind?.time || "20:00")}"></div>
         <p class="hint small">브라우저 한계: 앱이나 탭이 열려 있으면(최소화 포함) 정확히 알려 드려요. 창을 닫은 상태에서는 <b>설치한 앱</b>(Chrome·Edge)에서만, 브라우저가 정한 간격으로 가끔 확인해요. 서버${hosted() ? "" : "(start.bat)"}가 꺼져 있어도 알림은 와요.</p>`
         : `<p class="hint">이 브라우저나 주소에서는 알림을 쓸 수 없어요. Chrome·Edge에서 <b>localhost</b> 또는 https 주소로 열어 주세요.</p>`}
       </section>

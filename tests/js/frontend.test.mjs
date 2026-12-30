@@ -190,6 +190,7 @@ test("시험 점수: 같은 정답률이면 쉬운 난이도가 더 낮고, 기�
   assert.ok(estSection(0.8, "basic") < estSection(0.8, "intermediate") && estSection(0.8, "intermediate") < estSection(0.8, "advanced"));
   assert.ok(estSection(1, "basic") * 2 < 900);
   assert.equal(estSection(1, "advanced"), 495);
+  assert.ok(estSection(0.8, "basic") < estSection(0.8, "mixed") && estSection(0.8, "mixed") < estSection(0.8, "advanced"));
   assert.equal(estSection(0, "basic"), 5);
 });
 

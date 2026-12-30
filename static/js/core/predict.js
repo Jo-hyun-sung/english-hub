@@ -8,7 +8,7 @@
 export const MIN_ANSWERS = 5;           // 섹션별로 이만큼은 풀어야 추정한다 (시험 기록이 있으면 바로)
 const WINDOW = 60;                      // 섹션별 최근 문제 수
 const HALF_LIFE = 20;                   // 이 문제 수만큼 지나면 반영 비율 절반
-const LEVEL_PENALTY = { basic: 0.15, intermediate: 0.05, advanced: 0 };
+const LEVEL_PENALTY = { basic: 0.15, intermediate: 0.05, advanced: 0, mixed: 0.07 };
 const TEST_WEIGHT = 8, TEST_STALE_DAYS = 30, PRIOR = 0.45, PRIOR_WEIGHT = 3;
 
 /** 정답률 → 섹션 점수(5~495, 5점 단위) */

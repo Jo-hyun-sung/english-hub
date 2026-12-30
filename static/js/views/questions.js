@@ -7,8 +7,9 @@ import { api } from "../core/api.js";
 import { matchLesson } from "../data/grammar.js";
 import { predictScore } from "../core/predict.js";
 import { markSeen } from "../core/bank.js";
+import { DOC_BREAK } from "../data/part7multi.js";
 
-export const PART_LABEL = { lc1: "LC Part 1", lc2: "LC Part 2", lc3: "LC Part 3", lc4: "LC Part 4", 5: "RC Part 5", 6: "RC Part 6", 7: "RC Part 7" };
+export const PART_LABEL = { lc1: "LC Part 1", lc2: "LC Part 2", lc3: "LC Part 3", lc4: "LC Part 4", 5: "RC Part 5", 6: "RC Part 6", 7: "RC Part 7", "7m": "RC Part 7 다중" };
 
 let seq = 0;
 export const uid = (p = "q") => `${p}${++seq}`;
@@ -24,6 +25,14 @@ export const questionHtml = (no, q, name, { tag = q.category, textless = false, 
     ${choicesHtml(name, q.choices, { textless })}
     <div class="explain hidden"></div>
   </div>`;
+
+/** 지문. 여러 지문을 함께 읽는 문제면 지문마다 상자를 나눈다 */
+export function passageHtml(text) {
+  if (!text) return "";
+  const docs = text.split(DOC_BREAK);
+  return docs.length < 2 ? `<div class="passage">${escQ(text)}</div>`
+    : `<div class="passage multi">${docs.map((d, i) => `<div class="doc"><span class="doc-no">지문 ${i + 1}</span>${escQ(d)}</div>`).join("")}</div>`;
+}
 
 export const picked = (root, name) => {
   const el = root.querySelector(`input[name="${name}"]:checked`);
@@ -126,7 +135,7 @@ export function recordToeic(q, ok, passage = "", section = "rc", { part = "", le
   if (!ok) {
     wrongId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     db.wrong.unshift({ ...q, passage, section, part, id: wrongId, date: Date.now() });
-    db.wrong = db.wrong.slice(0, 200);
+    db.wrong = db.wrong.slice(0, 400);
     addMistakeWord(q);
   }
   if (section === "lc") adaptRate(ok);
@@ -238,7 +247,7 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
   const n = set.questions.length;
   container.innerHTML = `<div class="card qset">
     ${head ? `<div class="qset-head">${head}</div>` : ""}
-    ${set.passage ? `<div class="passage">${escQ(set.passage)}</div>` : ""}
+    ${passageHtml(set.passage)}
     ${set.questions.map((q, i) => questionHtml(i + 1, q, `${id}-${i}`, { title: q.question })).join("")}
     <div class="qset-foot"><span class="hint answered">0 / ${n} 답함</span><span class="grow"></span><button class="primary submit">${retry ? "다시 채점" : "채점하기"}</button></div>
   </div>`;
@@ -277,13 +286,13 @@ export function rcBlock(set, startNo, { part = "", level } = {}) {
   const el = document.createElement("div");
   el.className = "block";
   const id = uid("rc");
-  el.innerHTML = `${set.passage ? `<div class="passage">${escQ(set.passage)}</div>` : ""}
+  el.innerHTML = `${passageHtml(set.passage)}
     ${set.questions.map((q, i) => questionHtml(startNo + i, q, `${id}-${i}`, { tag: "" })).join("")}`;
   const grade = () => set.questions.map((q, i) => {
     const box = $$(".q", el)[i];
     const pick = picked(el, `${id}-${i}`);
     const ok = markQuestion(box, q, pick, `<span class="tag">${esc(q.category)}</span>`);
-    recordToeic(q, ok, set.passage, "rc", { part, level });
+    recordToeic(q, ok, set.passage, "rc", { part, level: q.level || level });
     return { q, ok };
   });
   return { el, grade, count: set.questions.length };

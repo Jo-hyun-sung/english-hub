@@ -490,8 +490,10 @@ dialog::backdrop { background: rgba(13, 15, 20, .45); backdrop-filter: blur(2px)
   main { padding: 20px 16px 96px; }
   h1 { font-size: 23px; }
   .page-head { margin-bottom: 16px; align-items: flex-start; }
+  .page-head > :first-child { min-width: 0; }
+  .page-head .nick-set { white-space: normal; text-align: left; }
   .card { padding: 18px; border-radius: 14px; }
-  .grid-2, .grid-2.wide-left { grid-template-columns: 1fr; }
+  .grid-2, .grid-2.wide-left { grid-template-columns: minmax(0, 1fr); }
   .hide-sm { display: none !important; }
   .setup-row { gap: 12px; }
   .setup-row > button.lg { width: 100%; }

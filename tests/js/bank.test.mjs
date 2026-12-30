@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { PART6 } from "../../static/js/data/part6.js";
 import { PART7 } from "../../static/js/data/part7.js";
+import { PART7M, DOC_BREAK } from "../../static/js/data/part7multi.js";
 import { LC1, LC2, LC3, LC4 } from "../../static/js/data/listening.js";
-import { pickBank, pickDictation, markSeen, BANK_SIZE } from "../../static/js/core/bank.js";
+import { pickBank, pickDictation, markSeen, BANK_SIZE, fullMock } from "../../static/js/core/bank.js";
 
 const LEVELS = ["basic", "intermediate", "advanced"];
-const ALL = { 6: PART6, 7: PART7, lc1: LC1, lc2: LC2, lc3: LC3, lc4: LC4 };
+const ALL = { 6: PART6, 7: PART7, "7m": PART7M, lc1: LC1, lc2: LC2, lc3: LC3, lc4: LC4 };
 const words = (s) => s.trim().split(/\s+/).length;
 const ko = /[가-힣]/;
 
@@ -26,7 +27,7 @@ test("번호는 은행 전체에서 겹치지 않고, 수준마다 한 번에 �
   const ids = Object.values(ALL).flat().map((x) => x.bank);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.every((id) => typeof id === "string")); // Part 5는 숫자를 쓴다
-  const need = { 6: 6, 7: 6, lc1: 10, lc2: 24, lc3: 6, lc4: 6 };
+  const need = { 6: 6, 7: 6, "7m": 4, lc1: 10, lc2: 24, lc3: 6, lc4: 6 };
   for (const [part, list] of Object.entries(ALL)) for (const lv of LEVELS)
     assert.ok(list.filter((x) => x.level === lv).length >= need[part], `${part} ${lv}`);
 });
@@ -55,6 +56,44 @@ test("Part 7: 지문마다 문제 다섯 개, 동의어 문제의 낱말은 지�
   }
 });
 
+test("Part 7 다중 지문: 지문 두세 개, 문제 다섯 개, 지문을 합쳐야 풀리는 문제가 둘 이상", () => {
+  const kinds = { 2: 0, 3: 0 };
+  for (const s of PART7M) {
+    const docs = s.passage.split(DOC_BREAK);
+    kinds[docs.length]++;
+    assert.ok(docs.every((d) => words(d) >= 35), s.bank);
+    assert.ok(words(s.passage) >= 150 && words(s.passage) <= 380, `${s.bank} ${words(s.passage)}`);
+    assert.equal(s.questions.length, 5, s.bank);
+    assert.ok(s.questions.filter((q) => q.category === "연계").length >= 1, s.bank);
+    for (const q of s.questions) {
+      checkQuestion(q, `${s.bank} ${q.question}`);
+      if (q.category === "동의어") assert.ok(s.passage.includes(q.question.match(/"(.+?)"/)[1]), s.bank);
+    }
+  }
+  assert.deepEqual(kinds, { 2: 6, 3: 6 });
+});
+
+test("실전 모의고사: 실제 시험과 같은 200문제, 파트별 문제 수도 같고 겹치지 않는다", () => {
+  let seen = [];
+  for (let round = 0; round < 3; round++) {
+    const parts = fullMock(seen);
+    const n = {}, ids = [];
+    for (const { part, result } of parts) {
+      const units = result.items || result.sets || [result];
+      for (const u of units) n[part] = (n[part] || 0) + (u.questions?.length || 1);
+      ids.push(...new Set((result.items || (result.sets || [result]).flatMap((s) => s.questions)).map((q) => q.bank)));
+    }
+    assert.deepEqual(n, { lc1: 6, lc2: 25, lc3: 39, lc4: 30, 5: 30, 6: 16, 7: 29, "7m": 25 });
+    assert.equal(new Set(ids).size, ids.length);
+    const multi = parts.filter((p) => p.part === "7m").map((p) => p.result.passage.split(DOC_BREAK).length);
+    assert.deepEqual(multi, [2, 2, 3, 3, 3]);
+    const p5 = parts.find((p) => p.part === "5").result.questions; // 수준을 골고루 섞는다
+    if (!round) for (const lv of LEVELS) assert.equal(p5.filter((q) => q.level === lv).length, 10, lv);
+    if (round === 1) assert.equal(p5.filter((q) => seen.includes(q.bank)).length, 0); // 안 푼 문제부터
+    seen = markSeen(seen, ids);
+  }
+});
+
 test("LC Part 1·2: 사진 파일이 있고, 보기마다 해석이 있다", () => {
   for (const it of LC1) {
     checkQuestion(it, it.bank);
@@ -80,7 +119,7 @@ test("LC Part 3·4: 해석의 줄과 화자가 대본과 같고, 문제는 세 �
 });
 
 test("가장 긴 보기만 고르는 요령으로는 풀 수 없다", () => {
-  const qs = [...PART6, ...PART7, ...LC3, ...LC4].flatMap((s) => s.questions).concat(LC1, LC2);
+  const qs = [...PART6, ...PART7, ...PART7M, ...LC3, ...LC4].flatMap((s) => s.questions).concat(LC1, LC2);
   const longest = qs.filter((q) => q.choices.slice(1).every((c) => c.length < q.choices[0].length)).length;
   assert.ok(longest / qs.length < 0.4, `${longest}/${qs.length}`);
 });
@@ -153,6 +192,6 @@ test("받아쓰기는 오늘의 단어 예문을 먼저, 겹치지 않게 낸다
 });
 
 test("화면에 적는 문제 수는 실제 문제 수와 같다", () => {
-  assert.equal(BANK_SIZE.rc, 100 + PART6.length * 4 + PART7.length * 5);
+  assert.equal(BANK_SIZE.rc, 100 + PART6.length * 4 + (PART7.length + PART7M.length) * 5);
   assert.equal(BANK_SIZE.lc, LC1.length + LC2.length + (LC3.length + LC4.length) * 3);
 });
