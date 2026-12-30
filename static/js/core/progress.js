@@ -93,7 +93,7 @@ export async function editNickname() {
   const v = await promptDialog({
     title: nickname() ? "닉네임 바꾸기" : "닉네임 정하기",
     body: `홈 인사와 프로필에 이 이름으로 불러 드려요. 레벨 칭호는 그대로 함께 보여요. (최대 ${NICK_MAX}자, 비우면 삭제)`,
-    value: nickname(), placeholder: "예: 현성", maxLength: NICK_MAX,
+    value: nickname(), placeholder: "예: 토익왕", maxLength: NICK_MAX,
   });
   if (v === null || v === nickname()) return false;
   db.settings.nickname = v.slice(0, NICK_MAX);

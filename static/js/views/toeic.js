@@ -14,10 +14,11 @@ import { startBoss, stopBoss, bossIntro } from "./boss.js";
 
 const PARTS = [
   ["lc1", "LC", "Part 1", "사진 묘사"], ["lc2", "LC", "Part 2", "질문-응답"], ["lc3", "LC", "Part 3", "짧은 대화"], ["lc4", "LC", "Part 4", "짧은 담화"],
-  ["5", "RC", "Part 5", "단문 빈칸"], ["6", "RC", "Part 6", "장문 빈칸"], ["7", "RC", "Part 7", "독해"],
+  ["5", "RC", "Part 5", "단문 빈칸"], ["6", "RC", "Part 6", "장문 빈칸"], ["7", "RC", "Part 7", "독해"], ["7m", "RC", "Part 7", "다중 지문"],
 ];
 const PART_ORDER = PARTS.map(([id]) => id);
-const COUNTS = { lc1: [1, 3, 5], lc2: [3, 5, 10], lc3: [1, 2, 3], lc4: [1, 2, 3], 5: [3, 5, 10], 6: [], 7: [2, 3, 5] };
+const COUNTS = { lc1: [1, 3, 5], lc2: [3, 5, 10], lc3: [1, 2, 3], lc4: [1, 2, 3], 5: [3, 5, 10], 6: [], 7: [2, 3, 5], "7m": [] };
+const BANK_ONLY = new Set(["7m"]); // AI로 만들지 않고 문제 은행에서만 낸다
 const UNIT = { lc3: "세트", lc4: "세트" };
 
 const SOURCES = [["bank", "문제 은행 <small>바로</small>"], ["ai", "AI가 새로 만들기"]];
@@ -76,7 +77,8 @@ function setPart(part) {
   $$(".part", sec).forEach((b) => b.classList.toggle("on", b.dataset.part === part));
   const opts = COUNTS[part];
   $("#countField", sec).classList.toggle("hidden", !opts.length);
-  $("#focusField", sec).classList.toggle("hidden", part.startsWith("lc"));
+  $("#focusField", sec).classList.toggle("hidden", part.startsWith("lc") || BANK_ONLY.has(part));
+  $("#sourceField", sec).classList.toggle("hidden", BANK_ONLY.has(part));
   $("#countLabel", sec).textContent = UNIT[part] ? "세트 수" : "문항 수";
   if (opts.length) {
     if (!opts.includes(state.count)) state.count = opts[Math.min(1, opts.length - 1)];
@@ -131,8 +133,8 @@ async function generate() {
   area.scrollIntoView({ behavior: "smooth", block: "start" });
   try {
     // 푸는 동안 다른 파트나 난이도를 눌러도, 만든 조건 그대로 기록한다
-    const { part, focus, count } = state, level = db.settings.level;
-    const bank = (await sourceNow()) === "bank";
+    const { part, count } = state, focus = BANK_ONLY.has(part) ? "" : state.focus, level = db.settings.level;
+    const bank = BANK_ONLY.has(part) || (await sourceNow()) === "bank";
     if (part.startsWith("lc")) {
       await generateLC(area, part, count, { again: generate, home: backToParts, bank });
       return;

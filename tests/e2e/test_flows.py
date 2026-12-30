@@ -556,7 +556,7 @@ def test_bank_can_be_chosen_with_ai_connected(page, fake_ai):
     expect(page.locator("#p1Sample")).to_be_visible()  # AI로 만들 때는 사진부터 고른다
 
 
-@pytest.mark.parametrize("part, questions", [("6", 4), ("7", 5), ("lc1", 5), ("lc2", 5), ("lc3", 6), ("lc4", 6)])
+@pytest.mark.parametrize("part, questions", [("6", 4), ("7", 5), ("7m", 5), ("lc1", 5), ("lc2", 5), ("lc3", 6), ("lc4", 6)])
 def test_every_part_has_a_bank_without_a_key(page, fake_ai, part, questions):
     """키가 없어도 모든 파트를 풀고 기록이 남는다. 푼 문제는 바로 다시 나오지 않는다"""
     without_server_key(page)
@@ -580,7 +580,7 @@ def test_every_part_has_a_bank_without_a_key(page, fake_ai, part, questions):
     assert all(w["part"] == part for w in data["wrong"])
     seen = data["bankSeen"]
     assert seen and all(s.startswith(f"{part}-") for s in seen)
-    if part in ("6", "7"):
+    if part in ("6", "7", "7m"):
         first = page.locator(".passage").inner_text()
         page.click(".qset-foot >> text=새 문제")
         expect(page.locator(".qset .submit")).to_be_visible()
@@ -588,7 +588,7 @@ def test_every_part_has_a_bank_without_a_key(page, fake_ai, part, questions):
     assert len(fake_ai.calls) == before
 
 
-@pytest.mark.parametrize("kind", ["level", "mock"])
+@pytest.mark.parametrize("kind", ["level", "mock", "full"])
 def test_exam_from_the_bank_without_a_key(page, fake_ai, kind):
     """키가 없어도 레벨 테스트와 모의고사를 보고 예상 점수를 받는다"""
     without_server_key(page)
@@ -596,20 +596,30 @@ def test_exam_from_the_bank_without_a_key(page, fake_ai, kind):
     open_app(page, "#/toeic/exam", {**RETURNING, "settings": {"level": "basic"}})
     page.click(f'[data-start="{kind}"]')
     page.wait_for_selector("#tTimer")
-    total = {"level": 16, "mock": 35}[kind]
+    total = {"level": 16, "mock": 35, "full": 200}[kind]
     expect(page.locator("#examPanel .q")).to_have_count(total)
     passages = page.locator("#examPanel .passage").all_inner_texts()
-    assert len(set(passages)) == len(passages) == {"level": 1, "mock": 3}[kind]  # 같은 지문이 두 번 나오지 않는다
-    for q in page.locator("#examPanel .q").all():
-        q.locator(".choice").first.click()
+    assert len(set(passages)) == len(passages) == {"level": 1, "mock": 3, "full": 19}[kind]  # 같은 지문이 두 번 나오지 않는다
+    page.evaluate("document.querySelectorAll('#examPanel .q').forEach((q, i) => i && q.querySelector('input').click())")
+    page.click("#tAnswered")  # 안 푼 문제(첫 문제)로 옮겨 간다
+    expect(page.locator("#examPanel .q input").first).to_be_focused()
+    page.keyboard.press("Space")
     page.reload()
     page.click("#exResume")
     expect(page.locator("#examPanel .choice input:checked")).to_have_count(total)
-    page.click("#tSubmit")
+    writes = page.evaluate("""() => {
+      let n = 0;
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { if (k === "englishHub.v1") n++; return set.call(this, k, v); };
+      document.querySelector("#tSubmit").click();
+      Storage.prototype.setItem = set;
+      return n;
+    }""")
+    assert writes == 1  # 문제마다 저장하면 기록이 많은 사람은 채점할 때 화면이 몇 초씩 멈춘다
     expect(page.locator(".result-card .big-num")).to_be_visible()
     data = stored(page)
-    assert data["toeic"]["total"] == total and data["tests"][0]["level"] == {"level": "intermediate", "mock": "basic"}[kind]
-    assert {"level": 12, "mock": 22}[kind] == len(data["bankSeen"])
+    assert data["toeic"]["total"] == total and data["tests"][0]["level"] == {"level": "intermediate", "mock": "basic", "full": "mixed"}[kind]
+    assert {"level": 12, "mock": 22, "full": 103}[kind] == len(data["bankSeen"])
     assert len(fake_ai.calls) == before
 
 
@@ -676,3 +686,23 @@ def test_connect_several_ais_and_switch(page):
     assert claude not in page.evaluate("localStorage.getItem('englishHub.v1')")  # 백업에 들어가는 기록에는 키가 없다
     page.click("#keyClear")
     expect(page.locator(".ai-state")).to_contain_text("Claude로 연결됨")  # 남은 키로 이어서 쓴다
+
+
+@pytest.mark.parametrize("page", [{"width": 320, "height": 700}], indirect=True)
+def test_narrow_phone_does_not_scroll_sideways(page):
+    """가장 좁은 휴대폰에서도 화면이 옆으로 넘치지 않는다"""
+    for path in ("#/home", "#/toeic/practice", "#/toeic/exam", "#/settings"):
+        open_app(page, path, RETURNING)
+        page.wait_for_timeout(200)
+        assert page.evaluate("document.documentElement.scrollWidth") <= 320, path
+        wide = page.evaluate("[...document.querySelectorAll('.view.active .card, .view.active .streak-pill')].filter((e) => e.getBoundingClientRect().right > 320).map((e) => e.className)")
+        assert not wide, (path, wide)
+
+
+def test_every_setting_has_a_name(page):
+    """화면 읽기 프로그램이 설정마다 이름을 읽을 수 있다"""
+    open_app(page, "#/settings", RETURNING)
+    nameless = page.evaluate("""[...document.querySelectorAll('#view-settings input, #view-settings select')]
+        .filter((e) => !e.classList.contains('hidden') && !e.getAttribute('aria-label') && !e.placeholder && ![...e.labels].some((l) => l.innerText.trim()))
+        .map((e) => e.id || e.outerHTML)""")
+    assert nameless == []
