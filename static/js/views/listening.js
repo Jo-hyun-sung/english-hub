@@ -7,6 +7,8 @@ import { pickBank, pickDictation } from "../core/bank.js";
 import { toast, showError, loadingCard, segmented, empty } from "../core/ui.js";
 import { speak, speakLines, stopSpeaking } from "../core/speech.js";
 import { clips } from "../core/lcaudio.js";
+import { LC1 } from "../data/listening.js";
+import { partOf } from "../core/wrongnote.js";
 import { gainXP } from "../core/progress.js";
 import { todaysWords } from "../core/srs.js";
 import { diffWords } from "../core/textdiff.js";
@@ -19,8 +21,9 @@ const part2Lines = (it) => [
   ...choiceLines(it),
 ];
 
-/** 재생 버튼. maxPlays를 주면 재생 횟수를 제한한다 (모의고사). plays: 이미 들은 횟수 */
-export function playButton(lines, { label = "듣기", maxPlays = 0, plays = 0, onPlay, onLine } = {}) {
+/** 재생 버튼. maxPlays를 주면 재생 횟수를 제한한다 (모의고사). plays: 이미 들은 횟수, rate: 정해진 속도(없으면 설정한 속도)
+ *  btn.start(): 재생하고, 끝까지 들었으면 true. btn.unlock(): 횟수 제한을 푼다 */
+export function playButton(lines, { label = "듣기", maxPlays = 0, plays = 0, onPlay, onLine, rate } = {}) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "play";
@@ -31,24 +34,27 @@ export function playButton(lines, { label = "듣기", maxPlays = 0, plays = 0, o
     if (maxPlays && plays >= maxPlays) btn.disabled = true;
   };
   idle();
-  btn.onclick = async () => {
-    if (playing) { stopSpeaking(); return; }
-    if (maxPlays && plays >= maxPlays) return;
+  btn.used = () => plays;
+  btn.unlock = () => { maxPlays = 0; rate = undefined; btn.disabled = false; if (!playing) idle(); };
+  btn.start = async () => {
+    if (maxPlays && plays >= maxPlays) return false;
     plays++;
     onPlay?.(plays);
     $$(".play.on").forEach((b) => b.dispatchEvent(new Event("stopped")));
     playing = true;
     btn.classList.add("on");
     btn.innerHTML = `${icon("stop")}<span>멈춤</span><span class="eq"><i></i><i></i><i></i></span>`;
-    await speakLines(lines, { onLine });
+    const heard = await speakLines(lines, { onLine, rate });
     btn.dispatchEvent(new Event("stopped"));
+    return heard;
   };
+  btn.onclick = () => { if (playing) stopSpeaking(); else btn.start(); };
   btn.addEventListener("stopped", () => { playing = false; idle(); });
   return btn;
 }
 
-/** LC 블록. kind: part1 | part2 | talk → { el, grade(record), answered(), count, subtitles(on) } */
-export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0, onPlay, subtitles = false, part = "", level } = {}) {
+/** LC 블록. kind: part1 | part2 | talk → { el, play(재생 버튼), grade({ record, exam }), answered(), count, setSubs(on) } */
+export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0, onPlay, subtitles = false, part = "", level, rate } = {}) {
   const el = document.createElement("div");
   el.className = "block lc";
   const id = uid("lc");
@@ -61,14 +67,14 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
       <img class="p1-photo" src="${data.photoUrl}" alt="Part 1 문제 사진">
       <div class="script ${subtitles ? "" : "hidden"}">${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
       ${questionHtml(startNo, qs[0], `${id}-0`, { title: "사진을 가장 잘 묘사한 문장은?", textless: true })}`;
-    el.querySelector(".play-slot").appendChild(playButton(choiceLines(data), { maxPlays, plays, onPlay }));
+    el.querySelector(".play-slot").appendChild(playButton(choiceLines(data), { maxPlays, plays, onPlay, rate }));
   } else if (kind === "part2") {
     qs = [{ question: data.question, choices: data.choices, answer_index: data.answer_index, category: data.category, explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko, bank: data.bank, level: data.level }];
     el.innerHTML = `
       <div class="lc-top"><span class="play-slot"></span><span class="hint">질문을 듣고 가장 알맞은 응답을 고르세요</span></div>
       <div class="script ${subtitles ? "" : "hidden"}"><div class="line"><b>Q</b> ${esc(data.question)}</div>${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
       ${questionHtml(startNo, qs[0], `${id}-0`, { title: "가장 알맞은 응답은?", textless: true })}`;
-    el.querySelector(".play-slot").appendChild(playButton(part2Lines(data), { maxPlays, plays, onPlay }));
+    el.querySelector(".play-slot").appendChild(playButton(part2Lines(data), { maxPlays, plays, onPlay, rate }));
   } else {
     qs = data.questions;
     el.innerHTML = `
@@ -76,13 +82,16 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
       <div class="script ${subtitles ? "" : "hidden"}">${data.lines.map((l, k) => `<div class="line" data-k="${k}"><b>${esc(l.speaker)}</b> ${esc(l.text)}</div>`).join("")}</div>
       ${qs.map((q, i) => questionHtml(startNo + i, q, `${id}-${i}`)).join("")}`;
     const highlight = (k) => $$(".line", el).forEach((x) => x.classList.toggle("now", +x.dataset.k === k));
-    el.querySelector(".play-slot").appendChild(playButton(data.lines.map((l) => ({ ...l, audio: clips(data.bank, l.speaker, l.text) })), { label: kind === "talk" && data.lines.every((l) => l.speaker === data.lines[0].speaker) ? "담화 듣기" : "대화 듣기", maxPlays, plays, onPlay, onLine: highlight }));
+    el.querySelector(".play-slot").appendChild(playButton(data.lines.map((l) => ({ ...l, audio: clips(data.bank, l.speaker, l.text) })), { label: kind === "talk" && data.lines.every((l) => l.speaker === data.lines[0].speaker) ? "담화 듣기" : "대화 듣기", maxPlays, plays, onPlay, onLine: highlight, rate }));
   }
 
+  const play = $(".play", el);
   const answered = () => qs.every((_, i) => picked(el, `${id}-${i}`) >= 0);
   const setSubs = (on) => $(".script", el).classList.toggle("hidden", !on);
 
-  function grade(record = true) {
+  /** 채점한다. record가 false면 표시만 하고(다시 보기), 답을 고르지 않은 문제는 기록하지 않는다 */
+  function grade({ record = true, exam = 0 } = {}) {
+    play.unlock(); // 채점한 뒤에는 몇 번이든 다시 듣는다
     const results = qs.map((q, i) => {
       const pick = picked(el, `${id}-${i}`);
       const box = $$(".q", el)[i];
@@ -102,26 +111,44 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
     }
     if (record) {
       const script = kind !== "talk" ? "" : data.lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
-      results.forEach((r) => {
-        const rec = recordToeic({ ...r.q, question: kind === "part2" ? `[듣기] ${data.question}` : r.q.question }, r.ok, script, "lc", { part, level: r.q.level || level });
+      results.filter((r) => r.pick >= 0).forEach((r) => {
+        const rec = recordToeic({ ...r.q, question: kind === "part2" ? `[듣기] ${data.question}` : r.q.question }, r.ok, script, "lc", { part, level: r.q.level || level, exam });
         addReportLink(r.box, r.q, r.ok, rec);
       });
     }
     return results;
   }
-  return { el, grade, answered, count: qs.length, setSubs };
+  return { el, play, grade, answered, count: qs.length, setSubs };
+}
+
+/** 오답 노트의 듣기 문제: 대본 대신 재생 버튼을 붙이고, 대본은 채점한 뒤에 보여 준다 (renderQuestionSet이 그린다) */
+export function wrongListening(w) {
+  const part = partOf(w);
+  const script = (rows) => `<div class="script">${rows.map(([who, text, on]) => `<div class="line ${on ? "answer" : ""}"><b>${esc(who)}</b> ${esc(text)}</div>`).join("")}</div>`;
+  const choices = () => w.choices.map((c, j) => [ABCD[j], c, j === w.answer_index]);
+  if (part === "lc1") {
+    const photo = LC1.find((x) => x.bank === w.bank)?.photoUrl;
+    if (!photo) return { ...w, audio: () => playButton(choiceLines(w)) }; // AI가 만든 문제는 사진을 남기지 않아서 장면 설명과 글로 푼다
+    return { ...w, question: "사진을 가장 잘 묘사한 문장은?", photo, textless: true, audio: () => playButton(choiceLines(w)), reveal: script(choices()) };
+  }
+  if (part === "lc2") {
+    const question = String(w.question).replace(/^\[듣기\]\s*/, "");
+    return { ...w, question: "가장 알맞은 응답은?", textless: true, audio: () => playButton(part2Lines({ ...w, question })), reveal: script([["Q", question], ...choices()]) };
+  }
+  const lines = String(w.passage).split(/\n(?=[MW]2?: )/).map((l) => { const [, speaker = "W", text = l] = /^([MW]2?): ([^]*)$/.exec(l) || []; return { speaker, text }; });
+  return { ...w, audio: () => playButton(lines.map((l) => ({ ...l, audio: clips(w.bank, l.speaker, l.text) })), { label: part === "lc3" ? "대화 듣기" : "담화 듣기" }), reveal: script(lines.map((l) => [l.speaker, l.text])) };
 }
 
 /** LC 연습 문제 만들기 (토익 > 연습). bank면 문제 은행에서 바로 꺼낸다 */
-export async function generateLC(area, part, count, { again, home, photos, bank = false } = {}) {
+export async function generateLC(area, part, count, { again, home, photos, bank = false, wide = false, tag = "" } = {}) {
   stopSpeaking();
-  if (part === "lc1" && !photos && !bank) return part1Picker(area, count, { again, home });
+  if (part === "lc1" && !photos && !bank) return part1Picker(area, count, { again, home, tag });
   if (!bank) area.innerHTML = loadingCard(part === "lc1" ? "사진을 보고 문제를 만들고, 다른 AI가 사진을 보며 정답을 검증하는 중…" : "듣기 대본과 문제를 만들고 정답을 검증하는 중…",
     part === "lc1" ? "사진 한 장에 5~10초쯤 걸려요" : "보통 5~15초 걸려요");
   let blocks, verified;
   const level = db.settings.level; // 푸는 동안 설정을 바꿔도 만든 난이도로 기록한다
   const opts = { subtitles: db.settings.subtitles, part, level };
-  const ready = bank && pickBank(part, { count, level, seen: db.bankSeen });
+  const ready = bank && pickBank(part, { count, level, seen: db.bankSeen, wide });
   try {
     if (part === "lc1") {
       const items = ready?.items || await part1Items(photos, area);
@@ -137,10 +164,10 @@ export async function generateLC(area, part, count, { again, home, photos, bank 
       let no = 1;
       blocks = res.sets.map((t) => { const b = buildLcBlock("talk", t, { ...opts, startNo: no }); no += b.count; return b; });
     }
-  } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home, photos, bank }), home); return; }
+  } catch (e) { showError(area, e, () => generateLC(area, part, count, { again, home, photos, bank, wide, tag }), home); return; }
 
   area.innerHTML = `<div class="card qset">
-    <div class="qset-head">${bank ? bankBadge() : verifiedBadge(verified)}<span class="tag">${PART_LABEL[part]}</span><span class="grow"></span>
+    <div class="qset-head">${bank ? bankBadge() : verifiedBadge(verified)}<span class="tag">${PART_LABEL[part]}</span>${tag ? `<span class="tag">${tag}</span>` : ""}<span class="grow"></span>
       <label class="switch"><input type="checkbox" id="subToggle" ${db.settings.subtitles ? "checked" : ""}><span></span>자막</label>
       <div id="rateSeg" aria-label="읽기 속도"></div></div>
     <div class="blocks"></div>
@@ -284,7 +311,7 @@ function renderDictation(box) {
   const input = $("#dictInput", box);
   const check = $("#dictCheck", box);
   input.onkeydown = (e) => {
-    if (e.key === "Enter") check.click();
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); check.click(); } // 막지 않으면 같은 Enter가 옮겨 간 '다음' 버튼까지 누른다
     if (e.key === " " && e.ctrlKey) { e.preventDefault(); play(); }
   };
   check.onclick = () => {

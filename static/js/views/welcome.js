@@ -5,6 +5,7 @@ import { $, $$, esc, icon } from "../core/dom.js";
 import { register, go } from "../core/router.js";
 import { NICK_MAX, renderProfile } from "../core/progress.js";
 import { aiStatus } from "../core/api.js";
+import { BANK_SIZE } from "../core/bank.js";
 import { renderAiConnect } from "./aiconnect.js";
 
 const GOALS = [
@@ -64,6 +65,7 @@ function welcome(el) {
     <ul class="wz-points">
       <li>${icon("type")}<div><b>문법 레슨 18개</b><span>영어를 잘 몰라도 1번부터 차근차근</span></div></li>
       <li>${icon("layers")}<div><b>토익 필수 단어 240개 + 간격 반복 복습</b><span>잊어버릴 때쯤 다시 물어봐요</span></div></li>
+      <li>${icon("clipboard")}<div><b>토익 ${BANK_SIZE.rc + BANK_SIZE.lc}문제 + 200문제 실전 모의고사</b><span>AI 키 없이 바로 풀고, 듣기는 음성 파일로 나와요</span></div></li>
       <li>${icon("sparkles")}<div><b>AI 문제 · 회화 · 첨삭</b><span>무료 Gemini 키로 열려요 (Claude · ChatGPT · OpenRouter 키도 돼요)</span></div></li>
     </ul>
     <p class="hint small">설정은 1분이면 끝나요. 기록은 이 브라우저에만 저장돼요.</p>

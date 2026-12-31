@@ -1,4 +1,4 @@
-// 📝 내장 토익 Part 5 문제 은행: AI 키 없이 바로 푸는 100문제
+// 📝 내장 토익 Part 5 문제 은행: AI 키 없이 바로 푸는 120문제
 // [수준(b 기초 · i 중급 · a 고급), 유형, 문제, [정답, 오답, 오답, 오답], 해설, 핵심 단어, 뜻]
 // - 정답은 늘 첫 번째에 적고, 보여 줄 때 섞는다. 해설에는 (A)(B) 같은 위치를 쓰지 않는다.
 // - 푼 기록이 문제 번호(순서)로 남으므로 새 문제는 맨 뒤에 더한다.
@@ -126,6 +126,27 @@ const RAW = [
   ["a", "어휘", "The company will ------- customers for any damaged items.", ["reimburse", "assemble", "postpone", "launch"], "reimburse A for B는 'A에게 B에 대해 변상하다'예요. assemble은 조립하다, launch는 출시하다예요.", "reimburse", "변상하다, 환급하다"],
   ["a", "어휘", "The terms of the agreement must remain strictly -------.", ["confidential", "confident", "considerate", "consecutive"], "계약 조건은 '기밀로' 유지해야 하므로 confidential이에요. confident는 자신 있는, considerate는 사려 깊은, consecutive는 연속된이에요.", "confidential", "기밀의"],
   ["a", "어휘", "The technician's quick response ------- a major system failure.", ["prevented", "persuaded", "participated", "preferred"], "빠른 대응이 고장을 '막았다'는 뜻이므로 prevented예요. persuade는 설득하다, participate는 참가하다예요.", "prevent", "막다, 예방하다"],
+  // 어휘 (3.14에서 더함)
+  ["b", "어휘", "Please ------- your name and phone number on this form.", ["write", "speak", "call", "arrive"], "양식에 이름과 전화번호를 '적다'라는 뜻이라 write예요. speak는 말하다, arrive는 도착하다예요.", "form", "양식"],
+  ["b", "어휘", "The train to Boston will ------- from platform 4 at 9:15.", ["leave", "carry", "bring", "reach"], "4번 승강장'에서' 떠난다는 뜻이라 leave예요. reach는 '~에 도착하다'라서 from과 함께 쓰지 않아요.", "platform", "승강장"],
+  ["b", "어휘", "Customers can ------- an item within 30 days if they keep the receipt.", ["return", "refuse", "invite", "repeat"], "영수증이 있으면 30일 안에 '반품할' 수 있다는 뜻이라 return이에요. refuse는 거절하다, repeat는 되풀이하다예요.", "return", "반품하다, 돌려주다"],
+  ["b", "어휘", "The hotel offers free ------- every morning from 7 to 10.", ["breakfast", "furniture", "traffic", "weather"], "아침마다 무료로 주는 것은 breakfast(아침 식사)예요. furniture는 가구, traffic은 교통량이에요.", "offer", "제공하다"],
+  ["b", "어휘", "Our office is ------- to the subway station, so many employees take the train.", ["close", "heavy", "early", "full"], "close to는 '~에 가까운'이에요. 역이 가까워서 전철을 탄다는 말이 자연스럽게 이어져요.", "close to", "~에 가까운"],
+  ["b", "어휘", "Mr. Cole was late because there was a lot of ------- on the highway.", ["traffic", "advice", "luggage", "staff"], "고속도로에 '교통량'이 많아서 늦었다는 뜻이에요. advice는 조언, luggage는 짐, staff는 직원이에요.", "highway", "고속도로"],
+  ["i", "어휘", "The store will offer a 20 percent ------- on all winter coats this weekend.", ["discount", "receipt", "account", "delivery"], "20 percent와 어울리는 말은 discount(할인)예요. receipt는 영수증, account는 계좌예요.", "discount", "할인"],
+  ["i", "어휘", "Employees must obtain ------- from their manager before working from home.", ["approval", "arrival", "furniture", "distance"], "재택근무를 하기 전에 매니저의 '승인'을 받아야 한다는 뜻이에요. 모양이 비슷한 arrival은 도착이에요.", "obtain", "얻다, 받다"],
+  ["i", "어휘", "The company has ------- a new marketing director to lead its online campaign.", ["appointed", "attended", "applied", "arrived"], "새 이사를 '임명했다'는 뜻이라 appointed예요. attend는 참석하다, apply는 지원하다예요.", "appoint", "임명하다"],
+  ["i", "어휘", "Because of the storm, the outdoor concert has been ------- until next Saturday.", ["postponed", "reminded", "delivered", "replied"], "until next Saturday(다음 주 토요일까지)와 어울리는 말은 postponed(연기된)예요. remind는 상기시키다예요.", "postpone", "연기하다"],
+  ["i", "어휘", "Please review the ------- document and sign the last page.", ["attached", "crowded", "employed", "delighted"], "이메일에 '첨부된' 문서를 말해요. crowded는 붐비는, employed는 고용된, delighted는 기쁜이에요.", "attached", "첨부된"],
+  ["i", "어휘", "The new printer is reliable and ------- needs repairs.", ["rarely", "closely", "loudly", "kindly"], "믿을 만하다고 했으니 수리가 '거의 필요 없다'는 뜻의 rarely가 와요. closely는 면밀히, kindly는 친절하게예요.", "reliable", "믿을 만한"],
+  ["i", "어휘", "All visitors must ------- an identification card at the front desk.", ["present", "prevent", "pretend", "predict"], "신분증을 '제시하다'라는 뜻의 present예요. 모양이 비슷한 prevent는 막다, pretend는 ~인 척하다예요.", "present", "제시하다"],
+  ["a", "어휘", "The two companies reached a ------- agreement, but several details still have to be settled.", ["tentative", "fluent", "punctual", "spacious"], "아직 정할 세부 사항이 남았으니 '잠정적인' 합의예요. fluent는 유창한, punctual은 시간을 지키는, spacious는 널찍한이에요.", "tentative", "잠정적인"],
+  ["a", "어휘", "Ms. Ortega's ------- knowledge of tax law makes her a valuable member of the team.", ["extensive", "expensive", "exhausted", "extinct"], "지식이 '폭넓다'는 뜻이라 extensive예요. 모양이 비슷한 expensive는 비싼, extinct는 멸종한이에요.", "extensive", "폭넓은, 광범위한"],
+  ["a", "어휘", "The museum's new wing was made possible by a ------- donation from a local family.", ["generous", "talkative", "fluent", "punctual"], "새 건물을 지을 만큼 '후한' 기부라는 뜻이라 generous예요. talkative는 수다스러운, punctual은 시간을 지키는이에요.", "donation", "기부(금)"],
+  ["a", "어휘", "Passengers should arrive early, as security checks may be ------- slow during the holidays.", ["unusually", "mutually", "formerly", "accidentally"], "연휴에는 검색이 '평소와 달리' 오래 걸릴 수 있다는 뜻이에요. mutually는 서로, formerly는 이전에, accidentally는 우연히예요.", "security check", "보안 검색"],
+  ["a", "어휘", "The report ------- several ways in which the factory could reduce its energy use.", ["outlines", "outgrows", "overtakes", "undergoes"], "보고서가 방법을 '간략히 설명한다'는 뜻의 outline이에요. overtake는 따라잡다, undergo는 겪다예요.", "outline", "간략히 설명하다"],
+  ["a", "어휘", "The new door system prevents ------- access to the laboratory.", ["unauthorized", "unanimous", "unemployed", "unfavorable"], "'허가받지 않은' 출입을 막는다는 뜻이라 unauthorized예요. unanimous는 만장일치의, unfavorable은 불리한이에요.", "unauthorized", "허가받지 않은"],
+  ["a", "어휘", "Sales fell sharply in the first quarter but have since ------- to last year's level.", ["recovered", "resigned", "recruited", "resembled"], "떨어졌'지만' 그 뒤로 작년 수준을 '회복했다'는 뜻이에요. resign은 사임하다, resemble은 닮다예요.", "recover", "회복하다"],
 ];
 
 const LEVEL = { b: "basic", i: "intermediate", a: "advanced" };

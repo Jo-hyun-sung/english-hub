@@ -29,6 +29,16 @@ export function stopBoss() {
   boss = null;
 }
 
+/** 다른 화면에 가 있는 동안은 시간을 멈춘다 */
+export function pauseBoss() {
+  if (boss && !boss.pausedAt) boss.pausedAt = Date.now();
+}
+export function resumeBoss() {
+  if (!boss?.pausedAt) return;
+  if (boss.start) boss.start += Date.now() - boss.pausedAt;
+  boss.pausedAt = 0;
+}
+
 export async function startBoss(area, onExit) {
   stopBoss();
   const focus = weakestCategory();
@@ -64,6 +74,7 @@ const header = () => `
 function renderQ() {
   const q = boss.qs[boss.i];
   boss.start = Date.now();
+  if (boss.pausedAt) boss.pausedAt = boss.start; // 문제를 준비하는 사이에 다른 화면으로 갔다
   boss.hit = false;
   boss.area.innerHTML = `<div class="card focus-card">
     ${header()}
@@ -75,6 +86,7 @@ function renderQ() {
   $$(".answer", boss.area).forEach((b) => (b.onclick = () => answer(+b.dataset.j)));
   clearInterval(boss.timer);
   boss.timer = setInterval(() => {
+    if (boss.pausedAt) return;
     const left = Math.max(0, Q_SEC * 1000 - (Date.now() - boss.start));
     const bar = $("#bossTime");
     if (bar) bar.style.width = `${(left / (Q_SEC * 1000)) * 100}%`;

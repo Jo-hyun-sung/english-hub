@@ -6,8 +6,9 @@ import { register, go } from "../core/router.js";
 import { renderWriting } from "./writing.js";
 import { renderLibrary } from "./library.js";
 import { matchLesson } from "../data/grammar.js";
-import { pageHead, tabsHtml, showTab, segmented, showError, loadingCard, busy, toast } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, pickTab, segmented, showError, loadingCard, busy, toast } from "../core/ui.js";
 import { addWord, todaysWords } from "../core/srs.js";
+import { stopSpeaking } from "../core/speech.js";
 
 const SAMPLES = [
   "The company announced that it would postpone the product launch until the supply chain issues that had affected its overseas factories were fully resolved.",
@@ -60,11 +61,13 @@ register("reading", {
     $("#gradeBtn", el).onclick = grade;
   },
   enter(t) {
-    tab = t || tab;
+    tab = pickTab(sec, t, tab);
+    stopSpeaking();
     showTab(sec, tab);
     if (tab === "write") renderWriting($("#writeBox", sec));
     if (tab === "library") renderLibrary($("#libBox", sec));
   },
+  leave() { stopSpeaking(); },
 });
 
 let lessonFocus = null; // 문법 레슨에서 만든 지문이면 그 레슨

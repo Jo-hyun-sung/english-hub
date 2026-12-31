@@ -3,6 +3,7 @@
 // 화면에서 2·3·5문제 중 고르므로, 문제끼리 서로 기대지 않게 쓴다.
 // [수준, 지문, [[유형, 질문, [정답, 오답, 오답, 오답], 해설, 핵심 어휘, 뜻] × 5]]
 const B = "basic", I = "intermediate", A = "advanced";
+const SPOT = "문장 위치"; // [SPOT, 넣을 문장, 자리 번호, 해설, 핵심 어휘, 뜻]. 지문에는 — [1] — … — [4] —를 적는다 (이 문제를 내지 않을 때는 지운다)
 const same = (w) => `The ${w.includes(" ") ? "phrase" : "word"} "${w}" in the passage is closest in meaning to`;
 
 const RAW = [
@@ -40,7 +41,7 @@ SPECIAL OFFER: New customers get 20% off their first visit in October!
 
 We are open Monday through Saturday, from 8 A.M. to 6 P.M. To make an appointment, call 555-0142 or visit www.sunnyday.example. Please call at least two days before you need us. Window cleaning is also available for an extra $25.`, [
     ["주제/목적", "What is being advertised?", ["A house cleaning service", "Cleaning products for sale", "Apartments for rent", "A job at a cleaning company"], "바쁜 사람을 대신해 집을 청소해 준다는 광고예요. 청소 용품은 직접 가져온다고 했을 뿐 파는 것이 아니에요.", "serve", "서비스를 제공하다"],
-    ["세부사항", "How much is the regular price to clean an apartment with three rooms?", ["$90", "$60", "$115", "$130"], "가격표에서 방 3~4개인 큰 아파트는 90달러예요. 60달러는 방 1~2개, 130달러부터는 주택 가격이에요.", "regular price", "정가"],
+    ["세부사항", "What is the regular price for cleaning an apartment with three rooms?", ["$90", "$60", "$115", "$130"], "가격표에서 방 3~4개인 큰 아파트는 90달러예요. 60달러는 방 1~2개, 130달러부터는 주택 가격이에요.", "regular price", "정가"],
     ["사실 확인", "What is true about the company?", ["It brings its own tools.", "It opened in October.", "It is open every day.", "It cleans only houses."], "'We bring our own cleaning tools and products'라고 했어요. 일요일에는 쉬고, 15년 넘게 일했으며, 아파트도 청소해요.", "tool", "도구"],
     ["세부사항", "What can new customers receive in October?", ["A lower price", "Free window cleaning", "A gift for their pets", "A second visit for free"], "10월에 처음 이용하는 고객은 20% 할인을 받아요. 창문 청소는 25달러를 더 내야 하는 추가 서비스예요.", "special offer", "특별 할인"],
     ["동의어", same("extra"), ["additional", "excellent", "monthly", "small"], "창문 청소에 25달러를 '추가로' 낸다는 뜻이라 additional과 같아요. 금액이 작다는 뜻은 들어 있지 않아요.", "extra", "추가의"],
@@ -76,13 +77,13 @@ Great. Take your time.`, [
   ]],
   [I, `Dear Mr. Tanaka,
 
-Thank you for staying at the Marlow Hotel from May 6 to May 9. We were sorry to read in your online review that the air conditioner in your room was noisy and that you had difficulty sleeping on your first night.
+Thank you for staying at the Marlow Hotel from May 6 to May 9. We were sorry to read in your online review that the air conditioner in your room was noisy and that you had difficulty sleeping on your first night. — [1] —
 
-We take comments like yours seriously. Our maintenance team examined the unit the day after your message was posted and found that a small part was worn out. It has since been replaced. We are also checking the air conditioners in all of the other rooms on the fourth floor.
+We take comments like yours seriously. Our maintenance team examined the unit the day after your message was posted and found that a small part was worn out. It has since been replaced. We are also checking the air conditioners in all of the other rooms on the fourth floor. — [2] —
 
-You mentioned that our front desk staff were kind but were not able to move you to another room. As the hotel was fully booked that night because of a medical conference, there were unfortunately no rooms left.
+You mentioned that our front desk staff were kind but were not able to move you to another room. As the hotel was fully booked that night because of a medical conference, there were unfortunately no rooms left. — [3] —
 
-To make up for the trouble, we would like to offer you one free night on your next visit. Please mention the code MH0506 when you book. The offer is good until the end of this year.
+To make up for the trouble, we would like to offer you one free night on your next visit. Please mention the code MH0506 when you book. The offer is good until the end of this year. — [4] —
 
 Sincerely,
 Olivia Grant
@@ -91,7 +92,7 @@ Guest Relations Manager`, [
     ["세부사항", "What was the problem with Mr. Tanaka's room?", ["A machine made too much noise.", "It was not cleaned properly.", "It was too far from the elevator.", "The lights did not work."], "에어컨이 시끄러워서 첫날 밤에 잠을 잘 못 잤다고 했어요. 청소나 조명 이야기는 없어요.", "have difficulty -ing", "~하는 데 어려움을 겪다"],
     ["추론", "What is suggested about the hotel on Mr. Tanaka's first night?", ["Every room was occupied.", "Its front desk was closed.", "Its fourth floor was being repaired.", "It lowered its prices."], "그날 밤 의학 콘퍼런스 때문에 fully booked였고 남은 방이 없었다고 했으므로 모든 방이 차 있었어요. 4층 점검은 후기가 올라온 뒤의 일이에요.", "fully booked", "예약이 꽉 찬"],
     ["세부사항", "What must Mr. Tanaka do to receive the offer?", ["Provide a code when booking", "Write another review", "Visit before the end of May", "Call the maintenance team"], "예약할 때 MH0506 코드를 말해 달라고 했어요. 기한은 5월이 아니라 올해 말까지예요.", "make up for", "~을 보상하다"],
-    ["동의어", same("good"), ["valid", "skillful", "pleasant", "healthy"], "The offer is good until ~에서 good은 '유효한'이라는 뜻이라 valid와 같아요. 자주 아는 뜻(좋은)으로 pleasant를 고르게 만드는 함정이에요.", "valid", "유효한"],
+    [SPOT, "We hope this will prevent the same problem in the future.", 2, "this는 바로 앞의 '4층 다른 방의 에어컨도 점검하고 있다'를 가리켜요. 같은 고장을 막으려는 일이라 그 뒤에 와야 이어져요.", "prevent", "막다, 예방하다"],
   ]],
   [I, `Millbrook City Council
 NOTICE OF ROAD WORK: Bridge Street
@@ -112,18 +113,18 @@ Work will take place only between 7 A.M. and 6 P.M. on weekdays in order to limi
   ]],
   [I, `Local Bakery Finds Success Online
 
-When Rosa Martinez opened Rosa's Oven in 2015, she sold bread to people who lived within a few blocks of her small shop on Pine Street. Today, her cookies are eaten in more than thirty cities.
+When Rosa Martinez opened Rosa's Oven in 2015, she sold bread to people who lived within a few blocks of her small shop on Pine Street. Today, her cookies are eaten in more than thirty cities. — [1] —
 
-The change began four years ago, when a customer who was moving away asked whether Ms. Martinez could mail her a box of almond cookies every month. "I had never thought about shipping," Ms. Martinez recalled. "But I tried it, and they arrived in perfect condition."
+The change began four years ago, when a customer who was moving away asked whether Ms. Martinez could mail her a box of almond cookies every month. "I had never thought about shipping," Ms. Martinez recalled. "But I tried it, and they arrived in perfect condition." — [2] —
 
-She soon built a simple Web site. Orders grew slowly at first and then jumped after a popular food writer praised the cookies. Ms. Martinez now employs twelve people and rents a second kitchen that is used only for online orders.
+She soon built a simple Web site. Orders grew slowly at first and then jumped after a popular food writer praised the cookies. Ms. Martinez now employs twelve people and rents a second kitchen that is used only for online orders. — [3] —
 
-In spite of this growth, she has no plans to close the original shop. "Talking with my neighbors every morning is still the best part of my day," she said. Next spring, she will begin teaching weekend baking classes there.`, [
+In spite of this growth, she has no plans to close the original shop. "Talking with my neighbors every morning is still the best part of my day," she said. — [4] — Next spring, she will begin teaching weekend baking classes there.`, [
     ["주제/목적", "What is the article mainly about?", ["How a small business grew", "Why a bakery moved to another city", "How to bake almond cookies", "Where to find a good Web designer"], "동네 빵집이 온라인 판매로 서른 개가 넘는 도시까지 커진 과정을 소개하는 기사예요. 만드는 법은 나오지 않아요.", "success", "성공"],
     ["세부사항", "What gave Ms. Martinez the idea to mail her cookies?", ["A request from a customer", "Advice from a food writer", "An advertisement on a Web site", "A class that she attended"], "이사 가는 손님이 매달 쿠키를 부쳐 줄 수 있느냐고 물은 것이 시작이었어요. 음식 작가의 칭찬은 그 뒤에 주문이 늘어난 계기예요.", "ship", "배송하다"],
     ["세부사항", "What is the second kitchen used for?", ["Preparing online orders", "Teaching baking classes", "Testing new recipes", "Serving local customers"], "'used only for online orders'라고 했어요. 제빵 수업은 내년 봄에 원래 가게에서 할 예정이에요.", "rent", "임차하다, 빌리다"],
     ["추론", "What is suggested about the shop on Pine Street?", ["It will remain open.", "It has been sold.", "It is larger than before.", "It is closed in the morning."], "원래 가게를 닫을 계획이 없고 매일 아침 이웃과 이야기한다고 했으므로 계속 열려 있을 거예요. 커졌다는 말은 없어요.", "original", "원래의"],
-    ["동의어", same("jumped"), ["increased", "moved", "attacked", "skipped"], "천천히 늘던 주문이 '갑자기 크게 늘었다'는 뜻이라 increased와 가까워요. 몸을 움직이는 뜻이 아니므로 moved나 skipped는 맞지 않아요.", "praise", "칭찬하다"],
+    [SPOT, "It operates even on Sundays, when the shop is closed.", 3, "It은 바로 앞의 '온라인 주문에만 쓰는 두 번째 주방'을 가리켜요. 가게(the shop)는 따로 나오므로 It이 가게일 수는 없어요.", "operate", "운영되다, 가동하다"],
   ]],
   [A, `To: Marcus Webb <mwebb@fairline.example>
 From: Ingrid Solberg <isolberg@nordicpaper.example>
@@ -145,25 +146,25 @@ Ingrid Solberg
 Account Manager, Nordic Paper`, [
     ["주제/목적", "What is the main purpose of the e-mail?", ["To propose solutions to a supply problem", "To request payment for a recent order", "To advertise a new line of envelopes", "To report damage to a shipment"], "재고가 모자라게 된 사정을 알리고 두 가지 해결 방법을 제안하는 글이에요. 고급 봉투는 대안으로 나올 뿐 광고가 목적이 아니에요.", "owing to", "~ 때문에"],
     ["세부사항", "What caused the shortage?", ["An accident at a supplier's facility", "An error in an order form", "A delay by a courier company", "An unexpected rise in prices"], "공급업체 창고의 화재 때문이라고 했어요. fire를 accident, warehouse를 facility로 바꿔 말한 정답이에요.", "warehouse", "창고"],
-    ["추론", "What is implied about the premium envelopes?", ["Mr. Webb would not pay extra for them.", "They are made by a different company.", "They will not be available until November 24.", "Mr. Webb has ordered them before."], "보통 15% 더 비싸지만 '원래 가격을 그대로 적용하겠다(honor the original price)'고 했으므로 추가로 낼 돈이 없어요. 11월 24일은 일반 봉투가 들어오는 날이에요.", "substitute A for B", "B 대신 A를 쓰다"],
+    ["추론", "What is implied about the premium envelopes?", ["Mr. Webb would not be charged extra for them.", "They are made by a different company.", "They will not be available until November 24.", "Mr. Webb has ordered them before."], "보통 15% 더 비싸지만 '원래 가격을 그대로 적용하겠다(honor the original price)'고 했으므로 추가로 낼 돈이 없어요. 11월 24일은 일반 봉투가 들어오는 날이에요.", "substitute A for B", "B 대신 A를 쓰다"],
     ["동의어", same("balance"), ["remainder", "stability", "payment", "comparison"], "320상자를 먼저 보내고 '나머지'를 나중에 보낸다는 뜻이라 remainder와 같아요. balance에는 균형, 잔액이라는 뜻도 있지만 여기서는 남은 물량이에요.", "balance", "나머지, 잔여분"],
     ["추론", "Why does Ms. Solberg mention the catalog?", ["To explain why one option may be better", "To ask for a copy of it", "To suggest changing its mailing date", "To apologize for a printing mistake"], "카탈로그를 11월 17일에 보내야 하는데 나머지 봉투는 24일 이후에나 오므로, 한 번에 다 받는 두 번째 방법이 나을 수 있다고 설명하려는 거예요.", "preferable", "더 나은, 선호할 만한"],
   ]],
   [A, `Notes from the Field: Why We Stopped Holding Monday Meetings
 By Theo Laurent, Operations Director, Castell Design
 
-For years, our entire staff gathered every Monday at nine. The meeting was meant to last thirty minutes; it rarely ended before ten. When I finally calculated what those hours cost us, the figure exceeded the annual budget for our training program.
+For years, our entire staff gathered every Monday at nine. The meeting was meant to last thirty minutes; it rarely ended before ten. When I finally calculated what those hours cost us, the figure exceeded the annual budget for our training program. — [1] —
 
-In February, we replaced the meeting with a short written update. Each team posts three sentences: what it finished, what it is working on, and where it needs help. Colleagues respond only if they have something useful to contribute.
+In February, we replaced the meeting with a short written update. Each team posts three sentences: what it finished, what it is working on, and where it needs help. Colleagues respond only if they have something useful to contribute. — [2] —
 
-I expected complaints, and there were a few. Some people missed the chance to chat, so we now have an optional breakfast on the first Monday of the month. What surprised me was the change in quieter employees. Several who had seldom spoken in the meeting turned out to have excellent ideas once they were able to write them down.
+I expected complaints, and there were a few. Some people missed the chance to chat, so we now have an optional breakfast on the first Monday of the month. — [3] — What surprised me was the change in quieter employees. Several who had seldom spoken in the meeting turned out to have excellent ideas once they were able to write them down.
 
-The approach is not perfect. Sensitive issues still call for a conversation, and new hires need more personal contact than a written message can offer. Even so, when I asked the staff in June whether we should bring the meeting back, only two of our fifty-four employees said yes.`, [
+The approach is not perfect. Sensitive issues still call for a conversation, and new hires need more personal contact than a written message can offer. — [4] — Even so, when I asked the staff in June whether we should bring the meeting back, only two of our fifty-four employees said yes.`, [
     ["주제/목적", "What is the article mainly about?", ["Replacing a regular meeting with written updates", "Reducing the cost of a training program", "Hiring employees who write well", "Planning social events for a large staff"], "매주 월요일 회의를 짧은 글로 바꾼 경험을 소개하는 글이에요. 교육 예산은 회의 비용이 얼마나 컸는지 비교하려고 나왔어요.", "replace A with B", "A를 B로 바꾸다"],
     ["추론", "What is suggested about the Monday meetings?", ["They often ran longer than planned.", "They were attended only by managers.", "They were held in the training room.", "They usually began late."], "30분짜리로 계획했지만 10시 전에 끝나는 일이 드물었다고 했으므로 자주 길어졌어요. 전 직원이 모였고, 늦게 시작했다는 말은 없어요.", "rarely", "좀처럼 ~ 않다"],
     ["세부사항", "What did Mr. Laurent find surprising?", ["Quiet employees shared good ideas.", "Nobody complained about the change.", "Employees wrote very long updates.", "Few people came to the breakfast."], "What surprised me 뒤에, 회의에서 거의 말하지 않던 직원들이 글로는 훌륭한 생각을 냈다고 했어요. 불만은 몇 건 있었다고 했어요.", "seldom", "거의 ~ 않는"],
-    ["동의어", same("call for"), ["require", "telephone", "announce", "invite"], "민감한 문제에는 여전히 대화가 '필요하다'는 뜻이라 require와 같아요. call만 보고 telephone(전화하다)을 고르지 않도록 조심하세요.", "call for", "~을 필요로 하다"],
     ["추론", "What can be concluded about the staff in June?", ["Most of them preferred the new system.", "Most of them had recently been hired.", "They asked for more meetings.", "They were unhappy with the breakfast."], "54명 가운데 회의를 되살리자고 한 사람이 두 명뿐이었으므로 대부분 새 방식을 더 좋아한다고 볼 수 있어요.", "bring back", "되살리다"],
+    [SPOT, "Around half of the staff usually attend it.", 3, "it은 바로 앞의 '원하는 사람만 오는 첫째 월요일 아침 식사'를 가리켜요. 예전 회의에는 전 직원이 모였으니 절반이라는 말과 맞지 않아요.", "attend", "참석하다"],
   ]],
   [A, `Westfield Museum of Science
 Volunteer Guide Program
@@ -182,7 +183,7 @@ Submit the form on our Web site by January 31. Suitable applicants will be invit
     ["사실 확인", "What is required of all applicants?", ["Being available every week", "Having a degree in science", "Speaking a second language", "Owning a car"], "일주일에 한 번 4시간씩, 최소 6개월을 약속할 수 있어야 해요. 과학 지식과 외국어는 있으면 좋은 조건일 뿐이에요.", "commit to", "~을 (하기로) 약속하다"],
     ["추론", "What is suggested about the museum?", ["Many of its visitors are from other countries.", "It offers free admission in March.", "It has recently moved to a new building.", "Its guides are all professional scientists."], "관람객의 거의 3분의 1이 해외에서 온다고 했어요. 무료 입장은 자원봉사자와 동반 한 명에게만 주는 혜택이에요.", "from abroad", "해외에서 온"],
     ["사실 확인", "What is NOT offered to volunteers?", ["Payment of travel costs", "Reduced prices in a shop", "Invitations to lectures", "Free entry for a guest"], "'Travel expenses are not reimbursed'라고 했으므로 교통비는 주지 않아요. 할인, 강연 초대, 동반자 무료 입장은 모두 혜택에 있어요.", "reimburse", "(쓴 돈을) 돌려주다"],
-    ["세부사항", "What is indicated about people who volunteered last year?", ["They do not have to be interviewed.", "They do not have to fill out a form.", "They can apply after January 31.", "They must repeat the online course."], "면접에는 오지 않아도 되지만 신청서는 작성해야 한다고 했어요. 기한이나 교육에 대한 예외는 나오지 않아요.", "need not", "~할 필요가 없다"],
+    ["세부사항", "What is indicated about people who volunteered last year?", ["They do not have to be interviewed.", "They do not have to fill out a form.", "They can apply after January 31.", "They will receive a larger discount."], "면접에는 오지 않아도 되지만 신청서는 작성해야 한다고 했어요. 기한이나 할인에 대한 예외는 나오지 않아요.", "need not", "~할 필요가 없다"],
   ]],
   [B, `HELP WANTED: Blue Door Café
 
@@ -333,18 +334,18 @@ The entire project should be finished by next March. It is being paid for by the
   [A, `Vegetables with a View
 By Camille Duarte
 
-Few shoppers at the Harrow Lane supermarket realize that the lettuce in their baskets was grown directly above their heads. The store's roof is home to a 2,000-square-meter greenhouse run by Skyline Greens, a company founded by former architect Joel Aberg.
+Few shoppers at the Harrow Lane supermarket realize that the lettuce in their baskets was grown directly above their heads. The store's roof is home to a 2,000-square-meter greenhouse run by Skyline Greens, a company founded by former architect Joel Aberg. — [1] —
 
-Mr. Aberg got the idea while designing office towers. "I kept drawing empty roofs," he said. "It struck me as a terrible waste." He spent two years persuading property owners to let him try. Most were worried about the weight of the soil, so he developed a system in which plants grow in water instead.
+Mr. Aberg got the idea while designing office towers. "I kept drawing empty roofs," he said. "It struck me as a terrible waste." He spent two years persuading property owners to let him try. — [2] — Most were worried about the weight of the soil, so he developed a system in which plants grow in water instead.
 
-The arrangement suits both parties. The supermarket pays no transportation costs, and heat from its refrigerators, which would otherwise be lost, keeps the greenhouse warm in winter. Skyline Greens, for its part, pays a modest rent.
+The arrangement suits both parties. The supermarket pays no transportation costs, and heat from its refrigerators, which would otherwise be lost, keeps the greenhouse warm in winter. Skyline Greens, for its part, pays a modest rent. — [3] —
 
-Not everything has gone according to plan. An early attempt to grow strawberries was abandoned after insects ruined the crop, and electricity bills remain stubbornly high. Still, the company turned a profit for the first time last year and has signed agreements for four more roofs, including that of a hospital.`, [
+Not everything has gone according to plan. An early attempt to grow strawberries was abandoned after insects ruined the crop, and electricity bills remain stubbornly high. Still, the company turned a profit for the first time last year and has signed agreements for four more roofs, including that of a hospital. — [4] —`, [
     ["주제/목적", "What is the main topic of the article?", ["A business that grows food on rooftops", "A supermarket that sells its own brand", "An architect who designs hospitals", "A way to reduce electricity bills"], "슈퍼마켓 지붕의 온실에서 채소를 기르는 회사를 소개하는 기사예요. 전기 요금은 아직 풀지 못한 문제로 나와요.", "greenhouse", "온실"],
     ["세부사항", "Why did Mr. Aberg decide to grow plants in water?", ["To reduce the load on buildings", "To protect the plants from insects", "To save money on heating", "To make the plants grow faster"], "건물 주인들이 흙의 무게를 걱정했기 때문에 물에서 기르는 방식을 만들었어요. 벌레는 딸기를 포기한 이유예요.", "load", "하중, 무게"],
-    ["동의어", same("struck"), ["impressed", "hit", "ignored", "stopped"], "It struck me as ~는 '내게 ~라는 인상을 주었다'는 뜻이라 impressed와 가까워요. 때린다는 뜻의 hit을 고르게 하는 함정이에요.", "strike A as B", "A에게 B라는 인상을 주다"],
     ["추론", "What is implied about the supermarket's refrigerators?", ["They help to heat the greenhouse.", "They are owned by Skyline Greens.", "They need to be replaced soon.", "They are kept on the roof."], "냉장고에서 나오는 열이 겨울에 온실을 따뜻하게 해 준다고 했어요. 버려질 열을 다시 쓰는 셈이에요.", "otherwise", "그러지 않으면"],
     ["사실 확인", "What is true about Skyline Greens?", ["It plans to operate at more locations.", "It has made a profit every year.", "It pays nothing to use the roof.", "It is known for its strawberries."], "지붕 네 곳과 더 계약했다고 했어요. 이익은 작년에 처음 났고, 적지만 임대료를 내며, 딸기는 포기했어요.", "turn a profit", "이익을 내다"],
+    [SPOT, "The first of these is scheduled to open in May.", 4, "these는 새로 계약한 지붕 네 곳을 가리켜요. '그중 첫 번째'라고 하려면 앞에 여러 개가 나와 있어야 해요.", "be scheduled to", "~할 예정이다"],
   ]],
   [A, `To: Accounts Department <accounts@brightwell.example>
 From: Owen Garrity <ogarrity@garritydesign.example>
@@ -353,13 +354,13 @@ Subject: Invoice 2286
 
 To whom it may concern:
 
-I am writing about invoice 2286, dated April 2, for the redesign of your company's product labels. According to our agreement, payment was due within thirty days. As of today, I have not received the $2,750 owed.
+I am writing about invoice 2286, dated April 2, for the redesign of your company's product labels. According to our agreement, payment was due within thirty days. As of today, I have not received the $2,750 owed. — [1] —
 
-I raised this with Ms. Lindgren on May 8, and she assured me that the matter would be looked into. She has since told me that the delay may stem from a change in your accounting software, which apparently failed to transfer several unpaid invoices. I have therefore attached a fresh copy.
+I raised this with Ms. Lindgren on May 8, and she assured me that the matter would be looked into. She has since told me that the delay may stem from a change in your accounting software, which apparently failed to transfer several unpaid invoices. I have therefore attached a fresh copy. — [2] —
 
-I have enjoyed working with Brightwell for six years, and this is the first time a payment has been late. For that reason, I will waive the late fee specified in our contract, provided that the full amount reaches me by May 31.
+I have enjoyed working with Brightwell for six years, and this is the first time a payment has been late. For that reason, I will waive the late fee specified in our contract, provided that the full amount reaches me by May 31. — [3] —
 
-I should also mention that I have been asked to begin work on your autumn catalog on June 3. I would prefer to have this settled before then.
+I should also mention that I have been asked to begin work on your autumn catalog on June 3. I would prefer to have this settled before then. — [4] —
 
 Thank you for your prompt attention.
 
@@ -367,36 +368,43 @@ Owen Garrity
 Garrity Design`, [
     ["주제/목적", "Why did Mr. Garrity send the e-mail?", ["To request an overdue payment", "To apologize for a billing error", "To propose a new label design", "To cancel a contract"], "4월 2일자 청구서의 대금을 아직 받지 못했으니 지급해 달라는 글이에요. 디자인 일은 이미 끝났어요.", "overdue", "기한이 지난"],
     ["세부사항", "What might have caused the problem?", ["A new computer program", "An incorrect address", "An employee's absence", "A disagreement about a price"], "회계 소프트웨어를 바꾸면서 미납 청구서 몇 건이 옮겨지지 않은 것 같다고 했어요. software를 computer program으로 바꿔 말했어요.", "stem from", "~에서 생기다"],
-    ["동의어", same("raised"), ["mentioned", "lifted", "increased", "collected"], "raise는 문제를 '꺼내다, 제기하다'라는 뜻이라 mentioned와 같아요. 들어 올리거나 금액을 늘린다는 뜻이 아니에요.", "raise", "(문제를) 꺼내다"],
     ["추론", "What is suggested about Brightwell?", ["It has usually paid Mr. Garrity on time.", "It hired Mr. Garrity in April.", "It has decided not to print a catalog.", "It recently merged with another firm."], "6년 동안 일하면서 늦은 것은 이번이 처음이라고 했으므로 평소에는 제때 냈어요.", "for that reason", "그런 이유로"],
     ["세부사항", "What will happen if Brightwell pays by May 31?", ["It will not be charged extra.", "It will receive a discount on a catalog.", "Its contract will be extended.", "Its labels will be delivered sooner."], "waive the late fee는 연체료를 받지 않겠다는 뜻이에요. 원래 금액은 그대로 내야 하니 할인은 아니에요.", "waive", "(요금을) 면제하다"],
+    [SPOT, "Please let me know if you have any difficulty opening it.", 2, "it은 방금 첨부했다고 한 청구서 사본(a fresh copy)이에요. 열어 볼 수 있는 것은 첨부 파일뿐이에요.", "attach", "첨부하다"],
   ]],
   [A, `Hartley & Voss Consulting
 Internal Mentoring Program: Information for Mentors
 
 Thank you for volunteering. The following should answer most of your questions.
 
-Matching. You will be paired with a junior colleague from a different department. This is deliberate: people speak more freely with someone who has no say in their performance review.
+Matching. You will be paired with a junior colleague from a different department. This is deliberate: people speak more freely with someone who has no say in their performance review. — [1] —
 
-Time. Pairs should meet for about an hour every three weeks between September and May. How you meet is up to you. In last year's survey, pairs who left the building, even just for a walk, rated their conversations more highly than those who stayed in a meeting room.
+Time. Pairs should meet for about an hour every three weeks between September and May. How you meet is up to you. In last year's survey, pairs who left the building, even just for a walk, rated their conversations more highly than those who stayed in a meeting room. — [2] —
 
-Your role. Resist the urge to solve every problem. Mentors who mainly asked questions were described as more helpful than those who mainly gave advice.
+Your role. Resist the urge to solve every problem. Mentors who mainly asked questions were described as more helpful than those who mainly gave advice. — [3] —
 
 Confidentiality. What is said between you stays between you. The sole exception is a concern about someone's safety, which must be reported to Human Resources.
 
-If a pairing does not work, tell the coordinator, Beatriz Lemos. No explanation is needed, and a new match will be arranged within two weeks.
+If a pairing does not work, tell the coordinator, Beatriz Lemos. No explanation is needed, and a new match will be arranged within two weeks. — [4] —
 
 An introductory lunch for all participants will be held on September 4. Please inform Ms. Lemos of any dietary requirements by August 28.`, [
     ["추론", "For whom is the information most likely intended?", ["Experienced employees", "Newly hired workers", "Human Resources staff", "Clients of the firm"], "후배 직원(junior colleague)을 맡아 줄 멘토에게 쓴 글이므로 경험 있는 직원이 읽는 글이에요. 신입은 멘토를 받는 쪽이에요.", "mentor", "멘토, 조언자"],
     ["세부사항", "Why are pairs formed across departments?", ["To encourage open conversation", "To reduce the number of meetings", "To share technical knowledge", "To prepare staff for promotion"], "자기 평가에 영향을 주지 않는 사람과는 더 솔직하게 말하기 때문이라고 했어요. speak more freely를 open conversation으로 바꿔 말했어요.", "deliberate", "의도적인"],
     ["세부사항", "What did the survey reveal?", ["Meeting outside the office was more effective.", "Most mentors wanted to meet more often.", "Few pairs met for a full hour.", "Junior employees preferred direct advice."], "건물 밖으로 나간 짝이 대화를 더 좋게 평가했어요. 조언보다 질문을 많이 한 멘토가 더 도움이 됐다고도 했으니 마지막 내용은 반대예요.", "rate", "평가하다"],
-    ["동의어", same("sole"), ["only", "lonely", "basic", "recent"], "비밀을 지키는 원칙의 '유일한' 예외라는 뜻이라 only와 같아요. lonely(외로운)는 모양과 느낌이 비슷한 함정이에요.", "sole", "유일한"],
     ["사실 확인", "What is stated about changing partners?", ["A reason does not have to be given.", "It is possible only after May.", "It must be approved by a manager.", "It usually takes a month."], "맞지 않으면 레모스 씨에게 말하면 되고 설명은 필요 없다고 했어요. 새 짝은 2주 안에 정해져요.", "pairing", "짝짓기, 조합"],
+    [SPOT, "Let your colleague do most of the talking.", 3, "문제를 대신 풀어 주지 말고 질문을 많이 하라는 '역할' 문단에 이어지는 조언이에요. 다른 문단은 짝짓기, 시간, 짝 바꾸기 이야기예요.", "colleague", "동료"],
   ]],
 ];
 
 export const PART7 = RAW.map(([level, passage, qs], i) => ({
   bank: `7-${i + 1}`, level, passage,
-  questions: qs.map(([category, question, choices, explanation_ko, key_word, key_word_ko]) =>
-    ({ question, category, choices, answer_index: 0, explanation_ko, key_word, key_word_ko })),
+  questions: qs.map(([category, ...q]) => {
+    if (category === SPOT) {
+      const [sentence, no, explanation_ko, key_word, key_word_ko] = q;
+      return { question: `In which of the positions marked [1], [2], [3], and [4] does the following sentence best belong? "${sentence}"`, category,
+        choices: ["[1]", "[2]", "[3]", "[4]"], answer_index: no - 1, fixed: true, explanation_ko, key_word, key_word_ko };
+    }
+    const [question, choices, explanation_ko, key_word, key_word_ko] = q;
+    return { question, category, choices, answer_index: 0, explanation_ko, key_word, key_word_ko };
+  }),
 }));

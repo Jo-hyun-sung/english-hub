@@ -99,7 +99,7 @@ export const LESSONS = [
     write: [["나는 오늘 바쁘지 않다.", "I am not busy today.", "be동사 뒤에 not"], ["그녀는 고기를 먹지 않는다.", "She doesn't eat meat.", "she → doesn't + 원형"], ["당신은 어디서 일하나요?", "Where do you work?", "의문사 + do + 주어 + 동사"]],
     quiz: [
       ["빈칸에 알맞은 것은? She ___ like coffee.", ["don't", "doesn't", "isn't", "not"], 1, "she + 일반동사 부정 → doesn't"],
-      ["올바른 질문은?", ["You did call him?", "Did you called him?", "Did you call him?", "Do you called him?"], 2, "Did + 주어 + 동사원형"],
+      ["올바른 질문은?", ["Called you him?", "Did you called him?", "Did you call him?", "Do you called him?"], 2, "Did + 주어 + 동사원형"],
       ["'When does the store open?'에 알맞은 대답은?", ["At the corner.", "At 9 a.m.", "Yes, it does.", "Mr. Park."], 1, "When(언제)에는 시간으로 대답해요. 토익 Part 2 핵심!"],
       ["빈칸에 알맞은 것은? ___ is responsible for the budget?", ["Who", "Where", "When", "How"], 0, "'누가 책임자인가요?' → Who"],
     ],
@@ -190,8 +190,8 @@ export const LESSONS = [
     write: [["나는 보통 7시에 일어난다.", "I usually get up at 7.", "습관 → 현재"], ["우리는 지난주에 회의를 했다.", "We had a meeting last week.", "have → had"], ["그녀는 내일 서울에 갈 것이다.", "She will go to Seoul tomorrow.", "will + 원형"]],
     quiz: [
       ["빈칸에 알맞은 것은? The shipment ___ two days ago.", ["arrives", "arrived", "will arrive", "arriving"], 1, "ago(전에) → 과거 arrived"],
-      ["빈칸에 알맞은 것은? Ms. Park ___ the results next Monday.", ["announced", "announces", "will announce", "announcing"], 2, "next Monday(미래) → will announce"],
-      ["빈칸에 알맞은 것은? The library usually ___ at 6 p.m.", ["close", "closes", "closed", "closing"], 1, "usually(습관) + 주어 단수 → closes"],
+      ["빈칸에 알맞은 것은? Ms. Park ___ the results next Monday.", ["announced", "announce", "will announce", "announcing"], 2, "next Monday(미래) → will announce"],
+      ["빈칸에 알맞은 것은? The library usually ___ at 6 p.m.", ["close", "closes", "to close", "closing"], 1, "usually(습관) + 주어 단수 → closes"],
       ["올바른 문장은?", ["I buyed a ticket.", "I bought a ticket.", "I buy a ticket yesterday.", "I will bought a ticket."], 1, "buy의 과거는 불규칙 bought"],
     ],
     focus: "동사 시제", keys: ["시제", "과거", "미래", "현재형", "will", "tense"],
@@ -277,10 +277,10 @@ export const LESSONS = [
       natural: "새 정책은 지난주 이사회에서 승인되었다." },
     write: [["이 다리는 1990년에 지어졌다.", "This bridge was built in 1990.", "build → built"], ["회의는 매주 월요일에 열린다.", "The meeting is held every Monday.", "hold → held"], ["그 문제는 곧 해결될 것이다.", "The problem will be solved soon.", "will be + p.p."]],
     quiz: [
-      ["빈칸에 알맞은 것은? All orders ___ within 24 hours.", ["ship", "are shipped", "shipping", "are shipping"], 1, "주문은 '배송되는' 것 → 수동"],
+      ["빈칸에 알맞은 것은? All orders ___ by our staff within 24 hours.", ["ship", "are shipped", "shipping", "are shipping"], 1, "주문은 '배송되는' 것 → 수동"],
       ["빈칸에 알맞은 것은? The manager ___ the new schedule this morning.", ["announced", "was announced", "is announced", "announcing"], 0, "뒤에 목적어(the new schedule)가 있고 매니저가 직접 발표 → 능동"],
       ["빈칸에 알맞은 것은? The building will be ___ next year.", ["renovate", "renovated", "renovating", "renovates"], 1, "will be + p.p."],
-      ["빈칸에 알맞은 것은? The novel was written ___ a famous author.", ["by", "for", "at", "to"], 0, "행동한 사람 → by"],
+      ["빈칸에 알맞은 것은? The novel was written ___ a famous author.", ["by", "with", "at", "on"], 0, "행동한 사람 → by"],
     ],
     focus: "능동태와 수동태", keys: ["수동태", "수동", "능동", "be p.p", "과거분사", "passive"],
     toeic: "능동/수동 문제는 빈칸 뒤에 목적어가 있는지만 보세요. 목적어가 없으면 수동(be p.p.)일 확률이 높아요.",
@@ -402,7 +402,7 @@ export const LESSONS = [
       ["빈칸에 알맞은 것은? You can choose either the blue one ___ the red one.", ["and", "nor", "or", "but"], 2, "either A or B"],
       ["빈칸에 알맞은 것은? Please turn off your phone ___ you are in the theater.", ["during", "while", "for", "by"], 1, "뒤에 주어+동사 → while"],
     ],
-    focus: "접속사와 전치사 구별", keys: ["접속사", "because", "although", "despite", "while", "either", "neither", "연결어"],
+    focus: "접속사와 전치사 구별", keys: ["접속사", "접속부사", "because", "although", "despite", "while", "either", "neither", "연결어"],
     toeic: "빈칸 뒤를 보세요. 주어+동사가 있으면 접속사(because, although, while), 명사만 있으면 전치사(because of, despite, during).",
   },
   {
@@ -457,7 +457,7 @@ export const LESSONS = [
     write: [["그 소식은 놀라웠다.", "The news was surprising.", "소식이 놀라게 함 → -ing"], ["나는 그 소식에 놀랐다.", "I was surprised at the news.", "내가 느낌 → -ed"], ["첨부된 일정표를 확인해 주세요.", "Please check the attached schedule.", "첨부된 → attached"]],
     quiz: [
       ["빈칸에 알맞은 것은? The results were very ___.", ["disappoint", "disappointing", "disappointed", "disappointment"], 1, "결과가 실망을 '주는' 것 → disappointing"],
-      ["빈칸에 알맞은 것은? The ___ applicants will be contacted.", ["select", "selecting", "selected", "selects"], 2, "지원자는 '선발된' 것 → selected"],
+      ["빈칸에 알맞은 것은? The ___ applicants will be contacted.", ["selection", "selecting", "selected", "selects"], 2, "지원자는 '선발된' 것 → selected"],
       ["빈칸에 알맞은 것은? The staff were ___ by the news.", ["excite", "exciting", "excited", "excitement"], 2, "직원들이 느낌 → excited"],
       ["빈칸에 알맞은 것은? Visitors ___ the factory must wear helmets.", ["enter", "entering", "entered", "entrance"], 1, "공장에 '들어가는' 방문객 → entering"],
     ],
@@ -545,7 +545,7 @@ export const LESSONS = [
       natural: "더 많은 정보가 필요하시면 지원팀에 연락해 주세요." },
     write: [["네가 오면 나는 기쁠 거야.", "If you come, I will be happy.", "if + 현재, will"], ["내가 새라면 날아갈 텐데.", "If I were a bird, I would fly.", "상상 → were, would"], ["서두르지 않으면 늦을 거야.", "Unless you hurry, you will be late.", "unless = if not"]],
     quiz: [
-      ["빈칸에 알맞은 것은? If the order ___ late, we will give you a refund.", ["arrives", "will arrive", "arrived", "arriving"], 0, "조건문의 if 쪽은 현재형"],
+      ["빈칸에 알맞은 것은? If the order ___ late, we will give you a refund.", ["arrives", "will arrive", "arrive", "arriving"], 0, "조건문의 if 쪽은 현재형"],
       ["빈칸에 알맞은 것은? If I ___ a car, I would drive to work.", ["have", "had", "will have", "having"], 1, "상상(가정법) → 과거형 had"],
       ["빈칸에 알맞은 것은? The event will be held outdoors ___ it rains.", ["if", "unless", "because", "although"], 1, "비가 오지 않으면 야외에서 → unless"],
       ["빈칸에 알맞은 것은? If I were you, I ___ apply for the position.", ["will", "would", "am", "did"], 1, "가정법 → would"],

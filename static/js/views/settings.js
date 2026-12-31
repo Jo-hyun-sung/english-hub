@@ -10,7 +10,7 @@ import { hosted } from "../core/api.js";
 import { renderAiConnect } from "./aiconnect.js";
 import { renderSync } from "./syncpanel.js";
 import { stopSync } from "../core/sync.js";
-import { clearSession } from "./exam.js";
+import { clearSession, clearReviews } from "./exam.js";
 import { restartWelcome } from "./welcome.js";
 import { remindSupported, enableReminder, disableReminder, showReminder, syncReminderState } from "../core/remind.js";
 
@@ -86,7 +86,7 @@ function render() {
         <div class="set-row"><div><b>하루 단어</b><p class="hint">내일 받는 단어부터 적용</p></div><div id="setWords"></div></div>
         <div class="set-row"><div><b>토익 RC · LC</b><p class="hint">하루 문제 수</p></div>
           <div class="row"><label class="num">RC<input type="number" id="setRc" min="1" max="50" value="${esc(s.plan.rc)}"></label><label class="num">LC<input type="number" id="setLc" min="1" max="50" value="${esc(s.plan.lc)}"></label></div></div>
-        <div class="set-row"><div><b>틀린 문제 단어 자동 저장</b><p class="hint">토익에서 틀린 문제의 핵심 단어를 단어장에 넣고 내일부터 복습해요</p></div><label class="switch"><input type="checkbox" id="setMistake" aria-label="틀린 문제 단어 자동 저장" ${s.mistakeWords !== false ? "checked" : ""}><span></span></label></div>
+        <div class="set-row"><div><b>틀린 문제 단어 자동 저장</b><p class="hint">토익에서 틀린 문제의 핵심 단어를 단어장에 넣고 내일부터 복습해요 (하루 20개까지)</p></div><label class="switch"><input type="checkbox" id="setMistake" aria-label="틀린 문제 단어 자동 저장" ${s.mistakeWords !== false ? "checked" : ""}><span></span></label></div>
         <div class="set-row"><div><b>회화</b><p class="hint">하루 문장 수</p></div><label class="num"><input type="number" id="setSpk" min="1" max="50" value="${esc(s.plan.speaking)}">문장</label></div>
         <p class="hint small">토익 &gt; 모의고사에서 목표 점수를 정하면 알맞은 학습량을 자동으로 추천해요.</p>
       </section>
@@ -209,6 +209,8 @@ function render() {
     await stopSync(); // 동기화를 켜 둔 채 지우면 다른 기기의 기록까지 지워진다
     localStorage.removeItem(KEY);
     clearSession();
+    clearReviews();
+    localStorage.removeItem("englishHub.aiBannerClosed");
     location.reload();
   };
 }

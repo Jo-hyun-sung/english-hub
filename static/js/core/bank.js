@@ -24,11 +24,15 @@ function evenly(list, last) {
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x);
 }
 
-/** 집중 유형 → 고른 수준 → 안 푼 문제 → 오래전에 푼 문제 순서로 count개. seen은 푼 문제 번호(최근에 푼 것이 뒤) */
-function choose(list, { count, level, focus = "", seen = [] }) {
+const LEVEL_NO = { basic: 0, intermediate: 1, advanced: 2 };
+
+/** 집중 유형 → 고른 수준 → 안 푼 문제 → 오래전에 푼 문제 순서로 count개. seen은 푼 문제 번호(최근에 푼 것이 뒤)
+ *  wide(오늘의 코스): 고른 수준을 다 풀었으면 같은 문제를 또 내지 않고, 가까운 수준의 안 푼 문제로 넘어간다 */
+function choose(list, { count, level, focus = "", seen = [], wide = false }) {
   const last = new Map((Array.isArray(seen) ? seen : []).map((n, i) => [n, i]));
   const hasType = (x) => (x.questions || [x]).some((q) => sameType(q.category, focus));
-  const rank = (x) => [hasType(x) ? 0 : 1, x.level === level ? 0 : 1, last.has(x.bank) ? last.get(x.bank) : -1];
+  const far = (x) => Math.abs(LEVEL_NO[x.level] - LEVEL_NO[level]) || 0;
+  const rank = (x) => [hasType(x) ? 0 : 1, wide ? (last.has(x.bank) ? 9 : far(x)) : x.level === level ? 0 : 1, last.has(x.bank) ? last.get(x.bank) : -1];
   if (level === "mixed") return shuffle(evenly(list, last).slice(0, count));
   const ranked = shuffle(list).map((x) => [rank(x), x]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
   return shuffle(ranked.slice(0, count)).map(([, x]) => x);
@@ -36,6 +40,7 @@ function choose(list, { count, level, focus = "", seen = [] }) {
 
 /** 보기를 섞는다. 해석(choices_ko)이 있으면 같은 순서로 따라간다 */
 function mix(q) {
+  if (q.fixed) return { ...q }; // 문장 위치 문제: 보기가 자리 번호 순서다
   const order = shuffle(q.choices.map((_, j) => j));
   const out = { ...q, choices: order.map((j) => q.choices[j]), answer_index: order.indexOf(q.answer_index) };
   if (q.choices_ko) out.choices_ko = order.map((j) => q.choices_ko[j]);
@@ -43,7 +48,8 @@ function mix(q) {
 }
 
 /** 세트의 문제마다 세트 번호와 수준을 붙인다 (채점할 때 푼 기록에 남긴다) */
-const mixSet = (s, qs = s.questions) => ({ ...s, questions: qs.map((q) => mix({ ...q, bank: s.bank, level: s.level })) });
+const SPOT_MARK = / — \[\d\] —/g; // 지문의 자리 표시. 문장 위치 문제를 내지 않으면 지운다
+const mixSet = (s, qs = s.questions) => ({ ...s, ...(s.passage && !qs.some((q) => q.fixed) && { passage: s.passage.replace(SPOT_MARK, "") }), questions: qs.map((q) => mix({ ...q, bank: s.bank, level: s.level })) });
 
 export const pickPart5 = (opts) => choose(PART5, opts).map(mix);
 

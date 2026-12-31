@@ -225,7 +225,8 @@ def test_wrong_note_filter_and_graduation(page):
     q = {"question": "It is due ------- Friday.", "choices": ["by", "until", "at", "in"], "answer_index": 0, "explanation_ko": "마감",
          "section": "rc", "passage": "", "date": 0}
     open_app(page, "#/toeic/wrong", {**RETURNING, "wrong": [
-        {**q, "id": "a", "category": "전치사", "hits": 1, "next": 0}, {**q, "id": "b", "category": "전치사"}, {**q, "id": "c", "category": "품사"},
+        {**q, "id": "a", "category": "전치사", "hits": 1, "next": 0}, {**q, "id": "b", "category": "전치사", "question": "It ends ------- noon."},
+        {**q, "id": "c", "category": "품사", "question": "It was a ------- plan."},
         {**q, "id": "d", "category": "의문사", "section": "lc", "question": "[듣기] When?"}]})
     page.click('#wrongPart [data-v="5"]')
     expect(page.locator("#wrongSet .q")).to_have_count(3)
@@ -495,7 +496,7 @@ def test_part5_bank_works_without_a_key(page, fake_ai):
     """키가 없어도 홈에서 바로 Part 5를 풀고, 채점·오답 노트·단어 저장까지 된다. AI는 부르지 않는다"""
     without_server_key(page)
     before = len(fake_ai.calls)
-    open_app(page, "#/home", RETURNING)
+    open_app(page, "#/home", {**RETURNING, "days": {TODAY: {f"p_{p}": 1 for p in ("5", "6", "7", "7m")}}})  # 오늘 차례인 파트는 이미 풀었다
     page.click("text=Part 5 단문 빈칸")
     expect(page.locator(".qset .q").first).to_be_visible()
     expect(page.locator(".qset-head")).to_contain_text("문제 은행")
@@ -641,7 +642,7 @@ def test_dictation_without_a_key(page, fake_ai):
 def test_home_and_start_guide_offer_the_bank_without_a_key(page):
     """키가 없어도 홈 코스에 듣기가 있고, 토익이 목표면 시작 가이드가 레벨 테스트부터다"""
     without_server_key(page)
-    open_app(page, "#/home", RETURNING)
+    open_app(page, "#/home", {**RETURNING, "days": {TODAY: {f"p_lc{n}": 1 for n in range(1, 5)}}})
     expect(page.locator(".steps .step")).to_have_count(5)
     page.click("text=Part 2 질문-응답 듣기")
     expect(page.locator(".qset-head")).to_contain_text("문제 은행")
@@ -697,6 +698,21 @@ def test_narrow_phone_does_not_scroll_sideways(page):
         assert page.evaluate("document.documentElement.scrollWidth") <= 320, path
         wide = page.evaluate("[...document.querySelectorAll('.view.active .card, .view.active .streak-pill')].filter((e) => e.getBoundingClientRect().right > 320).map((e) => e.className)")
         assert not wide, (path, wide)
+
+
+@pytest.mark.parametrize("page", [{"width": 320, "height": 700}], indirect=True)
+def test_exam_bar_fits_a_narrow_phone(page):
+    """가장 좁은 휴대폰에서도 시험 막대의 재생 · 답한 수 · 시간 · 제출이 모두 보이고, 시험 기록이 넘치지 않는다"""
+    without_server_key(page)
+    data = RETURNING | {"tests": [{"type": "full", "level": "mixed", "lc": 495, "rc": 495, "total": 990, "date": 1767225600000}]}
+    open_app(page, "#/toeic/exam", data)
+    assert page.evaluate("document.querySelector('#examHistory .table').getBoundingClientRect().right <= document.querySelector('#examHistory').getBoundingClientRect().right")
+    page.click('[data-start="full"]')
+    page.wait_for_selector("#tTimer")
+    assert page.evaluate("""() => { const b = document.querySelector('.test-bar').getBoundingClientRect();
+      return ['lcAuto', 'tAnswered', 'tTimer', 'tSubmit'].map((id) => document.getElementById(id).getBoundingClientRect())
+        .every((r) => r.width > 0 && r.left >= b.left && r.right <= b.right && r.height < 40); }""")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 320
 
 
 def test_every_setting_has_a_name(page):

@@ -16,7 +16,7 @@ from app.routers import coach, conversation, reading, sync, toeic, vocabulary
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="English Hub", version="3.13.0",
+app = FastAPI(title="English Hub", version="3.14.0",
               description="토익 · 회화 · 영문 해석 · 단어를 AI로 공부하는 웹 앱")
 for r in (conversation.router, reading.router, toeic.router, vocabulary.router, coach.router, sync.router):
     app.include_router(r)

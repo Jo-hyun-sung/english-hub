@@ -36,7 +36,7 @@ Daniel Reed`], [
     ["세부사항", "How can students pay less?", ["By taking more than one class", "By registering before May 20", "By bringing a family member", "By coming in the morning"], "두 개 이상의 수업에 등록하면 10퍼센트를 깎아 준다고 했어요. 가족 할인 이야기는 없어요.", "sign up for", "~에 등록하다"],
     ["연계", "Which class will Mr. Reed most likely take?", ["Thai Dishes", "Italian Pasta", "Baking Bread", "Cakes and Cookies"], "이메일에서 저녁에만 올 수 있다고 했으니 월요일과 목요일 수업만 남아요. 로시 셰프의 파스타 수업은 작년에 들어서 다른 것을 원하니 태국 요리예요.", "different", "다른"],
     ["세부사항", "What does Mr. Reed ask the school to do for his sister?", ["Make a change to a recipe", "Give her a lower price", "Teach her in the daytime", "Save her a seat near the chef"], "여동생이 고기를 먹지 않으니 요리법을 조금 바꿔 줄 수 있는지 물었어요.", "recipe", "요리법"],
-    ["사실 확인", "What is true about Mr. Reed?", ["He has been a student at the school before.", "He works on Saturdays.", "He is a friend of Chef Kim.", "He has already bought an apron."], "작년에 로시 셰프의 수업을 들었다고 했으니 전에 이 학교 학생이었어요. 앞치마는 없어서 파는지 묻고 있어요.", "enjoy", "즐기다"],
+    ["사실 확인", "What is true about Mr. Reed?", ["He has been a student at the school before.", "He works at a restaurant.", "He is a friend of Chef Kim.", "He has already bought an apron."], "작년에 로시 셰프의 수업을 들었다고 했으니 전에 이 학교 학생이었어요. 앞치마는 없어서 파는지 묻고 있어요.", "enjoy", "즐기다"],
   ]],
   [B, [`CITY OFFICE STORE
 Order Number: 5521
@@ -97,14 +97,14 @@ Paula Grant`,
 
 My family took a tour on July 8, and we had a wonderful time. Our guide, Leo, knew a lot about the city and told funny stories. The bus was clean and comfortable.
 
-The tour started 30 minutes late because of heavy rain, but everyone got a free drink while we waited. We sat on the top floor of the bus. It was quite cold and windy there, so I think you should take a jacket even in summer.
+The tour started 30 minutes late because of heavy rain, but everyone got a free drink while we waited. We sat on the top deck of the bus. It was quite cold and windy there, so I think you should take a jacket even in summer.
 
 Paula Grant`], [
     ["연계", "Which tour did Ms. Grant's family most likely take?", ["River and Parks Tour", "Old Town Tour", "Night Lights Tour", "Full Day Tour"], "기차가 오전 10시에 도착하고 저녁 6시에 식당에 가야 하니, 그사이에 출발해서 끝나는 것은 11시에 시작하는 강과 공원 투어뿐이에요.", "between", "~ 사이에"],
     ["연계", "How much did Ms. Grant's family pay in total?", ["$45", "$36", "$54", "$63"], "강과 공원 투어는 18달러이고 12살이 안 된 아이는 반값이에요. 어른 두 명 36달러에 여덟 살 딸 9달러를 더하면 45달러예요.", "half price", "반값"],
     ["사실 확인", "What is indicated about the Full Day Tour?", ["It includes a meal.", "It starts in the afternoon.", "It is only for adults.", "It leaves from a hotel."], "일정표에 종일 투어는 점심이 포함(with lunch)된다고 되어 있어요. 모든 투어는 중앙역에서 떠나요.", "leave from", "~에서 출발하다"],
     ["세부사항", "Why did the tour start late?", ["The weather was bad.", "The guide was sick.", "The bus needed cleaning.", "A train did not arrive."], "후기에서 비가 많이 와서 30분 늦게 시작했다고 했어요.", "heavy rain", "많은 비"],
-    ["세부사항", "What does Ms. Grant tell other people to do?", ["Bring warm clothes", "Sit on the first floor", "Buy a drink before the tour", "Ask for a different guide"], "버스 위층이 춥고 바람이 불었다며 여름에도 겉옷을 가져가라고 했어요. 음료는 기다리는 동안 무료로 받았어요.", "jacket", "겉옷, 재킷"],
+    ["세부사항", "What does Ms. Grant advise other people to do?", ["Bring warm clothes", "Sit on the lower deck", "Buy a drink before the tour", "Ask for a different guide"], "버스 위층이 춥고 바람이 불었다며 여름에도 겉옷을 가져가라고 했어요. 음료는 기다리는 동안 무료로 받았어요.", "jacket", "겉옷, 재킷"],
   ]],
   [B, [`CORNER CAFE
 Part-Time Servers Wanted
@@ -146,7 +146,7 @@ Maria Santos`], [
     ["세부사항", "What will Mr. Carter do on the morning of April 14?", ["Take a test", "Meet Mr. Lin", "Work at a bookstore", "Start a new job"], "4월 14일 오전에는 시험이 있고 1시 이후에 시간이 된다고 했어요. 린 씨는 오후 2시에 만나요.", "be free", "시간이 있다"],
     ["연계", "Where will Mr. Carter work if he gets the job?", ["At the Station Cafe", "At the Main Street Cafe", "At Lake College", "At a bookstore"], "산토스 씨가 저녁에 여는 카페에서 일한다고 했고, 광고에서 밤 10시까지 여는 곳은 스테이션 카페예요. 메인 스트리트 카페는 면접 장소일 뿐이에요.", "in the evening", "저녁에"],
     ["세부사항", "What should Mr. Carter bring to the interview?", ["His student ID", "His test results", "A letter from a teacher", "A list of his classes"], "산토스 씨가 학생증을 가져오라고 했어요.", "bring", "가져오다"],
-    ["연계", "How much will Mr. Carter make for each hour of work at 8 P.M.?", ["$17", "$15", "$14", "$20"], "광고에 시급은 15달러이고 저녁 6시 이후에는 17달러라고 했어요. 카터 씨는 저녁에 일하니 8시에는 17달러를 받아요.", "pay", "급여"],
+    ["연계", "If Mr. Carter gets the job, how much will he be paid per hour after 6 P.M.?", ["$17", "$15", "$14", "$20"], "광고에 시급은 15달러이고 저녁 6시 이후에는 17달러라고 했어요. 카터 씨는 저녁까지 여는 카페에서 일하니 6시부터는 17달러를 받아요.", "pay", "급여"],
   ]],
 
   // ---------------------------------------------------------------- 중급
@@ -246,7 +246,7 @@ Lunch will be served in the garden at 12:15 P.M. We look forward to seeing you.`
     ["연계", "Whose session does Ms. Wells want Mr. Park to attend?", ["Wei Zhang's", "Omar Haddad's", "Nina Kovacs's", "Julia Brandt's"], "박 씨는 회사 웹사이트를 맡고 있으니 그에 관한 발표를 놓치지 말라고 했어요. 일정표에서 온라인 판매를 다루는 사람은 웨이 장이에요.", "take care of", "~을 맡다"],
     ["연계", "What will Ms. Wells most likely do on September 18?", ["Listen to Mr. Jensen's talk", "Drive to the Harbor Hotel", "Learn about reducing waste", "Have a meeting in Room C"], "웰스 씨는 오전 발표 두 개를 듣는데, 9시 30분 발표를 브란트 씨 대신 옌센 씨가 하게 됐어요. 호텔에는 기차로 가요.", "in one's place", "~을 대신하여"],
     ["세부사항", "Why was the 3:00 P.M. session moved to another room?", ["Some equipment is being fixed.", "Too many people registered.", "The speaker is ill.", "Lunch will be served there."], "C실의 에어컨을 고치는 중이라 B실로 옮긴다고 했어요. 아픈 사람은 9시 30분 발표자였어요.", "repair", "수리하다"],
-    ["세부사항", "What will people who registered receive after the event?", ["Videos of the talks", "A discount on a hotel room", "A list of local shops", "Copies of the speakers' books"], "행사 일주일 뒤에 모든 발표의 영상을 보내 준다고 했어요.", "session", "(발표·수업) 시간"],
+    ["세부사항", "What will everyone who registered receive after the event?", ["Videos of the talks", "A discount on a hotel room", "A list of local shops", "Copies of the speakers' books"], "행사 일주일 뒤에 모든 발표의 영상을 보내 준다고 했어요.", "session", "(발표·수업) 시간"],
   ]],
   [I, [`TRAILPRO BAGS: OUR PROMISE TO YOU
 
@@ -337,14 +337,14 @@ Your article stated that our theater has 300 seats. That figure came from an ear
 
 As for cars, anyone holding a ticket for an evening performance can now leave a vehicle in the Canal Street garage at no charge. We are also talking with the city about more frequent buses.
 
-Finally, I am pleased to say that all of our studios were taken within nine days. Artists who are still interested may add their names to a waiting list on our Web site.
+Finally, I am pleased to say that all of our studios were taken within three days of the opening. Artists who are still interested may add their names to a waiting list on our Web site.
 
 Paul Adeyemi`], [
     ["세부사항", "According to the article, how was most of the money for the project obtained?", ["From private gifts", "From the city", "From ticket sales", "From studio rents"], "개인 기부자들이 전체의 3분의 2를 냈고 나머지를 시가 냈다고 했어요.", "contribute", "기부하다, 내다"],
     ["사실 확인", "What is indicated about the building?", ["Parts of the original structure were preserved.", "It was built four years ago.", "It is still used to make cloth.", "Its entrance hall is made of brick."], "건축가가 1890년대 건물의 벽돌 벽과 나무 지붕 들보를 남겼다고 했어요. 새로 더한 입구 홀은 유리예요.", "former", "이전의"],
     ["동의어", same("figure", "letter"), ["number", "person", "shape", "drawing"], "300석이라는 '수치'가 초기 계획에서 나왔다는 뜻이라 number와 같아요.", "figure", "수치"],
     ["연계", "Which concern mentioned in the article does Mr. Adeyemi respond to?", ["A lack of parking", "The high cost of the project", "The loss of an old building", "The price of tickets"], "기사에서 개관일에 주차할 곳이 없었다는 불만이 나왔고, 편지에서 저녁 공연 표가 있으면 차고를 무료로 쓸 수 있다고 답했어요.", "at no charge", "무료로"],
-    ["연계", "What is suggested about the center's 24 studios?", ["None of them is available at the moment.", "They will be made larger next year.", "Artists from other cities prefer them.", "Their rent has recently gone up."], "편지에서 작업실이 아흐레 만에 모두 나갔다고 했으니 기사에 나온 24개가 다 찼어요. 지금은 대기자 명단에만 올릴 수 있어요.", "waiting list", "대기자 명단"],
+    ["연계", "What is suggested about the center's 24 studios?", ["None of them is available at the moment.", "They will be made larger next year.", "Artists from other cities prefer them.", "Their rent has recently gone up."], "편지에서 작업실이 문을 연 지 사흘 만에 모두 나갔다고 했으니 기사에 나온 24개가 다 찼어요. 지금은 대기자 명단에만 올릴 수 있어요.", "waiting list", "대기자 명단"],
   ]],
   [A, [`VELTMAN CONSULTING: TRAVEL POLICY
 

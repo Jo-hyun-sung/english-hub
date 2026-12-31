@@ -13,6 +13,16 @@ const ALL = { 6: PART6, 7: PART7, "7m": PART7M, lc1: LC1, lc2: LC2, lc3: LC3, lc
 const words = (s) => s.trim().split(/\s+/).length;
 const ko = /[가-힣]/;
 
+/** 문장 위치 문제: 보기는 자리 번호라서 섞지 않고, 지문에 자리 네 개가 차례로 있다 */
+const SPOTS = ["[1]", "[2]", "[3]", "[4]"];
+function checkSpot(q, passage, at) {
+  assert.deepEqual(q.choices, SPOTS, at);
+  assert.deepEqual(passage.match(/— \[\d\] —/g), SPOTS.map((s) => `— ${s} —`), at);
+  const sentence = q.question.match(/"(.+)"$/)[1];
+  assert.ok(words(sentence) >= 5 && !passage.includes(sentence), at);
+  assert.ok(q.explanation_ko.length >= 15 && ko.test(q.key_word_ko), at);
+}
+
 /** 모든 파트에 공통인 문제 모양 */
 function checkQuestion(q, at, choices = 4) {
   assert.equal(q.choices.length, choices, at);
@@ -49,11 +59,38 @@ test("Part 7: 지문마다 문제 다섯 개, 동의어 문제의 낱말은 지�
   for (const s of PART7) {
     assert.ok(words(s.passage) >= 100 && words(s.passage) <= 230, `${s.bank} ${words(s.passage)}`);
     assert.equal(s.questions.length, 5, s.bank);
+    assert.equal(/\[\d\]/.test(s.passage), s.questions.some((q) => q.fixed), s.bank);
     for (const q of s.questions) {
+      if (q.fixed) { checkSpot(q, s.passage, s.bank); continue; }
       checkQuestion(q, `${s.bank} ${q.question}`);
       if (q.category === "동의어") assert.ok(s.passage.includes(q.question.match(/"(.+?)"/)[1]), s.bank);
     }
   }
+  const spots = PART7.flatMap((s) => s.questions).filter((q) => q.fixed);
+  assert.ok(spots.length >= 6 && new Set(spots.map((q) => q.answer_index)).size >= 3);
+});
+
+test("문장 위치 문제: 보기를 섞지 않고, 그 문제를 내지 않을 때는 지문에 자리 표시가 없다", () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const set = pickBank("7", { count: 2, level: i % 2 ? "intermediate" : "advanced" }), q = set.questions.find((x) => x.fixed);
+    assert.equal(/\[\d\]/.test(set.passage), !!q);
+    if (!q) assert.doesNotMatch(set.passage, / {2}|— *$/m);
+    if (q) assert.deepEqual(q.choices, SPOTS);
+    seen.add(!!q);
+  }
+  assert.equal(seen.size, 2);
+});
+
+test("표를 함께 보는 듣기 문제: 보기는 표에 있는 값이고, 표가 채점한 뒤에도 문제에 붙어 있다", () => {
+  const qs = [...LC3, ...LC4].flatMap((s) => s.questions).filter((q) => q.graphic);
+  assert.ok(qs.length >= 6);
+  for (const q of qs) {
+    assert.match(q.question, /^Look at the graphic\./);
+    assert.ok(q.graphic.title && q.graphic.rows.length >= 5 && q.graphic.rows.every((r) => r.length === q.graphic.rows[0].length), q.question);
+    for (const c of q.choices) assert.ok(q.graphic.rows.flat().some((cell) => c.includes(cell)), c);
+  }
+  for (const s of [...LC3, ...LC4]) for (const q of s.questions) assert.equal(/graphic/i.test(q.question), !!q.graphic, s.bank);
 });
 
 test("Part 7 다중 지문: 지문 두세 개, 문제 다섯 개, 지문을 합쳐야 풀리는 문제가 둘 이상", () => {
@@ -150,12 +187,12 @@ test("API와 같은 모양으로 고르고, 섞어도 정답과 해석이 따라
     }
     for (const [part, q] of qs) { // 문제마다 세트 번호가 붙어서, 채점할 때 푼 기록에 남는다
       const src = ALL[part].find((x) => x.bank === q.bank).questions.find((x) => x.question === q.question);
-      assert.equal(q.choices[q.answer_index], src.choices[0]);
+      assert.equal(q.choices[q.answer_index], src.choices[src.answer_index]);
       assert.equal(q.level, lv);
     }
   }
   assert.deepEqual([...spots].sort(), [0, 1, 2, 3]);
-  for (const list of Object.values(ALL)) for (const s of list) (s.questions || [s]).forEach((q) => assert.equal(q.answer_index, 0)); // 원본은 그대로
+  for (const list of Object.values(ALL)) for (const s of list) (s.questions || [s]).forEach((q) => assert.ok(q.fixed || q.answer_index === 0)); // 원본은 그대로
   assert.equal(pickBank("5", { count: 5, level: "basic" }).questions.length, 5);
 });
 
@@ -192,6 +229,6 @@ test("받아쓰기는 오늘의 단어 예문을 먼저, 겹치지 않게 낸다
 });
 
 test("화면에 적는 문제 수는 실제 문제 수와 같다", () => {
-  assert.equal(BANK_SIZE.rc, 100 + PART6.length * 4 + (PART7.length + PART7M.length) * 5);
+  assert.equal(BANK_SIZE.rc, 120 + PART6.length * 4 + (PART7.length + PART7M.length) * 5);
   assert.equal(BANK_SIZE.lc, LC1.length + LC2.length + (LC3.length + LC4.length) * 3);
 });

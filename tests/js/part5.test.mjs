@@ -7,9 +7,10 @@ import { pickPart5, markSeen } from "../../static/js/core/bank.js";
 
 const BLANK = "-------";
 
-test("100문제 모두 형식이 맞다", () => {
-  assert.equal(PART5.length, 100);
-  assert.equal(new Set(PART5.map((q) => q.question)).size, 100);
+test("120문제 모두 형식이 맞고, 어휘 문제도 넉넉하다", () => {
+  assert.equal(PART5.length, 120);
+  assert.equal(new Set(PART5.map((q) => q.question)).size, 120);
+  assert.ok(PART5.filter((q) => q.category === "어휘").length >= 25);
   for (const q of PART5) {
     const at = `${q.bank}번: ${q.question}`;
     assert.equal(q.question.split(BLANK).length, 2, at); // 빈칸은 하나

@@ -54,8 +54,8 @@ const RAW1 = [
     "나무 통로가 바다 쪽으로 길게 이어져 있어요. 통로는 비어 있고 배도 보이지 않아요. 통로 끝 쉼터의 지붕은 그대로 있어요.", "extend", "뻗다, 이어지다"],
   [A, 146, "건물 앞 인도에 빨간 세발자전거가 사슬로 묶여 있는 장면", STATE, [
     ["A tricycle has been chained to a post.", "세발자전거가 기둥에 사슬로 묶여 있다."], ["A child is riding along the sidewalk.", "아이가 인도를 따라 타고 가고 있다."],
-    ["A wheel has been removed from a tricycle.", "세발자전거에서 바퀴가 빠져 있다."], ["Some bricks are being stacked on the curb.", "벽돌이 도로 턱에 쌓이고 있다."]],
-    "세발자전거가 콘크리트 기둥에 사슬로 묶여 있고 타는 사람은 없어요. 바퀴는 모두 달려 있어요.", "chain", "사슬로 묶다"],
+    ["A tricycle is being loaded onto a truck.", "세발자전거가 트럭에 실리고 있다."], ["Some bricks are being stacked on the curb.", "벽돌이 도로 턱에 쌓이고 있다."]],
+    "세발자전거가 콘크리트 기둥에 사슬로 묶여 있고 타는 사람은 없어요. 트럭에 싣고 있는 사람도 보이지 않아요.", "chain", "사슬로 묶다"],
   [A, 163, "야외 식당 탁자에 꽃 화분과 잡지가 놓이고 의자가 둘러 있는 장면", STATE, [
     ["A potted plant has been placed on a table.", "화분이 탁자 위에 놓여 있다."], ["Diners are seated around an outdoor table.", "손님들이 야외 탁자에 둘러앉아 있다."],
     ["The chairs have been stacked against a wall.", "의자가 벽에 기대어 쌓여 있다."], ["A menu is being written on a board.", "메뉴가 칠판에 적히고 있다."]],
@@ -300,7 +300,7 @@ export const LC2 = RAW2.map(([level, category, [question, question_ko], choices,
 // ---------------------------------------------------------------------------
 // Part 3 대화 · Part 4 담화: [수준, 상황, [[화자, 대본, 해석] …], [[유형, 질문, [정답, 오답 × 3], 해설, 핵심 어휘, 뜻] × 3]]
 // ---------------------------------------------------------------------------
-const MAIN = "주제/목적", DETAIL = "세부사항", INFER = "추론", NEXT = "다음 행동", MEAN = "의도 파악";
+const MAIN = "주제/목적", DETAIL = "세부사항", INFER = "추론", NEXT = "다음 행동", MEAN = "의도 파악", GRAPH = "표 보고 답하기"; // GRAPH 문제는 맨 뒤에 표를 붙인다
 const RAW3 = [
   [B, "식당 - 예약 변경", [
     ["W", "Good afternoon, Bella Restaurant. How can I help you?", "안녕하세요, 벨라 식당입니다. 무엇을 도와드릴까요?"],
@@ -366,7 +366,7 @@ const RAW3 = [
     ["W", "Thank you. What about my suitcase?", "감사합니다. 제 여행 가방은요?"],
     ["M", "It will be sent to Boston on the same plane.", "같은 비행기로 보스턴에 보내 드립니다."]], [
     [INFER, "Who most likely is the man?", ["An airline employee", "A travel writer", "A job interviewer", "A restaurant manager"], "탑승권을 확인하고 다른 비행기 자리를 찾아 주므로 항공사 직원이에요. 면접은 여자의 내일 일정이에요.", "boarding pass", "탑승권"],
-    [DETAIL, "Why must the woman reach Boston by tomorrow morning?", ["She has an interview.", "She is starting a vacation.", "She is giving a speech.", "She has to pick up a suitcase."], "'I have an interview tomorrow morning'이라고 했어요.", "connection", "연결편"],
+    [GRAPH, "Look at the graphic. What flight will the woman most likely take?", ["Flight 326", "Flight 214", "Flight 158", "Flight 407"], "9시 비행기는 만석이라 10시 40분 비행기를 타기로 했어요. 표에서 10시 40분에 떠나는 편은 326편이에요.", "connection", "연결편", { title: "Departures to Boston", rows: [["Flight", "Time"], ["158", "7:15 P.M."], ["214", "9:00 P.M."], ["326", "10:40 P.M."], ["407", "6:30 A.M."]] }],
     [DETAIL, "What will the woman receive?", ["A free meal", "A seat upgrade", "A new suitcase", "A hotel room"], "meal voucher(식사권)를 준다고 했어요. 항공사 잘못으로 늦었기 때문이에요.", "voucher", "이용권, 쿠폰"]]],
   [A, "사무실 - 납품업체 변경 논의", [
     ["W", "Have you had a chance to look at the quote from Delmar Packaging?", "델마 패키징 견적서 볼 시간 있었어요?"],
@@ -382,7 +382,7 @@ const RAW3 = [
   [A, "회사 - 신입 직원 교육 (세 사람)", [
     ["M", "Thanks for joining me, both of you. I'd like your thoughts on training the new hires.", "두 분 다 와 주셔서 감사해요. 신입 교육에 대한 의견을 듣고 싶어요."],
     ["W", "Last year we put everything into one week. People told me they'd forgotten half of it a month later.", "작년에는 일주일에 다 몰아넣었어요. 한 달 뒤에는 절반을 잊어버렸다고들 하더라고요."],
-    ["W2", "I heard the same thing. What if we spread the sessions over two months?", "저도 같은 말을 들었어요. 교육을 두 달에 나눠서 하면 어떨까요?"],
+    ["W2", "I heard the same thing. What if we held one session every Friday for two months?", "저도 같은 말을 들었어요. 두 달 동안 금요일마다 한 번씩 하면 어떨까요?"],
     ["M", "That could work, but the managers may not like losing their staff every Friday.", "괜찮을 것 같은데, 매니저들이 금요일마다 직원을 빼는 걸 싫어할 수도 있어요."],
     ["W", "We could record the basic lessons. Then only the practical ones would need to be in person.", "기초 수업은 녹화하면 돼요. 그러면 실습만 직접 모여서 하면 되죠."],
     ["M", "I like that. Mina, you made the videos for our safety course, didn't you?", "좋네요. 미나, 안전 교육 영상을 만들었죠?"],
@@ -444,7 +444,7 @@ const RAW3 = [
     ["W", "Yes. Just follow the signs for rental returns.", "네. 렌터카 반납 표지판만 따라가시면 돼요."]], [
     [DETAIL, "Why is the reserved car unavailable?", ["It has a damaged tire.", "It has not been returned.", "It was given to another customer.", "It is being cleaned."], "앞 손님이 타이어가 펑크 난 채로 돌려주었다고 했어요. 차는 이미 돌아와 있어요.", "flat tire", "펑크 난 타이어"],
     [DETAIL, "What is the man concerned about?", ["The cost of fuel", "The size of the trunk", "The length of the rental", "The color of the car"], "큰 차가 기름을 훨씬 많이 쓰지 않느냐고 물었어요. gas를 fuel로 바꿔 말했어요.", "gas", "휘발유"],
-    [INFER, "What does the man decide to do?", ["Accept a different vehicle", "Wait for a repair", "Cancel his reservation", "Take a taxi to the airport"], "하이브리드라는 말을 듣고 I'll take it이라고 했으므로 다른 차를 받기로 한 거예요. 공항은 차를 돌려줄 곳이에요.", "drop off", "(차를) 반납하다"]]],
+    [GRAPH, "Look at the graphic. How much will the man most likely pay per day?", ["$38", "$45", "$52", "$70"], "소형차(compact)를 예약했고, 더 큰 차를 같은 값에 준다고 했어요. 그래서 큰 차를 타도 소형차 요금인 38달러를 내요.", "for the same price", "같은 가격에", { title: "Daily Rental Rates", rows: [["Car type", "Price"], ["Compact", "$38"], ["Midsize", "$45"], ["Full-size", "$52"], ["Van", "$70"]] }]]],
   [I, "회사 - 면접 일정", [
     ["W", "Hello, is this Mr. Ibrahim? This is Karen Doyle from Westbrook Publishing.", "안녕하세요, 이브라힘 씨인가요? 웨스트브룩 출판사의 캐런 도일입니다."],
     ["M", "Yes, speaking. Thank you for calling.", "네, 접니다. 전화 주셔서 감사합니다."],
@@ -475,7 +475,7 @@ const RAW3 = [
     ["M", "Right. I'm inclined to drop television in April and put that money online.", "맞아요. 4월에는 TV를 빼고 그 돈을 온라인에 쓰고 싶어요."],
     ["W", "Hold on. Didn't we sign for three months with the network?", "잠깐만요. 방송국과 석 달 계약하지 않았나요?"],
     ["M", "You may be right. I'd better read the agreement before we go any further.", "그럴 수도 있겠네요. 더 진행하기 전에 계약서를 읽어 봐야겠어요."]], [
-    [DETAIL, "What does the man say about the television advertisements?", ["Their results are hard to measure.", "They were broadcast too late.", "They are popular with customers.", "They cost less than online ads."], "효과가 있는지 알 수 없다(can't tell whether they're working)고 했어요. 비용은 비싸다고 했어요.", "measure", "측정하다"],
+    [GRAPH, "Look at the graphic. How much of the budget has gone to the item the man wants to stop?", ["42%", "14%", "8%", "6%"], "남자는 4월부터 텔레비전 광고를 그만두고 싶다고 했어요. 표에서 텔레비전 광고는 42%예요. 온라인 광고(14%)는 돈을 더 쓰려는 항목이에요.", "drop", "그만두다, 빼다", { title: "Spring Campaign: Budget Used", rows: [["Item", "Share"], ["TV commercials", "42%"], ["Online ads", "14%"], ["Print ads", "8%"], ["Events", "6%"]] }],
     [MEAN, `Why does the woman say, "Didn't we sign for three months with the network"?`, ["To point out a possible obstacle", "To praise a business decision", "To ask for a copy of a schedule", "To suggest extending a campaign"], "4월에 TV 광고를 빼자는 말에, 석 달 계약이 있어서 그러지 못할 수도 있다고 짚어 준 거예요.", "obstacle", "장애물, 걸림돌"],
     [NEXT, "What will the man most likely do next?", ["Review a contract", "Call the television network", "Design an online ad", "Request a larger budget"], "더 진행하기 전에 계약서(agreement)를 읽어 봐야겠다고 했어요.", "go over", "살펴보다"]]],
   [A, "사무실 - 예약 시스템 문제 (세 사람)", [
@@ -547,7 +547,7 @@ const RAW4 = [
     ["The construction is ahead of schedule, so we'll be moving on May 2 instead of May 16.", "공사가 예정보다 빨리 진행되어서 5월 16일이 아니라 5월 2일에 옮깁니다."],
     ["Boxes will be delivered to each department this Thursday.", "이번 주 목요일에 부서마다 상자가 배달될 거예요."],
     ["Please pack your own desk, and write your name and new room number on every box.", "각자 책상을 싸고, 상자마다 이름과 새 방 번호를 적어 주세요."],
-    ["Don't pack your computer. The IT team will take care of those.", "컴퓨터는 싸지 마세요. IT팀이 맡을 거예요."],
+    ["Don't pack your computers. The IT team will take care of those.", "컴퓨터는 싸지 마세요. IT팀이 맡을 거예요."],
     ["If you'd like to see the new building first, Marco is giving a tour on Friday at noon.", "새 건물을 먼저 보고 싶으면 금요일 정오에 마르코가 안내합니다."]], [
     [DETAIL, "Why has the moving date been changed?", ["Some work is progressing quickly.", "Some boxes were not delivered.", "A department has grown.", "A building is too expensive."], "공사가 ahead of schedule(예정보다 빨리)이라서 날짜가 앞당겨졌어요.", "ahead of schedule", "예정보다 빨리"],
     [DETAIL, "What are employees asked to do?", ["Label their boxes", "Pack their computers", "Meet with the IT team", "Order new desks"], "상자마다 이름과 새 방 번호를 적으라고 했어요. 컴퓨터는 싸지 말라고 했으니 주의하세요.", "label", "이름표를 붙이다"],
@@ -571,7 +571,7 @@ const RAW4 = [
     ["So I've asked Dana, who runs the warehouse, to walk us through how returns are handled there.", "그래서 창고를 운영하는 데이나에게 그곳의 반품 처리 과정을 설명해 달라고 부탁했습니다."]], [
     [DETAIL, "What did customers complain about?", ["Slow returns", "A confusing app", "Rude employees", "High prices"], "반품 절차가 너무 오래 걸린다는 답이 많았어요. 앱은 오히려 좋은 평가를 받았어요.", "satisfaction", "만족(도)"],
     [MEAN, `Why does the speaker say, "But look at the chart on page four"?`, ["To correct a possible assumption", "To praise the work of a designer", "To point out a printing error", "To show that sales have increased"], "직원이 더 필요하다고 생각할 수 있지만 실제 원인은 창고에 있다는 것을 표로 보여 주려는 말이에요.", "assumption", "추측, 가정"],
-    [NEXT, "What will most likely happen next?", ["A colleague will explain a process.", "The listeners will fill out a survey.", "New staff will be introduced.", "The group will visit a warehouse."], "창고 책임자 데이나에게 처리 과정을 설명해 달라고 했으므로(walk us through) 데이나가 말할 차례예요. 직접 창고에 가는 것은 아니에요.", "walk A through B", "A에게 B를 차근차근 설명하다"]]],
+    [GRAPH, "Look at the graphic. How long does the step handled by Dana's team take?", ["6 days", "1 day", "2 days", "3 days"], "데이나는 창고(warehouse)를 맡고 있어요. 표에서 창고에서 하는 일은 물건을 확인하는 단계이고 6일이 걸려요.", "run", "운영하다, 맡다", { title: "Returns: Average Time per Step", rows: [["Step", "Time"], ["Drop-off at the service desk", "1 day"], ["Delivery to the warehouse", "2 days"], ["Check at the warehouse", "6 days"], ["Refund by the bank", "3 days"]] }]]],
   [A, "음성 메시지 - 인테리어 공사", "M", [
     ["Hi, Ms. Ferraro, it's Colin from Northgate Interiors, calling about your restaurant.", "페라로 씨, 노스게이트 인테리어의 콜린입니다. 식당 건으로 전화드려요."],
     ["The floor tiles you picked have been discontinued, I'm afraid.", "고르신 바닥 타일이 아쉽게도 단종됐습니다."],
@@ -580,7 +580,7 @@ const RAW4 = [
     ["I've left a sample with your assistant manager.", "견본은 부매니저께 맡겨 두었습니다."],
     ["We'd need to place the order by Wednesday to finish before your reopening, so let me know what you think.", "재개장 전에 끝내려면 수요일까지 주문해야 하니 의견 부탁드립니다."]], [
     [MAIN, "What problem does the speaker mention?", ["A product is no longer made.", "A tile was damaged in delivery.", "A restaurant failed an inspection.", "A worker is unavailable."], "discontinued는 '생산이 중단된'이라는 뜻이라 no longer made와 같아요.", "discontinued", "단종된"],
-    [DETAIL, "What does the speaker offer to do?", ["Cover an additional cost", "Repair the old floor", "Extend a deadline", "Send another designer"], "absorb the difference는 차액을 자기가 부담하겠다는 뜻이에요.", "absorb", "(비용을) 부담하다"],
+    [GRAPH, "Look at the graphic. What price will Ms. Ferraro most likely pay per square meter?", ["$32", "$36", "$24", "$41"], "새 타일이 조금 더 비싸지만 차액은 자기가 내겠다고 했어요. 그래서 페라로 씨는 처음에 고른 타일의 가격인 32달러를 내요.", "absorb", "(비용을) 떠안다", { title: "Tile Prices per Square Meter", rows: [["Tile", "Price"], ["Your first choice", "$32"], ["Replacement", "$36"], ["Kitchen wall tile", "$24"], ["Outdoor tile", "$41"]] }],
     [INFER, "What does the speaker want Ms. Ferraro to do by Wednesday?", ["Approve a replacement", "Reopen her restaurant", "Return a sample", "Hire an assistant manager"], "수요일까지 주문해야 하니 의견을 달라고 했으므로, 대신 쓸 타일을 승인해 달라는 뜻이에요.", "replacement", "대체품"]]],
   [A, "라디오 뉴스 - 지역 교통", "W", [
     ["In local news, the city council voted last night to extend the Green Line to the university.", "지역 소식입니다. 시의회가 어젯밤 그린 라인을 대학교까지 연장하기로 의결했습니다."],
@@ -638,7 +638,7 @@ const RAW4 = [
     ["Please stay behind the yellow line, and don't touch any of the machines.", "노란 선 뒤에 계시고 기계는 만지지 마세요."],
     ["We'll finish in the tasting room, where you can try a flavor that isn't in stores yet.", "마지막으로 시음실에서 아직 가게에 없는 맛을 드셔 보실 수 있습니다."]], [
     [DETAIL, "What does the factory produce?", ["Drinks", "Glass bottles", "Farm machines", "Safety equipment"], "주스 공장이라고 했어요. 병은 주스를 담는 데 쓰고 귀마개는 견학용이에요.", "produce", "생산하다"],
-    [DETAIL, "Why will listeners receive ear protectors?", ["One area is very noisy.", "The factory is cold.", "They will operate a machine.", "They will listen to a recording."], "병입 라인이 아주 시끄럽기 때문이에요. extremely loud를 very noisy로 바꿔 말했어요.", "loud", "시끄러운"],
+    [GRAPH, "Look at the graphic. When will listeners need ear protectors?", ["At 10:20", "At 10:00", "At 10:05", "At 10:35"], "병에 담는 곳(the bottling line)이 매우 시끄러워서 귀마개를 준다고 했어요. 일정표에서 그곳은 10시 20분에 가요.", "ear protectors", "귀마개", { title: "Factory Tour Schedule", rows: [["Time", "Stop"], ["10:00", "Entrance hall"], ["10:05", "Washing and sorting"], ["10:20", "Bottling line"], ["10:35", "Tasting room"]] }],
     [INFER, "What can listeners do at the end of the tour?", ["Try a new product", "Buy some fruit", "Meet the owner", "Take home a bottle"], "아직 가게에 없는 맛을 시음실에서 먹어 볼 수 있다고 했어요. 가져간다는 말은 없어요.", "flavor", "맛"]]],
   [I, "미술관 - 전시 소개", "W", [
     ["Welcome to the Harmon Gallery. I'm Denise, and I'll be showing you our newest exhibition.", "하먼 미술관에 오신 것을 환영합니다. 저는 데니스이고 새 전시를 안내하겠습니다."],
@@ -682,8 +682,8 @@ const RAW4 = [
     [NEXT, "What will happen next?", ["A video will be shown.", "A dinner will be served.", "Ms. Lowe will give a talk.", "A prize will be awarded."], "마거릿을 부르기 전에(Before) 짧은 영상을 보자고 했으므로 영상이 먼저예요.", "put together", "만들다, 준비하다"]]],
 ];
 
-const questions = (qs) => qs.map(([category, question, choices, explanation_ko, key_word, key_word_ko]) =>
-  ({ question, category, choices, answer_index: 0, explanation_ko, key_word, key_word_ko }));
+const questions = (qs) => qs.map(([category, question, choices, explanation_ko, key_word, key_word_ko, graphic]) =>
+  ({ question, category, choices, answer_index: 0, explanation_ko, key_word, key_word_ko, ...(graphic && { graphic }) }));
 const talk = (bank, level, setting_ko, lines, qs) => ({
   bank, level, setting_ko, lines: lines.map(([speaker, text]) => ({ speaker, text })),
   script_ko: lines.map(([speaker, , ko]) => `${speaker}: ${ko}`).join("\n"), questions: questions(qs),

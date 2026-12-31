@@ -2,7 +2,14 @@
 import { db, save, emit, logActivity, saveFailed, DAY } from "./store.js";
 import { toast } from "./ui.js";
 
-export const dueWords = () => db.words.filter((w) => w.due <= Date.now());
+const DAY_OPENS = 4; // 하루 뒤로 잡힌 복습은 외운 시각이 아니라 그날 새벽 4시부터 연다 (밤에 외운 단어를 다음 날 저녁까지 기다리지 않게)
+
+/** 복습할 수 있게 되는 때. 몇 분 뒤에 다시 볼 단어(간격 0)는 그 시각 그대로 */
+export function opensAt(w) {
+  return w.interval >= 1 ? Math.min(w.due, new Date(w.due).setHours(DAY_OPENS, 0, 0, 0)) : w.due;
+}
+export const isDue = (w, now = Date.now()) => opensAt(w) <= now;
+export const dueWords = () => db.words.filter((w) => isDue(w));
 
 export function hasWord(word) {
   const key = word.trim().toLowerCase();
@@ -84,11 +91,14 @@ export function gradeWord(w, q) {
 
 export function nextDueText() {
   if (!db.words.length) return "";
-  const left = Math.min(...db.words.map((w) => w.due)) - Date.now();
+  const next = Math.min(...db.words.map(opensAt)), left = next - Date.now();
   if (left < 60 * 60_000) return `${Math.max(1, Math.ceil(left / 60_000))}분 후`;
-  const days = Math.ceil(left / DAY);
-  return days <= 1 ? "내일" : `${days}일 후`;
+  const days = daysUntil(next);
+  return days <= 0 ? `${Math.ceil(left / 3_600_000)}시간 후` : days === 1 ? "내일" : `${days}일 후`;
 }
+
+/** 오늘부터 그날까지 며칠 남았는지 (시각이 아니라 날짜로 센다) */
+export const daysUntil = (t) => Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY);
 
 /** 오늘의 단어 세트에서 단어장으로 (첫 복습은 내일) */
 export function addLearnedWords(words) {
@@ -120,13 +130,17 @@ export function exampleFromQuestion(q) {
   return filled.length > 220 ? filled.slice(0, 217) + "…" : filled;
 }
 
-/** 오답의 key_word를 단어장에 넣는다. 이미 있거나 설정에서 껐으면 넣지 않는다. 넣었으면 true */
+const MISTAKE_LIMIT = 20; // 하루에 넣는 오답 단어 수. 모의고사 한 번에 단어 백여 개가 몰려 들어오지 않게
+
+/** 오답의 key_word를 단어장에 넣는다. 이미 있거나 설정에서 껐거나 오늘 넣을 만큼 넣었으면 넣지 않는다. 넣었으면 true */
 export function addMistakeWord(q) {
   const word = String(q.key_word || "").trim();
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (db.words.filter((w) => w.source === "토익 오답" && w.added >= midnight).length >= MISTAKE_LIMIT) return false;
   if (!word || word.length > 60 || db.settings.mistakeWords === false || hasWord(word)) return false;
   db.words.unshift({
     word, part_of_speech: "", meaning_ko: q.key_word_ko || "", example_en: exampleFromQuestion(q), example_ko: "",
-    source: "토익 오답", ease: 2.5, interval: 0, reps: 0, due: Date.now() + DAY, added: Date.now(),
+    source: "토익 오답", ease: 2.5, interval: 0, reps: 0, due: opensAt({ interval: 1, due: Date.now() + DAY }), added: Date.now(),
   });
   save();
   emit("words");

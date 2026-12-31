@@ -1,7 +1,7 @@
 // 📘 문법: 기초부터 차근차근 배우는 레슨. 레슨마다 설명 → 자주 하는 실수 → 해석할 때 → 확인 문제 → 써 보기 → 토익 연습으로 이어진다.
 //   해석(읽기) · 영작(쓰기) · 토익 화면과 서로 연결된다.
 import { db, save, logActivity } from "../core/store.js";
-import { $, $$, esc, icon } from "../core/dom.js";
+import { $, $$, esc, icon, shuffle } from "../core/dom.js";
 import { api } from "../core/api.js";
 import { register, go } from "../core/router.js";
 import { pageHead, toast, busy, celebrate } from "../core/ui.js";
@@ -179,7 +179,7 @@ function renderQuiz(l) {
   const answers = [];
   box.innerHTML = l.quiz.map(([q, choices], i) => `<div class="g-q" data-q="${i}">
     <p><b>Q${i + 1}.</b> ${esc(q)}</p>
-    <div class="g-choices">${choices.map((c, j) => `<button class="g-choice" data-c="${j}">${esc(c)}</button>`).join("")}</div>
+    <div class="g-choices">${shuffle(choices.map((c, j) => `<button class="g-choice" data-c="${j}">${esc(c)}</button>`)).join("")}</div>
     <div class="g-exp hidden"></div></div>`).join("") + `<div class="g-qres" id="gQres"></div>`;
   $$(".g-q", box).forEach((qel) => {
     const i = +qel.dataset.q, [, choices, ans, exp] = l.quiz[i];
@@ -187,7 +187,7 @@ function renderQuiz(l) {
       if (answers[i] != null) return;
       const pick = +b.dataset.c, ok = pick === ans;
       answers[i] = ok;
-      $$(".g-choice", qel).forEach((x, j) => { x.disabled = true; x.classList.toggle("right", j === ans); x.classList.toggle("wrong", j === pick && !ok); });
+      $$(".g-choice", qel).forEach((x) => { const j = +x.dataset.c; x.disabled = true; x.classList.toggle("right", j === ans); x.classList.toggle("wrong", j === pick && !ok); });
       const e = $(".g-exp", qel);
       e.innerHTML = `<b class="${ok ? "up" : "down"}">${ok ? "정답!" : `오답 · 정답은 ${esc(choices[ans])}`}</b> ${esc(exp)}`;
       e.classList.remove("hidden");

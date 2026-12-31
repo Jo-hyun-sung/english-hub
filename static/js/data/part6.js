@@ -15,7 +15,7 @@ The parking area behind our building (1) ------- this Saturday and Sunday. Worke
 The parking area will open again on Monday at 6 A.M. We are sorry for any (4) ------- this may cause. Please call me at extension 204 if you have questions.`, [
     ["시제", ["will be closed", "was closed", "has closed", "closing"], "뒤에 '이번 주 토요일과 일요일'이 나오고 공사도 앞으로 할 일이므로 미래 시제예요. 주차장은 닫히는 대상이라 수동태 will be closed가 맞고, closing만으로는 문장의 동사가 될 수 없어요.", "repair", "수리하다"],
     ["문맥 어휘", ["instead", "already", "together", "yet"], "뒤쪽 주차장을 못 쓰니 '대신' 힐 스트리트에 주차하라는 뜻이에요. already(이미), together(함께), yet(아직)은 흐름에 맞지 않아요.", "instead", "대신에"],
-    ["문장 삽입", ["Please remove your car by Friday evening.", "The new lights were installed last month.", "Hill Street is closed to all traffic.", "Lunch will be served in the main lobby."], "바로 뒤 문장이 '토요일 아침에도 차가 그대로 있으면'이라서, 그 전에 차를 빼 달라는 부탁이 와야 이어져요. 전등은 이번 주말에 고칠 예정이고, 힐 스트리트에는 주차하라고 했으니 나머지 두 문장은 지문과 어긋나요.", "remove", "치우다, 옮기다"],
+    ["문장 삽입", ["Please remove your car by Friday evening.", "The new lights were installed last month.", "Hill Street is closed to all traffic.", "Lunch will be served in the main lobby."], "바로 뒤 문장이 '토요일 아침에도 차가 그대로 있으면'이라서, 그 전에 차를 빼 달라는 부탁이 와야 이어져요. 전등은 이번 주말에 고칠 예정이고, 힐 스트리트는 주차하라고 알려 준 곳이에요. 점심 이야기는 주차장과 상관이 없어요.", "remove", "치우다, 옮기다"],
     ["문맥 어휘", ["inconvenience", "experience", "advantage", "difference"], "공사 안내에서 자주 쓰는 '불편을 드려 죄송합니다'라는 표현이에요. experience(경험), advantage(장점), difference(차이)는 사과할 대상이 아니에요.", "inconvenience", "불편"],
   ]],
   [B, `Dear Ms. Alvarez,
@@ -52,11 +52,11 @@ Subject: New expense report system
 
 Starting on September 1, all travel expenses must be submitted through our new online system. Paper forms will no longer be (1) ------- after that date.
 
-The new system is much faster. (2) -------, you will be able to check the status of your payment at any time. In the past, employees often had to call the accounting office to get this information.
+With the new system, you will receive your payment much faster. (2) -------, you will be able to check the status of your payment at any time. In the past, employees often had to call the accounting office to get this information.
 
 To help everyone prepare, the IT department (3) ------- two training sessions next week. The first is on Tuesday at 10 A.M., and the second is on Thursday at 3 P.M. (4) -------. You only need to attend one of them, so please choose the time that suits you best.`, [
     ["문맥 어휘", ["accepted", "expected", "invited", "repeated"], "9월 1일부터 온라인으로만 내야 하므로 종이 양식은 더 이상 '받지 않는다'는 뜻이에요. expected(기대되는), invited(초대된), repeated(반복된)는 양식과 어울리지 않아요.", "no longer", "더 이상 ~ 않다"],
-    ["접속부사", ["In addition", "However", "For example", "Otherwise"], "더 빠르다는 장점에 '언제든 상태를 확인할 수 있다'는 장점을 하나 더 보태므로 In addition이에요. 반대되는 내용이나 앞말의 예가 아니라서 However, For example은 맞지 않아요.", "status", "상태, 진행 상황"],
+    ["접속부사", ["In addition", "However", "For example", "Otherwise"], "돈을 더 빨리 받는다는 장점에 '언제든 상태를 확인할 수 있다'는 장점을 하나 더 보태므로 In addition이에요. 반대되는 내용이나 앞말의 예가 아니라서 However, For example은 맞지 않아요.", "status", "상태, 진행 상황"],
     ["시제", ["will be holding", "has held", "was holding", "had held"], "next week가 있으므로 앞으로 할 일이에요. will be holding은 예정된 일을 말할 때 자주 써요. 나머지는 모두 이미 지난 일을 나타내요.", "training session", "교육 (시간)"],
     ["문장 삽입", ["Both sessions will cover the same material.", "Neither session is open to the sales team.", "The first session was very well attended.", "Please bring your completed paper forms."], "뒤에 '하나만 참석하면 된다'는 말이 이어지므로, 두 교육의 내용이 같다는 문장이 그 이유가 돼요. 교육은 다음 주라서 이미 참석자가 많았다는 문장은 시점이 맞지 않아요.", "cover", "(내용을) 다루다"],
   ]],
@@ -191,7 +191,7 @@ The first stations will open on April 3.`, [
     ["문맥 어휘", ["place", "prevent", "borrow", "remind"], "시가 정류장에 자전거를 '놓는다'는 뜻의 place예요. 빌리는 쪽은 시민이지 시가 아니므로 borrow는 맞지 않아요.", "get around", "돌아다니다"],
     ["한정사", ["any", "few", "all", "both"], "뒤에 단수 명사 station이 있고 '원하는 어느 정류장에나'라는 뜻이므로 any예요. few, all, both는 뒤에 복수 명사가 와요.", "unlock", "잠금을 풀다"],
     ["문장 삽입", ["The service will be affordable.", "The app is no longer available.", "Most residents already own a car.", "The bicycles were made in Linwood."], "바로 뒤에서 한 번에 2달러, 한 달에 15달러라고 요금을 설명하므로, 부담 없는 가격이라는 문장이 앞에 와야 해요. 앱으로 자전거를 빌린다고 했으니 앱을 쓸 수 없다는 말은 틀려요.", "affordable", "(가격이) 부담 없는"],
-    ["문맥 어휘", ["instead of", "in case of", "as well as", "because of"], "차로 가는 '대신' 자전거로 갈 수 있다는 뜻이라 instead of예요. as well as(~뿐만 아니라)를 쓰면 교통량을 줄인다는 목적과 맞지 않아요.", "official", "공무원, 관계자"],
+    ["문맥 어휘", ["instead of", "in case of", "on behalf of", "because of"], "차로 가는 '대신' 자전거로 갈 수 있다는 뜻이라 instead of예요. on behalf of는 '~을 대표하여', in case of는 '~의 경우에'라서 뜻이 통하지 않아요.", "official", "공무원, 관계자"],
   ]],
   [I, `Dear Dr. Hassan,
 
@@ -230,7 +230,7 @@ Thank you for your cooperation.`, [
 
 Alder Foods has reached an agreement to purchase Fenwick Dairy, the two companies announced on Tuesday. The deal, (1) ------- at $85 million, is expected to be completed by the end of September.
 
-Fenwick, a family-owned business founded in 1948, produces cheese and yogurt at two plants in the north of the country. (2) -------. "Our customers love these products just as they are," said Alder's chief executive, Ruth Calloway.
+Fenwick, a family-owned business founded in 1948, produces cheese and yogurt at two plants in the north of the country. (2) -------. "Customers love these products just as they are," said Alder's chief executive, Ruth Calloway.
 
 The purchase will (3) ------- Alder to enter the dairy market for the first time. No jobs will be lost, according to Ms. Calloway. (4) -------, the company plans to hire around sixty additional workers to meet rising demand.`, [
     ["동사 형태", ["valued", "valuing", "values", "value"], "거래는 금액이 '매겨지는' 대상이므로 과거분사 valued예요. 쉼표 사이에서 The deal을 꾸미고, 문장의 동사는 뒤의 is expected예요.", "acquire", "인수하다"],
@@ -264,7 +264,7 @@ Should you wish to accept this offer, please sign the enclosed agreement and ret
 
 Yours sincerely,
 Graham Pike, Pike Property Management`, [
-    ["시제", ["chose", "choose", "have chosen", "will choose"], "would be delighted와 짝을 이루는 가정법 과거이므로 if 뒤에 과거형 chose가 와요. '머물기로 하신다면 기쁘겠다'는 공손한 표현이에요.", "lease", "임대차 계약"],
+    ["가정법", ["chose", "choose", "have chosen", "will choose"], "would be delighted와 짝을 이루는 가정법 과거이므로 if 뒤에 과거형 chose가 와요. '머물기로 하신다면 기쁘겠다'는 공손한 표현이에요.", "lease", "임대차 계약"],
     ["접속사", ["While", "Until", "Given that", "Provided that"], "조금 올랐지'만' 여전히 평균보다 낮다는 대조이므로 While이에요. Given that(~을 고려하면)과 Provided that(~라는 조건으로)은 대조를 나타내지 않아요.", "comparable", "비슷한, 견줄 만한"],
     ["문장 삽입", ["Moreover, we will be renovating the building this autumn.", "Regrettably, the building will be demolished in September.", "Your rent has not been received for the past two months.", "We are therefore unable to renew your current agreement."], "바로 뒤의 The work가 새 창문과 난방 시설 공사를 가리키므로, 건물을 보수한다는 문장이 앞에 있어야 해요. 새 계약을 제안하는 편지라서 갱신할 수 없다거나 철거한다는 말은 맞지 않아요.", "renovate", "보수하다, 개조하다"],
     ["문맥 어휘", ["prospective", "respective", "protective", "productive"], "'앞으로 세입자가 될 수도 있는' 사람에게 광고한다는 뜻이라 prospective예요. respective(각각의)와 protective(보호하는)는 모양이 비슷한 함정이에요.", "prospective", "장래의, 예비의"],

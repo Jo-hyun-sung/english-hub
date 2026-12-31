@@ -3,12 +3,13 @@ import { mountShadow } from "../core/shadow.js";
 import { db, save, on, today, logActivity, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shuffle } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
+import { findWord, addByHand, wordFields } from "./wordform.js";
 import { THEMES, themeWords, pickBuiltinWords, ALL_WORDS } from "../data/words.js";
 import { register, go, currentView } from "../core/router.js";
-import { pageHead, tabsHtml, showTab, segmented, errorBox, loadingCard, empty, celebrate, toast, busy, confirmDialog, formDialog } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, pickTab, segmented, errorBox, loadingCard, empty, celebrate, toast, busy, confirmDialog, formDialog } from "../core/ui.js";
 import { speak, stopSpeaking } from "../core/speech.js";
 import { gainXP } from "../core/progress.js";
-import { dueWords, addWord, removeWord, gradeWord, schedule, intervalLabel, nextDueText, addLearnedWords, addWords, updateWord } from "../core/srs.js";
+import { dueWords, addWord, removeWord, gradeWord, schedule, intervalLabel, nextDueText, addLearnedWords, addWords, updateWord, isDue, opensAt, daysUntil } from "../core/srs.js";
 
 let sec, tab = "daily";
 const TOPICS = { toeic: "토익 빈출", conversation: "일상 회화", business: "비즈니스" };
@@ -27,7 +28,8 @@ register("words", {
         <div class="card">
           <form class="add-word" id="addForm">
             <input id="newWord" placeholder="새 단어나 표현 (예: look forward to)" autocomplete="off">
-            <button class="primary" id="addBtn">${icon("plus")}AI로 뜻 찾아 추가</button>
+            <button class="primary" id="addBtn">${icon("plus")}뜻 찾아 추가</button>
+            <button type="button" id="addHand">${icon("pen")}직접 입력</button>
           </form>
           <div class="list-tools"><span class="hint" id="listInfo"></span><span class="grow"></span>
             <label class="search">${icon("search")}<input id="wSearch" placeholder="검색"></label></div>
@@ -37,11 +39,12 @@ register("words", {
       <div data-panel="speed"><div id="speedBox"></div></div>`;
     $$(".tabs [data-tab]", el).forEach((b) => (b.onclick = () => go("words", b.dataset.tab)));
     $("#addForm", el).onsubmit = (e) => { e.preventDefault(); lookupAndAdd(); };
+    $("#addHand", el).onclick = () => typeWord();
     $("#wSearch", el).oninput = renderList;
     updateCounts();
   },
   enter(t) {
-    tab = t || tab;
+    tab = pickTab(sec, t, tab);
     showTab(sec, tab);
     if (tab !== "speed") stopSpeed();
     ({ daily: renderDaily, review: renderReview, themes: renderThemes, list: renderList, speed: renderSpeedMenu })[tab]?.();
@@ -62,13 +65,7 @@ on("sync", () => { if (isActive("list")) renderList(); if (isActive("review")) r
 
 const editWord = (w) => formDialog({
   title: "단어 수정",
-  fields: [
-    { name: "word", label: "단어", value: w.word, required: true },
-    { name: "meaning_ko", label: "뜻", value: w.meaning_ko, required: true, maxLength: 200 },
-    { name: "part_of_speech", label: "품사", value: w.part_of_speech || "", maxLength: 40 },
-    { name: "example_en", label: "영어 예문", value: w.example_en || "", multiline: true },
-    { name: "example_ko", label: "예문 해석", value: w.example_ko || "", multiline: true },
-  ],
+  fields: wordFields(w),
   onSubmit: (values) => updateWord(w, values),
 });
 
@@ -125,15 +122,30 @@ function renderDailyStart() {
 const knownWords = () => db.words.map((w) => w.word).concat(...Object.values(db.daily.sets).map((s) => s.words.map((w) => w.word)));
 
 /** 오늘의 단어 세트를 만든다 (내장 단어 → 바로, AI → 서버) */
-function startSet(words) {
-  db.daily.sets[today()] = { words, i: 0, stage: "learn", queue: [], done: false };
+function startSet(words, again = false) {
+  db.daily.sets[today()] = { words, i: 0, stage: "learn", queue: [], done: false, ...(again && { again }) };
   save();
   go("words", "daily");
   renderDaily();
 }
 
+/** 내장 단어를 다 외운 뒤: 내 단어장에서 자주 틀린 단어부터. 다시 고를 때는 덜 나온 단어가 먼저다 */
+function weakestWords(count) {
+  const used = new Map();
+  for (const s of Object.values(db.daily.sets)) if (s.again) for (const w of s.words) used.set(w.word, (used.get(w.word) || 0) + 1);
+  const n = (w) => used.get(w.word) || 0;
+  return db.words.filter((w) => w.meaning_ko && w.example_en).sort((a, b) => n(a) - n(b) || a.ease - b.ease || a.interval - b.interval).slice(0, count)
+    .map(({ word, part_of_speech = "", meaning_ko, example_en, example_ko = "" }) => ({ word, part_of_speech, meaning_ko, example_en, example_ko }));
+}
+
 function builtinSet(theme = db.daily.theme || "") {
   const words = pickBuiltinWords(db.daily.count, { level: db.daily.level, exclude: knownWords(), theme });
+  const again = words.length < 3 && !theme ? weakestWords(db.daily.count) : [];
+  if (again.length >= 3) {
+    toast("내장 단어를 모두 외워서, 내 단어장에서 자주 틀린 단어로 골랐어요.", "good");
+    startSet(again, true);
+    return true;
+  }
   if (words.length < 3) {
     toast(theme ? "이 주제의 단어를 거의 다 외웠어요! 다른 주제를 골라 보세요." : "내장 단어를 거의 다 외웠어요! AI 추천으로 새 단어를 받아 보세요.", "good");
     return false;
@@ -297,10 +309,10 @@ function renderQuiz(set) {
 
 function finishDaily(set) {
   Object.assign(set, { done: true, stage: "done" });
-  addLearnedWords(set.words);
+  if (!set.again) addLearnedWords(set.words);
   logActivity("daily");
   gainXP(30 + set.words.length * 3, "오늘의 단어 완료");
-  celebrate("📅", "오늘의 단어 완료!", `${set.words.length}개를 단어장에 넣었어요`);
+  celebrate("📅", "오늘의 단어 완료!", set.again ? `약한 단어 ${set.words.length}개를 다시 확인했어요` : `${set.words.length}개를 단어장에 넣었어요`);
   renderDaily();
 }
 
@@ -377,18 +389,26 @@ async function lookupAndAdd() {
   const btn = $("#addBtn", sec);
   busy(btn, true, "찾는 중…");
   try {
-    const info = await api("/api/word", { word });
+    const info = await findWord(word);
+    if (!info) return await typeWord(word);
     if (addWord(info)) input.value = "";
     renderList();
   } catch (e) { toast(e.message, "bad"); }
   finally { busy(btn, false); }
 }
 
+/** 뜻을 직접 적어 넣는다 */
+async function typeWord(word = "") {
+  if (!(await addByHand(word))) return;
+  $("#newWord", sec).value = "";
+  renderList();
+}
+
 function renderList() {
   const q = $("#wSearch", sec).value.trim().toLowerCase();
   const rows = db.words.filter((w) => !q || w.word.toLowerCase().includes(q) || (w.meaning_ko || "").includes(q));
   $("#listInfo", sec).textContent = `단어 ${db.words.length}개 · 복습 대기 ${dueWords().length}개`;
-  const days = (w) => Math.ceil((w.due - Date.now()) / 86_400_000);
+  const days = (w) => (isDue(w) ? 0 : daysUntil(opensAt(w)));
   $("#wBody", sec).innerHTML = rows.slice(0, 300).map((w) => `<tr>
       <td><button class="icon-btn sm" data-say="${esc(w.word)}" title="발음">${icon("volume")}</button><b>${esc(w.word)}</b></td>
       <td>${esc(w.meaning_ko)}${w.source ? ` <span class="tag tag-src">${esc(w.source)}</span>` : ""}</td><td class="hint hide-sm">${esc(w.part_of_speech || "")}</td>

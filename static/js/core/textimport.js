@@ -2,6 +2,14 @@
 
 export const MAX_IMPORT = 8000;
 
+const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", hellip: "…", mdash: "—", ndash: "–" };
+/** 복사한 글에 섞인 &quot; 같은 HTML 기호를 글자로 바꾼다 (자막은 &amp;quot;처럼 두 번 바뀐 것도 있다) */
+const decode = (s) => s.replace(/&amp;/gi, "&").replace(/&(#x[\da-f]{1,6}|#\d{1,7}|[a-z]+);/gi, (all, name) => {
+  if (name[0] !== "#") return ENTITY[name.toLowerCase()] ?? all;
+  const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : +name.slice(1);
+  return code >= 32 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+});
+
 /** 유튜브 '스크립트 표시'에서 복사한 글, 자막 파일(SRT/VTT), 기사 본문을 읽기 좋은 문단으로 정리한다 */
 export function cleanImported(raw) {
   const lines = String(raw || "")
@@ -21,15 +29,25 @@ export function cleanImported(raw) {
       .trim())
     .filter(Boolean);
   // 자막은 한 줄씩 끊겨 있으므로 이어 붙이고, 빈 줄로 구분된 문단은 유지하지 않는다
-  return lines.join(" ").replace(/\s+([,.!?;:])/g, "$1").replace(/\s{2,}/g, " ").trim().slice(0, MAX_IMPORT);
+  return decode(lines.join(" ")).replace(/\s+([,.!?;:])/g, "$1").replace(/\s{2,}/g, " ").trim().slice(0, MAX_IMPORT);
 }
+
+// 마침표가 있어도 문장이 끝난 것이 아닌 줄임말: 호칭은 늘, No.와 달 이름은 숫자가 이어질 때만
+const TITLE = /(^|[\s("'“‘])(Mr|Mrs|Ms|Dr|Prof|St|Gen|Gov|Sen|Rep|Capt|Lt|Sgt|Rev|vs)\.$/;
+const BEFORE_NUMBER = /(^|[\s("'“‘])(No|Nos|Fig|Vol|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.$/;
 
 /** 문장 나누기. 마침표가 거의 없는 자동 자막은 18단어 정도씩 끊는다 */
 export function splitSentences(text) {
   const parts = String(text || "")
     .split(/(?<=[.!?]["'”’)]?)\s+(?=["'“‘(]?[A-Z0-9])/)
     .map((s) => s.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .reduce((list, s) => {
+      const prev = list.at(-1);
+      if (prev && (TITLE.test(prev) || (BEFORE_NUMBER.test(prev) && /^\d/.test(s)))) list[list.length - 1] = `${prev} ${s}`;
+      else list.push(s);
+      return list;
+    }, []);
   const out = [];
   for (const p of parts) {
     const words = p.split(/\s+/);
@@ -67,7 +85,7 @@ export function knownIn(text, myWords) {
 export function matchMine(raw, mine) {
   const w = norm(raw).replace(/[’']s$/, "");
   if (!w) return null;
-  return [w, w.replace(/(es|s)$/, ""), w.replace(/ies$/, "y"), w.replace(/ied$/, "y"), w.replace(/ed$/, ""), w.replace(/d$/, ""), w.replace(/ing$/, ""), w.replace(/ing$/, "e"), w.replace(/([b-df-hj-np-tv-z])\1(ing|ed)$/, "$1")]
+  return [w, w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y"), w.replace(/ied$/, "y"), w.replace(/ed$/, ""), w.replace(/d$/, ""), w.replace(/ing$/, ""), w.replace(/ing$/, "e"), w.replace(/([b-df-hj-np-tv-z])\1(ing|ed)$/, "$1")]
     .find((x) => mine.has(x)) || null;
 }
 

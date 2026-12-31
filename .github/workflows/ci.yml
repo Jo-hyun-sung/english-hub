@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 22
       - name: 모든 모듈 문법 검사
-        run: for f in static/js/**/*.js static/js/*.js static/sw.js; do node --check "$f"; done
+        run: for f in static/js/**/*.js static/js/*.js static/sw.js; do node --check "$f" || exit 1; done
         shell: bash -O globstar {0}
       - name: 단위 테스트
         run: node --test tests/js/*.test.mjs

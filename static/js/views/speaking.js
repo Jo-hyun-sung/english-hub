@@ -3,7 +3,7 @@ import { db, save, logActivity, LEVELS } from "../core/store.js";
 import { $, $$, esc, icon, shuffle, h } from "../core/dom.js";
 import { api, stream } from "../core/api.js";
 import { register, go } from "../core/router.js";
-import { pageHead, tabsHtml, showTab, segmented, empty, celebrate, toast, loadingCard, showError } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, pickTab, segmented, empty, celebrate, toast, loadingCard, showError } from "../core/ui.js";
 import { speak, stopSpeaking, listen, canListen, micAllowed } from "../core/speech.js";
 import { gainXP } from "../core/progress.js";
 import { todaysWords } from "../core/srs.js";
@@ -44,7 +44,7 @@ register("speaking", {
     renderTalk();
   },
   enter(t) {
-    tab = t || tab;
+    tab = pickTab(sec, t, tab);
     showTab(sec, tab);
     if (tab === "logs") renderLogs();
     if (tab === "notes") renderNotes();

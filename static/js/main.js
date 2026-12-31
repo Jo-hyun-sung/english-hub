@@ -38,23 +38,24 @@ start();
 emit("words"); // 사이드바의 복습 개수 표시
 checkBadges();
 
-// AI를 쓸 수 없으면 안내 배너 (닫으면 이번 접속 동안은 다시 띄우지 않는다)
+// AI를 쓸 수 없으면 안내 배너. AI 연결 안내는 한 번 닫으면 다시 띄우지 않고, 서버 오류는 이번 접속 동안만 숨긴다
+const CLOSED = "englishHub.aiBannerClosed";
 async function syncAiBanner() {
   const st = await aiStatus(true);
   const b = $("#aiBanner");
-  if (st.ready || sessionStorage.getItem("aiBannerClosed")) { b.classList.add("hidden"); return; }
+  if (st.ready || (st.server ? localStorage : sessionStorage).getItem(CLOSED)) { b.classList.add("hidden"); return; }
   b.className = `alert ${st.server ? "alert-warn" : "alert-bad"}`;
   b.innerHTML = `${icon("alert")}<div class="grow"><b>${st.server ? "AI가 아직 연결되지 않았어요." : "서버에 연결할 수 없어요."}</b>
     ${st.server ? "토익 문제 은행(전 파트) · 모의고사 · 문법 레슨 · 필수 단어 · 복습은 지금 바로 쓸 수 있어요. 문제 생성 · 회화 · 첨삭은 <a href=\"#/settings\">설정 → AI 연결</a>에서 AI 키를 넣으면 열려요 (Gemini는 무료)."
       : serverHelp()}</div>
     <button class="icon-btn sm" id="aiBannerClose" title="닫기">${icon("x")}</button>`;
-  $("#aiBannerClose").onclick = () => { sessionStorage.setItem("aiBannerClosed", "1"); b.classList.add("hidden"); };
+  $("#aiBannerClose").onclick = () => { (st.server ? localStorage : sessionStorage).setItem(CLOSED, "1"); b.classList.add("hidden"); };
 }
 // 첫 방문 안내 화면에서는 배너를 숨긴다 (안내 안에서 AI 연결을 따로 다룬다)
 const markWelcome = () => document.body.classList.toggle("in-welcome", location.hash.startsWith("#/welcome"));
 addEventListener("hashchange", markWelcome); markWelcome();
 syncAiBanner();
-on("ai", () => { sessionStorage.removeItem("aiBannerClosed"); syncAiBanner(); });
+on("ai", () => { sessionStorage.removeItem(CLOSED); localStorage.removeItem(CLOSED); syncAiBanner(); });
 
 // AI 서버가 켜지기를 기다리는 동안
 on("waking", (yes) => $("#wakeBanner").classList.toggle("hidden", !yes));

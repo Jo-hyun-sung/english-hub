@@ -3,9 +3,10 @@ import { db, save, today, logActivity, emit } from "../core/store.js";
 import { $, $$, esc, escQ, icon, ABCD } from "../core/dom.js";
 import { addMistakeWord } from "../core/srs.js";
 import { toast, busy } from "../core/ui.js";
-import { api } from "../core/api.js";
+import { api, aiStatus } from "../core/api.js";
 import { matchLesson } from "../data/grammar.js";
-import { predictScore } from "../core/predict.js";
+import { predictScore, lastTest } from "../core/predict.js";
+import { addWrong } from "../core/wrongnote.js";
 import { markSeen } from "../core/bank.js";
 import { DOC_BREAK } from "../data/part7multi.js";
 
@@ -19,9 +20,14 @@ export const choicesHtml = (name, choices, { textless = false } = {}) =>
     <label class="choice"><input type="radio" name="${name}" value="${j}">
       <span class="letter">${ABCD[j]}</span>${textless ? "" : `<span class="ctext">${esc(c)}</span>`}</label>`).join("")}</div>`;
 
+/** 듣기 문제와 함께 보는 표: { title, rows: [[칸, …], …] } 첫 줄이 머리글 */
+const graphicHtml = (g) => (!Array.isArray(g?.rows) ? "" : `<table class="graphic"><caption>${esc(g.title)}</caption>${g.rows.map((r, i) =>
+  `<tr>${[].concat(r).map((c) => (i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`)).join("")}</tr>`).join("")}</table>`);
+
 export const questionHtml = (no, q, name, { tag = q.category, textless = false, title = q.question } = {}) => `
   <div class="q">
     <div class="q-head"><span class="q-no">${no}</span><div class="q-text">${escQ(title)}</div>${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div>
+    ${graphicHtml(q.graphic)}
     ${choicesHtml(name, q.choices, { textless })}
     <div class="explain hidden"></div>
   </div>`;
@@ -67,7 +73,7 @@ const QUICK_OK = ["다른 보기는 왜 안 돼요?", "문장 전체를 해석�
 const MAX_TURNS = 5;
 
 /** 같은 화면의 지문·듣기 대본 (질문하는 순간에 읽는다: LC는 채점 뒤에 대본이 바뀐다) */
-const contextOf = (box) => (box.parentElement?.querySelector(":scope > .passage, :scope > .script")?.innerText || "").slice(0, 4000);
+const contextOf = (box) => ((box.parentElement?.querySelector(":scope > .passage, :scope > .script") || $(".explain .script", box))?.innerText || "").slice(0, 4000);
 
 function addAskBox(ex, box, q, pick, ok) {
   const wrap = document.createElement("div");
@@ -75,7 +81,11 @@ function addAskBox(ex, box, q, pick, ok) {
   wrap.innerHTML = `<button class="link ask-open">${icon("message")}${ok ? "더 궁금한 게 있어요" : "이 문제 질문하기"}</button>`;
   ex.appendChild(wrap);
   const history = [];
-  $(".ask-open", wrap).onclick = () => {
+  $(".ask-open", wrap).onclick = async () => {
+    if (!(await aiStatus()).ready) {
+      wrap.innerHTML = `<p class="hint small">질문하기는 AI가 답해요. <a href="#/settings">설정 → AI 연결</a>에서 키를 넣으면 쓸 수 있어요 (Gemini는 무료).</p>`;
+      return;
+    }
     wrap.innerHTML = `<div class="ask-log"></div>
       <div class="ask-quick">${(ok ? QUICK_OK : QUICK_BAD).map((t) => `<button class="chip-btn" type="button">${t}</button>`).join("")}</div>
       <form class="ask-form"><input maxlength="400" placeholder="해설에서 이해 안 되는 부분을 물어보세요" aria-label="질문"><button class="sm primary">${icon("send")}</button></form>
@@ -96,7 +106,7 @@ function addAskBox(ex, box, q, pick, ok) {
       $$(".ask-quick button", wrap).forEach((b) => (b.disabled = true));
       try {
         const r = await api("/api/question-ask", {
-          question: q.question, choices: q.choices, answer_index: q.answer_index, picked: pick,
+          question: q.question + (q.graphic ? `\n[표] ${q.graphic.title}\n${q.graphic.rows.map((r) => [].concat(r).join(" | ")).join("\n")}` : ""), choices: q.choices, answer_index: q.answer_index, picked: pick,
           category: q.category || "", explanation_ko: q.explanation_ko || "", context: contextOf(box),
           history: history.slice(-8), message: msg,
         });
@@ -120,8 +130,9 @@ function addAskBox(ex, box, q, pick, ok) {
   };
 }
 
-/** 정답/오답 기록 (section: rc | lc, part: PART_LABEL의 키, level: 문제를 만든 난이도). 신고하면 되돌릴 수 있게 기록 정보를 돌려준다 */
-export function recordToeic(q, ok, passage = "", section = "rc", { part = "", level = db.settings.level } = {}) {
+/** 정답/오답 기록 (section: rc | lc, part: PART_LABEL의 키, level: 문제를 만든 난이도, exam: 시험 중에 푼 문제면 그 시험의 date).
+ *  신고하면 되돌릴 수 있게 기록 정보를 돌려준다 */
+export function recordToeic(q, ok, passage = "", section = "rc", { part = "", level = db.settings.level, exam = 0 } = {}) {
   const t = db.toeic;
   t.total++; if (ok) t.correct++;
   const sec = (t[section] ||= { correct: 0, total: 0 });
@@ -131,28 +142,28 @@ export function recordToeic(q, ok, passage = "", section = "rc", { part = "", le
   const d = (db.days[today()] ||= {});
   d[`${section}_total`] = (d[`${section}_total`] || 0) + 1;
   if (ok) d[`${section}_ok`] = (d[`${section}_ok`] || 0) + 1;
+  if (part) d[`p_${part}`] = (d[`p_${part}`] || 0) + 1; // 오늘의 코스가 어느 파트를 풀었는지 본다
   let wrongId = null;
   if (!ok) {
     wrongId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    db.wrong.unshift({ ...q, passage, section, part, id: wrongId, date: Date.now() });
-    db.wrong = db.wrong.slice(0, 400);
+    db.wrong = addWrong(db.wrong, { ...q, passage, section, part, id: wrongId, date: Date.now() });
     addMistakeWord(q);
   }
-  if (section === "lc") adaptRate(ok);
+  if (section === "lc" && !exam) adaptRate(ok); // 시험은 1.0배로 고정이라 연습 속도와 상관없다
   if (q.bank) db.bankSeen = markSeen(db.bankSeen, [q.bank]); // 문제 은행: 푼 문제는 뒤로 미룬다
   const stamp = Date.now() + Math.random();
-  (t.recent ||= []).push({ s: section, ok: ok ? 1 : 0, lv: level, t: stamp });
+  (t.recent ||= []).push({ s: section, ok: ok ? 1 : 0, lv: level, t: stamp, ...(exam && { x: exam }) });
   if (t.recent.length > 300) t.recent.splice(0, t.recent.length - 300);
   trackPrediction();
   logActivity(ok ? "toeic_ok" : "toeic");
   emit("toeic");
-  return { section, wrongId, day: today(), stamp };
+  return { section, part, wrongId, day: today(), stamp };
 }
 
 // ---------------------------------------------------------------------------
 // 📈 예상 점수
 // ---------------------------------------------------------------------------
-export const prediction = () => predictScore(db.toeic.recent || [], db.tests[db.tests.length - 1] || null);
+export const prediction = () => predictScore(db.toeic.recent || [], lastTest(db.tests));
 
 let predBefore, predTimer;
 /** 문제를 다 채점하고 잠시 뒤 예상 점수가 바뀌었으면 알려 준다 (한 세트에 한 번) */
@@ -208,7 +219,7 @@ export function reportQuestion(q, ok, rec) {
   const c = db.toeic.cats[q.category]; dec(c, "total"); if (ok) dec(c, "correct");
   if (c && c.total === 0) delete db.toeic.cats[q.category];
   const d = db.days[rec?.day];
-  if (d) { dec(d, `${rec.section}_total`); if (ok) dec(d, `${rec.section}_ok`); }
+  if (d) { dec(d, `p_${rec.part}`); dec(d, `${rec.section}_total`); if (ok) dec(d, `${rec.section}_ok`); }
   if (rec?.wrongId) db.wrong = db.wrong.filter((w) => w.id !== rec.wrongId);
   if (rec?.stamp && db.toeic.recent) db.toeic.recent = db.toeic.recent.filter((r) => r.t !== rec.stamp);
   db.reported.unshift({ question: q.question, choices: q.choices, answer_index: q.answer_index, date: Date.now() });
@@ -240,6 +251,7 @@ export const scoreLine = (ok, n) =>
 
 /**
  * RC 문제 세트를 그린다 (연습 · 오답 노트).
+ * 문제에 audio(재생 버튼을 만드는 함수) · photo · textless(보기를 글로 보여 주지 않음) · reveal(채점 뒤에 보여 줄 HTML)이 있으면 듣기 문제로 그린다.
  * opts.onAnswer(q, ok, set) → 기록 정보(rec), 다시 풀기(retry)면 해설 아래에 보여 줄 문구 / opts.actions: [[label, fn, primary?]]
  */
 export function renderQuestionSet(container, set, { onAnswer, retry = false, head = "", actions = [] } = {}) {
@@ -248,10 +260,15 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
   container.innerHTML = `<div class="card qset">
     ${head ? `<div class="qset-head">${head}</div>` : ""}
     ${passageHtml(set.passage)}
-    ${set.questions.map((q, i) => questionHtml(i + 1, q, `${id}-${i}`, { title: q.question })).join("")}
+    ${set.questions.map((q, i) => questionHtml(i + 1, q, `${id}-${i}`, { title: q.question, textless: q.textless })).join("")}
     <div class="qset-foot"><span class="hint answered">0 / ${n} 답함</span><span class="grow"></span><button class="primary submit">${retry ? "다시 채점" : "채점하기"}</button></div>
   </div>`;
   const root = container.firstElementChild;
+  $$(".q", root).forEach((box, i) => {
+    const q = set.questions[i], head = $(".q-head", box);
+    if (q.photo) head.insertAdjacentHTML("afterend", `<img class="p1-photo" src="${esc(q.photo)}" alt="Part 1 문제 사진">`);
+    if (q.audio) { const top = document.createElement("div"); top.className = "lc-top"; top.append(q.audio()); head.after(top); }
+  });
   // 채점 뒤에는 '답함' 표시가 사라지고, 질문 칸 입력도 change 이벤트를 낸다
   const count = () => { const a = $(".answered", root); if (a) a.textContent = `${$$(".choice input:checked", root).length} / ${n} 답함`; };
   root.addEventListener("change", count);
@@ -267,7 +284,7 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
     let correct = 0;
     set.questions.forEach((q, i) => {
       const box = $$(".q", root)[i];
-      const ok = markQuestion(box, q, picks[i]);
+      const ok = markQuestion(box, q, picks[i], q.reveal || "");
       if (ok) correct++;
       const rec = onAnswer?.(q, ok, set);
       if (rec && !retry) addReportLink(box, q, ok, rec);
@@ -288,12 +305,13 @@ export function rcBlock(set, startNo, { part = "", level } = {}) {
   const id = uid("rc");
   el.innerHTML = `${passageHtml(set.passage)}
     ${set.questions.map((q, i) => questionHtml(startNo + i, q, `${id}-${i}`, { tag: "" })).join("")}`;
-  const grade = () => set.questions.map((q, i) => {
+  /** record가 false면 표시만 한다 (다시 보기). 답을 고르지 않은 문제는 기록하지 않는다 */
+  const grade = ({ record = true, exam = 0 } = {}) => set.questions.map((q, i) => {
     const box = $$(".q", el)[i];
     const pick = picked(el, `${id}-${i}`);
     const ok = markQuestion(box, q, pick, `<span class="tag">${esc(q.category)}</span>`);
-    recordToeic(q, ok, set.passage, "rc", { part, level: q.level || level });
-    return { q, ok };
+    if (record && pick >= 0) recordToeic(q, ok, set.passage, "rc", { part, level: q.level || level, exam });
+    return { q, ok, pick };
   });
   return { el, grade, count: set.questions.length };
 }

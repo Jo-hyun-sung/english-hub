@@ -15,6 +15,22 @@ export function partOf(w) {
   return /-{3,}/.test(p) ? "6" : "7";
 }
 
+/** 같은 문제인지 가리는 값. 문제 은행은 번호로, 나머지는 파트 · 문제 · 지문으로 */
+const wrongKey = (w) => JSON.stringify(w.bank != null ? [w.bank, w.question] : [partOf(w), w.question, w.passage || ""]);
+const WRONG_MAX = 400;
+
+/** 틀린 문제를 맨 앞에 넣는다. 전에 틀린 같은 문제는 새 기록으로 바꾼다 */
+export function addWrong(list, item) {
+  const key = wrongKey(item);
+  return [item, ...list.filter((w) => wrongKey(w) !== key)].slice(0, WRONG_MAX);
+}
+
+/** 예전에 겹쳐 쌓인 문제를 하나씩만 남긴다 (가장 최근 기록) */
+export function uniqueWrong(list) {
+  const seen = new Set();
+  return list.filter((w) => { const k = wrongKey(w); return !seen.has(k) && seen.add(k); });
+}
+
 const nextMidnight = (now) => new Date(now).setHours(24, 0, 0, 0);
 
 /** 지금 풀 차례인지 (한 번 맞힌 문제는 다음 날부터 다시 나온다) */

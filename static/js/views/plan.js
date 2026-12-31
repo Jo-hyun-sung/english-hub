@@ -1,7 +1,8 @@
-// 🧭 AI 주간 플랜: 내 기록(약한 유형·정답률·공부 시간)으로 7일 계획을 만들고, 홈과 기록 화면에서 하나씩 실행한다
+// 🧭 주간 플랜: 내 기록(약한 유형·정답률·공부 시간)으로 7일 계획을 만들고(AI가 없으면 정해진 규칙으로), 홈과 기록 화면에서 하나씩 실행한다
 import { db, save, today, dayKey, studied, emit, logActivity, DAY } from "../core/store.js";
 import { $, $$, esc, icon, pct } from "../core/dom.js";
-import { api } from "../core/api.js";
+import { api, aiStatus } from "../core/api.js";
+import { basicPlan } from "../core/weekplan.js";
 import { go } from "../core/router.js";
 import { toast, confirmDialog, showError, loadingCard } from "../core/ui.js";
 import { dueWords } from "../core/srs.js";
@@ -68,7 +69,7 @@ export async function makePlan(box, onDone) {
       !(await confirmDialog({ title: "플랜을 새로 만들까요?", body: "진행 중인 주간 플랜이 새 플랜으로 바뀌어요.", ok: "새로 만들기" }))) return;
   box.innerHTML = loadingCard("내 기록을 보고 이번 주 플랜을 짜는 중…", "약한 유형 · 정답률 · 공부 시간을 분석해요");
   try {
-    const plan = await api("/api/weekly-plan", planStats());
+    const stats = planStats(), plan = (await aiStatus()).ready ? await api("/api/weekly-plan", stats) : basicPlan(stats);
     db.plan = { start: today(), created: Date.now(), done: {}, ...plan };
     save();
     emit("plan");
@@ -106,7 +107,7 @@ function wire(el, rerender) {
 export function renderTodayPlan(el, rerender) {
   const i = planDayIndex();
   if (i < 0) {
-    el.innerHTML = `<div class="card-head"><h3>${icon("calendar")}AI 주간 플랜</h3></div>
+    el.innerHTML = `<div class="card-head"><h3>${icon("calendar")}주간 플랜</h3></div>
       <p class="hint">${db.plan ? "지난 플랜이 끝났어요. 이번 주 기록으로 새 플랜을 만들어 보세요." : "약한 유형과 공부 시간을 분석해서 7일 계획을 짜 드려요."}</p>
       <button class="primary wide" id="planMake">${icon("sparkles")}이번 주 플랜 만들기</button>`;
     $("#planMake", el).onclick = () => makePlan(el, rerender);
@@ -124,14 +125,14 @@ export function renderTodayPlan(el, rerender) {
 export function renderWeekPlan(el, rerender) {
   const i = planDayIndex();
   if (!db.plan) {
-    el.innerHTML = `<div class="card-head"><h3>${icon("calendar")}AI 주간 플랜</h3></div>
+    el.innerHTML = `<div class="card-head"><h3>${icon("calendar")}주간 플랜</h3></div>
       <p class="hint">지금까지의 기록(약한 유형, RC·LC 정답률, 공부 시간, 발음)을 바탕으로 7일 계획을 만들어요. 기록이 많을수록 정확해져요.</p>
       <button class="primary" id="planMake">${icon("sparkles")}플랜 만들기</button>`;
     $("#planMake", el).onclick = () => makePlan(el, rerender);
     return;
   }
   const p = db.plan;
-  el.innerHTML = `<div class="card-head"><h3>${icon("calendar")}AI 주간 플랜</h3>
+  el.innerHTML = `<div class="card-head"><h3>${icon("calendar")}주간 플랜</h3>
       <button class="sm ghost" id="planMake">${icon("repeat")}${i < 0 ? "새 플랜 만들기" : "다시 만들기"}</button></div>
     <p class="plan-headline">${esc(p.headline_ko)}</p>
     <div class="plan-focus">${p.focus.map((f) => `<div><b>${esc(f.title_ko)}</b><span>${esc(f.why_ko)}</span></div>`).join("")}</div>

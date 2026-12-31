@@ -4,6 +4,7 @@ import { $, $$, esc, icon, pct } from "../core/dom.js";
 import { register, go, currentView } from "../core/router.js";
 import { claimQuest, QUEST_XP, nickname, editNickname } from "../core/progress.js";
 import { dueWords } from "../core/srs.js";
+import { courseTask } from "../core/course.js";
 import { barChart } from "../core/charts.js";
 import { goalStatus, predictionHtml } from "./exam.js";
 import { startPractice, startExam } from "./toeic.js";
@@ -27,25 +28,31 @@ const WD = ["일", "월", "화", "수", "목", "금", "토"];
 // AI를 쓸 수 없으면 회화 단계 대신 문법 레슨이 들어간 코스로 (토익은 문제 은행으로 푼다. 처음엔 된다고 보고, 확인되면 다시 그린다)
 let aiOn = true;
 
+const TODAY_PART = { 5: "Part 5 단문 빈칸", 6: "Part 6 장문 빈칸", 7: "Part 7 독해", "7m": "Part 7 다중 지문",
+  lc1: "Part 1 사진 묘사", lc2: "Part 2 질문-응답 듣기", lc3: "Part 3 짧은 대화", lc4: "Part 4 짧은 담화" };
+/** 토익 단계: 파트는 날마다 바뀐다 */
+function toeicStep(section, iconName) {
+  const t = courseTask(section, db.settings.plan, dayStats(), today());
+  return { id: section, icon: iconName, title: `토익 ${section.toUpperCase()} ${t.target}문제`, desc: TODAY_PART[t.part],
+    done: t.done, meta: `${Math.min(t.solved, t.target)} / ${t.target}`, go: () => startPractice(t.part, t.count, "", { course: true }) };
+}
+
 export function courseSteps() {
   const plan = db.settings.plan, d = dayStats(), set = db.daily.sets[today()];
   const due = dueWords().length;
-  const rc = d.rc_total || 0, lc = d.lc_total || 0, spk = d.speaking || 0;
+  const spk = d.speaking || 0;
   const daily = { id: "daily", icon: "layers", title: `오늘의 단어 ${db.daily.count}개`, desc: "카드로 외우고 퀴즈로 확인",
     done: !!set?.done, meta: set ? (set.done ? "" : set.stage === "quiz" ? "퀴즈 중" : `${set.i + 1} / ${set.words.length}`) : "", go: () => go("words", "daily") };
   const review = { id: "review", icon: "repeat", title: "단어 복습", desc: db.words.length ? "잊어버릴 때쯤 다시 보기" : "외운 단어가 생기면 열려요",
     done: db.words.length > 0 && due === 0, meta: db.words.length && due ? `${due}개 남음` : "", go: () => go("words", "review") };
-  const part5 = { id: "rc", icon: "clipboard", title: `토익 RC ${plan.rc}문제`, desc: "Part 5 단문 빈칸",
-    done: rc >= plan.rc, meta: `${Math.min(rc, plan.rc)} / ${plan.rc}`, go: () => startPractice("5", plan.rc - Math.min(rc, plan.rc) || plan.rc) };
-  const listening = { id: "lc", icon: "headphones", title: `토익 LC ${plan.lc}문제`, desc: "Part 2 질문-응답 듣기",
-    done: lc >= plan.lc, meta: `${Math.min(lc, plan.lc)} / ${plan.lc}`, go: () => startPractice("lc2", plan.lc - Math.min(lc, plan.lc) || plan.lc) };
+  const reading = toeicStep("rc", "clipboard"), listening = toeicStep("lc", "headphones");
   if (!aiOn) {
     const l = nextLesson();
-    return [daily, review, part5, listening,
+    return [daily, review, reading, listening,
       { id: "grammar", icon: "type", title: "문법 레슨 1개", desc: `레슨 ${l.no} · ${l.title}`, done: (d.grammar || 0) >= 1, meta: "", go: () => go("grammar", l.id) }];
   }
   return [
-    daily, review, part5, listening,
+    daily, review, reading, listening,
     { id: "output", icon: "message", title: `회화 ${plan.speaking}문장`, desc: "또는 지문 해석·영작 1개 — 오늘의 단어 써 보기",
       done: spk >= plan.speaking || (d.reading || 0) >= 1 || (d.writing || 0) >= 1, meta: `${Math.min(spk, plan.speaking)} / ${plan.speaking}`, go: () => go("speaking") },
   ];

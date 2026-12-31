@@ -87,7 +87,7 @@ function renderReader(doc) {
       <div class="row between wrap">
         <button class="ghost sm" id="libBack">${icon("left")}목록</button>
         <div class="row wrap">
-          ${canSpeak() ? `<button class="sm" id="libPlay">${icon("volume")}처음부터 듣기</button>` : ""}
+          ${canSpeak() ? `<button class="sm" id="libPlay"></button>` : ""}
           <button class="sm primary" id="libPick">${icon("sparkles")}외울 단어 뽑기</button>
         </div>
       </div>
@@ -107,6 +107,7 @@ function renderReader(doc) {
       </div>`).join("")}
       <div class="row center"><button class="primary" id="libDone">${icon("check")}다 읽었어요</button></div>
     </div>`;
+  const playLabel = () => `${icon("volume")}${doc.pos > 0 && doc.pos < sents.length ? "이어서" : "처음부터"} 듣기`;
   $$(".lib-w", box).forEach((w) => { if (matchMine(w.textContent, mineSet)) w.classList.add("mine"); });
 
   const mark = (i) => {
@@ -124,7 +125,9 @@ function renderReader(doc) {
   });
   $$("[data-say]", box).forEach((b) => (b.onclick = () => { speak(sents[+b.dataset.say]); mark(+b.dataset.say); }));
   $$("[data-an]", box).forEach((b) => (b.onclick = () => analyzeSentence(b, sents[+b.dataset.an], () => mark(+b.dataset.an))));
-  $("#libPlay", box)?.addEventListener("click", async (e) => {
+  const playBtn = $("#libPlay", box);
+  if (playBtn) playBtn.innerHTML = playLabel();
+  playBtn?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     if (btn.dataset.on) { stopSpeaking(); return; }
     btn.dataset.on = "1";
@@ -138,12 +141,12 @@ function renderReader(doc) {
       },
     });
     delete btn.dataset.on;
-    btn.innerHTML = `${icon("volume")}이어서 듣기`;
+    btn.innerHTML = playLabel();
     $$(".lib-sent.now", box).forEach((el) => el.classList.remove("now"));
   });
   $("#libPick", box).onclick = () => pickWords(doc);
   $("#libDone", box).onclick = () => {
-    const first = (doc.pos || 0) < sents.length;
+    const first = !doc.done; // 끝까지 듣기만 한 글도 처음 마칠 때 기록한다
     doc.pos = sents.length;
     doc.done = Date.now();
     save();

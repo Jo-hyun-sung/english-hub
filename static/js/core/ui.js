@@ -78,6 +78,9 @@ export function showTab(root, tab) {
   $$("[data-panel]", root).forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== tab));
 }
 
+/** 주소에 적힌 탭. 없는 이름이면(예전 주소 · 오타) fallback */
+export const pickTab = (root, wanted, fallback) => ($$("[data-panel]", root).some((p) => p.dataset.panel === wanted) ? wanted : fallback);
+
 /** 세그먼트 컨트롤 (값 하나 고르기) */
 export function segmented(el, items, value, onChange) {
   el.classList.add("seg");
@@ -159,7 +162,7 @@ export function formDialog({ title, fields, ok = "저장", onSubmit }) {
       else dlg.close("ok");
     };
     dlg.showModal();
-    $("input", dlg).focus();
+    ($$("input[required]", dlg).find((x) => !x.value) || $("input", dlg)).focus();
   });
 }
 

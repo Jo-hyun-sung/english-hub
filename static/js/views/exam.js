@@ -10,7 +10,7 @@ import { stopSpeaking } from "../core/speech.js";
 import { lineChart } from "../core/charts.js";
 import { buildLcBlock } from "./listening.js";
 import { rcBlock, prediction, PART_LABEL } from "./questions.js";
-import { weeklyChange, estSection } from "../core/predict.js";
+import { weeklyChange, estSection, lastTest } from "../core/predict.js";
 import { today } from "../core/store.js";
 
 export const TEST_TYPES = {
@@ -52,11 +52,12 @@ const LEVEL_NAME = { ...LEVELS, mixed: "혼합" };
 const partId = (p) => p.part || (p.path === "/api/lc/part2" ? "lc2" : p.path === "/api/lc/talk" ? `lc${p.body.part}` : p.body.part);
 
 const testLevel = (T) => T.level || db.settings.level;
-export const latestScore = () => (db.tests.length ? db.tests[db.tests.length - 1].total : null);
+export const latestScore = () => lastTest(db.tests)?.total ?? null;
 export const isTesting = () => !!test?.running;
 
 let test = null;
 let panel = null;
+let shown = false; // 결과나 다시 보기 화면이 떠 있는지. 다른 화면에 다녀와도 해설을 계속 볼 수 있게 그대로 둔다
 
 // ---------------------------------------------------------------------------
 // 진행 중인 시험 보관: 새로고침하거나 창을 닫아도 문제 · 답 · 남은 시간 · 들은 횟수가 남는다
@@ -70,12 +71,51 @@ function loadSession() {
   } catch { return null; }
 }
 export const clearSession = () => { try { localStorage.removeItem(SESSION); } catch {} };
+const picksOf = (blocks) => blocks.map((b) => $$(".q", b.el).map((q) => +(q.querySelector(".choice input:checked")?.value ?? -1)));
+function setPicks(blocks, all) {
+  all?.forEach((picks, i) => picks.forEach((v, j) => {
+    const input = v >= 0 && $$(".choice input", $$(".q", blocks[i]?.el)[j])[v];
+    if (input) input.checked = true;
+  }));
+}
 function keepSession() {
   if (!test?.running) return;
   const { id, type, level, end, results, plays } = test;
-  const picks = test.blocks.map((b) => $$(".q", b.el).map((q) => +(q.querySelector(".choice input:checked")?.value ?? -1)));
+  const picks = picksOf(test.blocks);
   try { localStorage.setItem(SESSION, JSON.stringify({ id, type, level, end, results, plays, picks })); test.kept = true; }
   catch (e) { test.kept = false; console.warn("시험 보관 실패", e); }
+}
+
+// ---------------------------------------------------------------------------
+// 다시 보기: 최근 시험 3개의 문제와 내 답을 이 브라우저에만 남긴다 (백업 · 동기화에는 넣지 않는다)
+// ---------------------------------------------------------------------------
+const REVIEWS = "englishHub.reviews", REVIEW_MAX = 3;
+
+function loadReviews() {
+  try {
+    const list = JSON.parse(localStorage.getItem(REVIEWS) || "[]");
+    return Array.isArray(list) ? list.filter((r) => TEST_TYPES[r?.type]?.parts.length === r.results?.length) : [];
+  } catch { return []; }
+}
+export const clearReviews = () => { try { localStorage.removeItem(REVIEWS); } catch {} };
+function keepReview(review) {
+  const list = [review, ...loadReviews()].slice(0, REVIEW_MAX);
+  for (; list.length; list.pop()) { // 저장 공간이 모자라면 오래된 것부터 뺀다
+    try { return localStorage.setItem(REVIEWS, JSON.stringify(list)); } catch (e) { console.warn("다시 보기 보관 실패", e); }
+  }
+}
+
+function openReview(review) {
+  const rec = db.tests.find((t) => t.date === review.date);
+  if (!rec) return;
+  const T = TEST_TYPES[review.type];
+  shown = true;
+  panel.innerHTML = `<div class="exam-body"><div class="result-slot"></div>${sheetHtml("다시 들어 볼 수 있어요")}</div>`;
+  const blocks = buildBlocks(T, review.results, { level: review.level });
+  setPicks(blocks, review.picks);
+  for (const b of blocks) b.grade({ record: false });
+  $(".result-slot", panel).replaceWith(resultCard(rec));
+  window.scrollTo(0, 0);
 }
 
 function resumeCard(s) {
@@ -99,7 +139,7 @@ function resumeCard(s) {
 
 export function renderExam(root) {
   panel = root;
-  if (test) return; // 준비 중이거나 시험 중이면 그대로 둔다
+  if (test || shown) return; // 준비 중이거나 시험 중이거나 결과를 보는 중이면 그대로 둔다
   const kept = loadSession();
   if (kept) return resumeCard(kept);
   root.innerHTML = `
@@ -126,10 +166,12 @@ function renderHistory(box) {
     box.innerHTML = `<p class="hint">아직 본 시험이 없어요. 레벨 테스트부터 시작해 보세요.</p>`;
     return;
   }
-  const recent = db.tests.slice(-8);
-  box.innerHTML = scoreChart(recent) + `<table class="table"><thead><tr><th>날짜</th><th>종류</th><th>LC</th><th>RC</th><th>예상 총점</th></tr></thead><tbody>${
-    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${esc(TEST_TYPES[t.type]?.name || t.type)}${t.level ? ` <span class="hint small">${esc(LEVEL_NAME[t.level] || t.level)}</span>` : ""}</td><td>${esc(t.lc)}</td><td>${esc(t.rc)}</td><td><b>${esc(t.total)}</b></td></tr>`).join("")
-  }</tbody></table>`;
+  const recent = db.tests.filter((t) => !t.partial).slice(-8), reviews = loadReviews();
+  box.innerHTML = (recent.length ? scoreChart(recent) : "") + `<table class="table"><thead><tr><th>날짜</th><th>종류</th><th>LC</th><th>RC</th><th>예상 총점</th><th></th></tr></thead><tbody>${
+    [...db.tests].reverse().slice(0, 8).map((t) => `<tr><td>${new Date(t.date).toLocaleDateString("ko-KR")}</td><td>${esc(TEST_TYPES[t.type]?.name || t.type)}${t.level ? ` <span class="hint small">${esc(LEVEL_NAME[t.level] || t.level)}</span>` : ""}${t.partial ? ` <span class="hint small">일부만 풂</span>` : ""}</td><td>${esc(t.lc)}</td><td>${esc(t.rc)}</td><td><b>${esc(t.total)}</b></td><td>${
+      reviews.some((r) => r.date === t.date) ? `<button class="sm" data-review="${esc(t.date)}">다시 보기</button>` : ""}</td></tr>`).join("")
+  }</tbody></table><p class="hint small">최근에 본 시험 ${REVIEW_MAX}개는 문제와 해설을 이 브라우저에서 다시 볼 수 있어요.</p>`;
+  $$("[data-review]", box).forEach((b) => (b.onclick = () => openReview(reviews.find((r) => r.date === +b.dataset.review))));
 }
 
 export const scoreChart = (tests) => lineChart(
@@ -152,6 +194,7 @@ function bankResults(T, level) {
 
 export async function startTest(type) {
   const T = TEST_TYPES[type];
+  shown = false;
   if (test?.running || loadSession()) { // 풀던 시험을 말없이 버리지 않는다
     toast("풀던 시험이 있어요. 먼저 끝내거나 그만둬 주세요.");
     return renderExam(panel);
@@ -196,35 +239,85 @@ export async function startTest(type) {
   run(results);
 }
 
+const sheetHtml = (lcHint) => `
+    <div class="card"><div class="card-head"><h3>${icon("headphones")}LC · 듣기</h3><span class="hint">${lcHint}</span></div><div id="tLC"></div></div>
+    <div class="card"><div class="card-head"><h3>${icon("book")}RC · 읽기</h3></div><div id="tRC"></div></div>`;
+
+/** 문제를 그려 #tLC · #tRC에 넣는다. lcOpts(i): i번째 블록의 재생 설정 */
+function buildBlocks(T, results, { level, lcOpts = () => ({}) }) {
+  const blocks = [];
+  let no = 1;
+  T.parts.forEach((p, k) => {
+    const r = results[k], part = partId(p), target = $(p.sec === "lc" ? "#tLC" : "#tRC", panel);
+    if (p.label !== T.parts[k - 1]?.label) target.insertAdjacentHTML("beforeend", `<h4 class="exam-part">${esc(p.label.slice(3))}</h4>`);
+    const add = (b) => { b.label = p.label; b.sec = p.sec; blocks.push(b); target.appendChild(b.el); no += b.count; };
+    const lc = (kind, x) => add(buildLcBlock(kind, x, { startNo: no, part, level, ...lcOpts(blocks.length) }));
+    if (r.items) r.items.forEach((it) => lc(part === "lc1" ? "part1" : "part2", it));
+    else if (r.sets) r.sets.forEach((t) => lc("talk", t));
+    else add(rcBlock(r, no, { part, level }));
+  });
+  return blocks;
+}
+
+// ---------------------------------------------------------------------------
+// 🎧 이어서 재생: 실제 시험처럼 아직 안 들은 듣기를 차례로 들려주고, 문제마다 답할 시간을 둔다
+// ---------------------------------------------------------------------------
+const PAUSE_SHORT = 5, PAUSE_TALK = 8; // 초. Part 1·2는 문제마다 5초, Part 3·4는 한 문제에 8초
+let auto = null;
+
+function autoLabel(html, on = false) {
+  const btn = $("#lcAuto", panel);
+  if (!btn) return;
+  btn.innerHTML = html;
+  btn.classList.toggle("on", on);
+}
+const autoIdle = () => autoLabel(`${icon("play")}<span>듣기<span class="pc"> 이어서 재생</span></span>`);
+
+export function stopAuto() {
+  if (!auto) return;
+  auto = null;
+  stopSpeaking();
+  autoIdle();
+}
+
+async function toggleAuto() {
+  if (auto) return stopAuto();
+  const list = test.blocks.filter((b) => b.sec === "lc" && !b.play.used());
+  if (!list.length) return toast("듣기를 모두 들었어요");
+  const me = (auto = {});
+  for (const b of list) {
+    if (b.play.used()) continue; // 기다리는 동안 직접 눌러 들은 문제
+    b.el.scrollIntoView({ behavior: "smooth", block: "start" });
+    autoLabel(`${icon("stop")}<span><span class="pc">듣기 </span>멈춤</span>`, true);
+    const heard = await b.play.start();
+    if (auto !== me) return;
+    if (!heard) return stopAuto(); // 재생 버튼으로 직접 멈췄다
+    if (b === list.at(-1)) break;
+    for (let s = b.count > 1 ? b.count * PAUSE_TALK : PAUSE_SHORT; s > 0; s--) {
+      autoLabel(`${icon("stop")}<span><span class="pc">다음 듣기까지 </span>${s}초</span>`, true);
+      await new Promise((r) => setTimeout(r, 1000));
+      if (auto !== me) return;
+    }
+  }
+  stopAuto();
+}
+
 /** 시험 화면을 만든다. kept가 있으면 보관해 둔 답과 시간으로 이어서 푼다 */
 function run(results, kept = null) {
   const { T, level } = test;
   test.results = results;
-  panel.innerHTML = `
+  panel.innerHTML = `<div class="exam-body">
     <div class="test-bar"><b>${icon(T.icon)}${T.name}</b><span class="grow"></span>
+      ${T.maxPlays ? `<button class="sm" id="lcAuto" title="아직 안 들은 듣기를 차례로 들려줘요"></button>` : ""}
       <button class="hint" id="tAnswered" title="안 푼 문제로 이동"></button><span class="timer" id="tTimer"></span><button class="primary sm" id="tSubmit">제출</button></div>
-    <div class="card"><div class="card-head"><h3>${icon("headphones")}LC · 듣기</h3><span class="hint">${T.maxPlays ? `문제마다 ${T.maxPlays}번까지 들을 수 있어요` : "재생 버튼을 눌러 듣고 답을 고르세요"}</span></div><div id="tLC"></div></div>
-    <div class="card"><div class="card-head"><h3>${icon("book")}RC · 읽기</h3></div><div id="tRC"></div></div>
-    <div class="row center"><button class="primary lg" id="tSubmit2">제출하기</button></div>`;
-  let no = 1;
-  T.parts.forEach((p, k) => {
-    const r = results[k];
-    const part = partId(p);
-    if (p.label !== T.parts[k - 1]?.label) $(p.sec === "lc" ? "#tLC" : "#tRC", panel).insertAdjacentHTML("beforeend", `<h4 class="exam-part">${esc(p.label.slice(3))}</h4>`);
-    const add = (b, target) => { b.label = p.label; b.sec = p.sec; test.blocks.push(b); $(target, panel).appendChild(b.el); no += b.count; };
-    const lcOpts = () => {
-      const i = test.blocks.length;
-      return { startNo: no, maxPlays: T.maxPlays, plays: test.plays[i] || 0, onPlay: (n) => { test.plays[i] = n; keepSession(); }, part, level };
-    };
-    if (r.items) r.items.forEach((it) => add(buildLcBlock(part === "lc1" ? "part1" : "part2", it, lcOpts()), "#tLC"));
-    else if (r.sets) r.sets.forEach((t) => add(buildLcBlock("talk", t, lcOpts()), "#tLC"));
-    else add(rcBlock(r, no, { part, level }), "#tRC");
-  });
-  kept?.picks?.forEach((picks, i) => picks.forEach((v, j) => {
-    const input = v >= 0 && $$(".choice input", $$(".q", test.blocks[i]?.el)[j])[v];
-    if (input) input.checked = true;
-  }));
-  const total = no - 1;
+    ${sheetHtml(T.maxPlays ? `문제마다 ${T.maxPlays}번까지 들을 수 있어요. ‘이어서 재생’을 누르면 실제 시험처럼 차례로 나와요.` : "재생 버튼을 눌러 듣고 답을 고르세요")}
+    <div class="row center"><button class="primary lg" id="tSubmit2">제출하기</button></div></div>`;
+  test.blocks = buildBlocks(T, results, { level, lcOpts: (i) => ({
+    maxPlays: T.maxPlays, plays: test.plays[i] || 0, rate: 1, // 시험은 설정한 속도와 상관없이 실제 속도로 듣는다
+    onPlay: (n) => { test.plays[i] = n; keepSession(); },
+  }) });
+  setPicks(test.blocks, kept?.picks);
+  const total = test.blocks.reduce((a, b) => a + b.count, 0);
   test.running = true;
   test.end = kept?.end ?? Date.now() + T.min * 60_000;
   keepSession();
@@ -236,7 +329,7 @@ function run(results, kept = null) {
     const timer = $("#tTimer", panel);
     timer.innerHTML = `${icon("clock")}${m}:${String(s).padStart(2, "0")}`;
     timer.classList.toggle("warn", left < 120_000);
-    $("#tAnswered", panel).textContent = `${$$("input:checked", panel).length} / ${total} 답함`;
+    $("#tAnswered", panel).innerHTML = `${$$("input:checked", panel).length} / ${total}<span class="pc"> 답함</span>`;
     if (!left) { toast("시간이 끝나 자동으로 제출했어요"); finish(); }
   };
   test.timer = setInterval(tick, 500);
@@ -253,6 +346,7 @@ function run(results, kept = null) {
   };
   $("#tSubmit", panel).onclick = submit;
   $("#tSubmit2", panel).onclick = submit;
+  if (T.maxPlays) { autoIdle(); $("#lcAuto", panel).onclick = toggleAuto; }
   tick();
 }
 
@@ -263,6 +357,7 @@ function gradeExam() {
   if (!test?.running) return;
   clearInterval(test.timer);
   test.running = false;
+  stopAuto();
   stopSpeaking();
   if (test.kept && loadSession()?.id !== test.id) { // 같은 시험을 두 번 기록하지 않는다
     test = null;
@@ -270,30 +365,47 @@ function gradeExam() {
     return renderExam(panel);
   }
   clearSession();
-  const { T, type, level } = test;
+  const { T, type, level, results, blocks } = test;
+  const date = Date.now(), picks = picksOf(blocks);
   const parts = {};
   const sec = { lc: { ok: 0, n: 0 }, rc: { ok: 0, n: 0 } };
-  for (const b of test.blocks) {
+  let answered = 0, count = 0;
+  for (const b of blocks) {
     const p = (parts[b.label] ||= { ok: 0, n: 0 });
-    for (const r of b.grade()) { p.n++; sec[b.sec].n++; if (r.ok) { p.ok++; sec[b.sec].ok++; } }
+    for (const r of b.grade({ exam: date })) { count++; if (r.pick >= 0) answered++; p.n++; sec[b.sec].n++; if (r.ok) { p.ok++; sec[b.sec].ok++; } }
   }
   const lc = estSection(sec.lc.ok / Math.max(1, sec.lc.n), level);
   const rc = estSection(sec.rc.ok / Math.max(1, sec.rc.n), level);
   const prev = latestScore();
-  const rec = { date: Date.now(), type, level, lc, rc, total: lc + rc, parts };
+  const partial = answered < count / 2; // 조금만 풀고 낸 시험은 기록만 남기고 예상 점수에는 넣지 않는다
+  const rec = { date, type, level, lc, rc, total: lc + rc, parts, ...(partial && { partial }) };
   db.tests.push(rec);
   save();
+  keepReview({ date, type, level, results, picks });
   logActivity("test");
-  gainXP({ mock: 80, full: 300 }[type] || 50, T.name);
+  gainXP(Math.round(({ mock: 80, full: 300 }[type] || 50) * (partial ? answered / count : 1)), T.name);
   test = null;
+  shown = true;
 
+  const summary = resultCard(rec, prev);
+  $(".test-bar", panel).replaceWith(summary);
+  $("#tSubmit2", panel).remove();
+  if (!partial && (type === "level" || !db.goal)) renderGoalForm($("#goalAfter", summary), rec.total);
+  window.scrollTo(0, 0);
+  if (!partial) celebrate("🏁", `예상 ${rec.total}점`, `LC ${lc} · RC ${rc}`);
+}
+
+/** 결과 카드. prev: 지난 시험 점수 (다시 보기에서는 없음) */
+function resultCard(rec, prev = null) {
+  const { level, lc, rc, parts, partial } = rec, T = TEST_TYPES[rec.type];
   const weak = Object.entries(parts).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n)[0];
   const summary = document.createElement("div");
   summary.className = "card result-card";
   summary.innerHTML = `
     <div class="hint">${T.name} 결과 · 예상 점수</div>
     <div class="big-num">${rec.total}<small>점</small></div>
-    <div class="result-sub">LC <b>${lc}</b> · RC <b>${rc}</b>${prev != null ? ` · 지난번보다 <b class="${rec.total >= prev ? "up" : "down"}">${rec.total >= prev ? "+" : ""}${rec.total - prev}</b>` : ""}</div>
+    <div class="result-sub">LC <b>${lc}</b> · RC <b>${rc}</b>${prev != null && !partial ? ` · 지난번보다 <b class="${rec.total >= prev ? "up" : "down"}">${rec.total >= prev ? "+" : ""}${rec.total - prev}</b>` : ""}</div>
+    ${partial ? `<p class="hint">절반도 풀지 않은 시험이라 예상 점수에는 넣지 않아요.</p>` : ""}
     <p class="hint small">${level === "mixed" ? "난이도를 섞은 문제의" : `${LEVELS[level]} 난이도`} 정답률로 계산한 대략적인 점수예요.${level === "advanced" ? "" : " 실제 시험보다 쉬운 만큼 조금 낮춰 계산했어요."} 실제 토익 점수와 다를 수 있어요.</p>
     <div class="part-bars">${Object.entries(parts).map(([name, p]) => {
       const v = pct(p.ok, p.n);
@@ -301,14 +413,20 @@ function gradeExam() {
     }).join("")}</div>
     <div class="alert">${icon("info")}<div>가장 약한 파트는 <b>${esc(weak[0])}</b>예요. 아래 해설을 확인하고, 연습 탭에서 이 파트를 집중해서 풀어 보세요.</div></div>
     <div id="goalAfter"></div>
-    <div class="row center"><button id="rMenu">모의고사 메뉴</button><button class="primary" id="rHome">홈으로</button></div>`;
-  $(".test-bar", panel).replaceWith(summary);
-  $("#tSubmit2", panel).remove();
-  $("#rMenu", summary).onclick = () => renderExam(panel);
+    <div class="row center wrap"><button id="onlyWrong" aria-pressed="false">틀린 문제만 보기</button><button id="rMenu">모의고사 메뉴</button><button class="primary" id="rHome">홈으로</button></div>`;
+  $("#rMenu", summary).onclick = () => { stopSpeaking(); shown = false; renderExam(panel); };
+  $("#onlyWrong", summary).onclick = (e) => {
+    const on = $(".exam-body", panel).classList.toggle("only-wrong");
+    e.currentTarget.setAttribute("aria-pressed", on);
+    e.currentTarget.textContent = on ? "모든 문제 보기" : "틀린 문제만 보기";
+    $$(".exam-part", panel).forEach((h) => { // 틀린 문제가 하나도 없는 파트는 제목도 숨긴다
+      let bad = false;
+      for (let x = h.nextElementSibling; x && !x.matches(".exam-part"); x = x.nextElementSibling) bad ||= !!$(".q.is-bad", x);
+      h.classList.toggle("hidden", on && !bad);
+    });
+  };
   $("#rHome", summary).onclick = () => (location.hash = "#/home");
-  if (type === "level" || !db.goal) renderGoalForm($("#goalAfter", summary), rec.total);
-  window.scrollTo(0, 0);
-  celebrate("🏁", `예상 ${rec.total}점`, `LC ${lc} · RC ${rc}`);
+  return summary;
 }
 
 // ---------------------------------------------------------------------------
@@ -365,7 +483,7 @@ export function predictionHtml({ compact = false } = {}) {
       <b class="pred-total">${p.total}</b><span class="pred-range">${p.lo}~${p.hi}</span>
       ${ch ? `<span class="pred-ch ${ch > 0 ? "up" : "down"}">${ch > 0 ? "▲" : "▼"} ${Math.abs(ch)} <small>이번 주</small></span>` : ""}</div>
     <div class="pred-secs"><span>LC <b>${p.lc.score}</b></span><span>RC <b>${p.rc.score}</b></span></div>
-    ${compact ? "" : `<p class="hint small">최근에 푼 ${n}문제${db.tests.length ? "와 마지막 시험 결과" : ""}로 계산한 대략적인 값이에요. 많이 풀수록 범위가 좁아져요. 쉬운 난이도로 푼 문제는 조금 낮게 반영해요.</p>`}
+    ${compact ? "" : `<p class="hint small">${n ? `최근에 푼 ${n}문제${lastTest(db.tests) ? "와 마지막 시험 결과" : ""}` : "마지막 시험 결과"}로 계산한 대략적인 값이에요. 많이 풀수록 범위가 좁아져요. 쉬운 난이도로 푼 문제는 조금 낮게 반영해요.</p>`}
   </div>`;
 }
 

@@ -43,6 +43,7 @@ const delta = (now, before, unit = "") => {
 };
 
 function render() {
+  const scored = db.tests.filter((t) => !t.partial); // 조금만 풀고 낸 시험은 추이에서 뺀다
   const now = aggregate(0, 6), prev = aggregate(7, 13);
   const minNow = Math.round(now.sec / 60), minPrev = Math.round(prev.sec / 60);
   const accNow = pct(now.rcOk + now.lcOk, now.rc + now.lc), accPrev = pct(prev.rcOk + prev.lcOk, prev.rc + prev.lc);
@@ -99,7 +100,7 @@ function render() {
         ${[["RC 읽기", now.rcOk, now.rc, prev.rcOk, prev.rc], ["LC 듣기", now.lcOk, now.lc, prev.lcOk, prev.lc]].map(([n, ok, t, pok, pt]) => `
           <div class="sec-row"><div class="row between"><b>${n}</b><span class="hint">${esc(t)}문제 · ${t ? `${pct(ok, t)}%` : "기록 없음"}</span></div>
           <div class="meter"><i style="width:${pct(ok, t) || 0}%"></i></div><div class="kpi-sub">${delta(pct(ok, t), pct(pok, pt), "%p")}</div></div>`).join("")}
-        ${db.tests.length >= 2 ? `<div class="card-head mt"><h3>모의고사 예상 점수</h3></div>${scoreChart(db.tests.slice(-8))}` : ""}
+        ${scored.length >= 2 ? `<div class="card-head mt"><h3>모의고사 예상 점수</h3></div>${scoreChart(scored.slice(-8))}` : ""}
       </div>
     </div>
     <div class="card"><div class="card-head"><h3>배지</h3><span class="hint">${got} / ${BADGES.length} · Lv.${L.lv} ${esc(L.title)} · 총 ${esc(db.xp)} XP</span></div>

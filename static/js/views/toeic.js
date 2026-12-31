@@ -4,13 +4,13 @@ import { $, $$, esc, icon } from "../core/dom.js";
 import { api, aiStatus } from "../core/api.js";
 import { pickBank, BANK_SIZE } from "../core/bank.js";
 import { register, go } from "../core/router.js";
-import { pageHead, tabsHtml, showTab, segmented, showError, loadingCard, empty, confirmDialog } from "../core/ui.js";
+import { pageHead, tabsHtml, showTab, pickTab, segmented, showError, loadingCard, empty, confirmDialog } from "../core/ui.js";
 import { stopSpeaking } from "../core/speech.js";
 import { renderQuestionSet, recordToeic, verifiedBadge, bankBadge, PART_LABEL } from "./questions.js";
-import { generateLC, renderDictationIntro } from "./listening.js";
-import { renderExam, startTest, isTesting } from "./exam.js";
-import { WRONG_GOAL, partOf, isReady, gradeWrong, filterWrong, countBy } from "../core/wrongnote.js";
-import { startBoss, stopBoss, bossIntro } from "./boss.js";
+import { generateLC, renderDictationIntro, wrongListening } from "./listening.js";
+import { renderExam, startTest, isTesting, stopAuto } from "./exam.js";
+import { WRONG_GOAL, partOf, isReady, gradeWrong, filterWrong, countBy, uniqueWrong } from "../core/wrongnote.js";
+import { startBoss, stopBoss, pauseBoss, resumeBoss, bossIntro } from "./boss.js";
 
 const PARTS = [
   ["lc1", "LC", "Part 1", "사진 묘사"], ["lc2", "LC", "Part 2", "질문-응답"], ["lc3", "LC", "Part 3", "짧은 대화"], ["lc4", "LC", "Part 4", "짧은 담화"],
@@ -22,7 +22,7 @@ const BANK_ONLY = new Set(["7m"]); // AI로 만들지 않고 문제 은행에서
 const UNIT = { lc3: "세트", lc4: "세트" };
 
 const SOURCES = [["bank", "문제 은행 <small>바로</small>"], ["ai", "AI가 새로 만들기"]];
-const state = { part: "5", count: 5, focus: "", source: "" }; // source가 비어 있으면 AI가 연결됐을 때만 AI로
+const state = { part: "5", count: 5, focus: "", source: "", course: false }; // source가 비어 있으면 AI가 연결됐을 때만 AI로. course: 홈의 오늘의 코스에서 열었는지
 let sec, tab = "practice";
 
 register("toeic", {
@@ -53,15 +53,22 @@ register("toeic", {
     $$(".part", el).forEach((b) => (b.onclick = () => setPart(b.dataset.part)));
     segmented($("#pLevel", el), Object.entries(LEVELS), db.settings.level, (v) => { db.settings.level = v; save(); });
     $("#pFocus", el).oninput = (e) => (state.focus = e.target.value.trim());
-    $("#pGen", el).onclick = generate;
+    $("#pGen", el).onclick = () => { state.course = false; generate(); };
     setPart(state.part);
     practiceHome();
     renderDictationIntro($("#dictBox", el));
+    if (Array.isArray(db.wrong)) { // 예전에 같은 문제가 여러 번 쌓인 기록을 정리한다
+      const list = uniqueWrong(db.wrong);
+      if (list.length < db.wrong.length) { db.wrong = list; save(); }
+    }
     updateWrongCount();
   },
   enter(t) {
-    tab = t || (isTesting() ? "exam" : tab);
+    const next = pickTab(sec, t, isTesting() ? "exam" : tab);
+    if (next !== tab) { stopAuto(); stopSpeaking(); }
+    tab = next;
     showTab(sec, tab);
+    if (tab === "practice") resumeBoss(); else pauseBoss();
     if (tab === "exam") renderExam($("#examPanel", sec));
     if (tab === "wrong") renderWrong();
     if (tab === "practice") {
@@ -69,7 +76,7 @@ register("toeic", {
       renderSource();
     }
   },
-  leave() { stopSpeaking(); },
+  leave() { stopAuto(); stopSpeaking(); pauseBoss(); },
 });
 
 function setPart(part) {
@@ -134,15 +141,16 @@ async function generate() {
   try {
     // 푸는 동안 다른 파트나 난이도를 눌러도, 만든 조건 그대로 기록한다
     const { part, count } = state, focus = BANK_ONLY.has(part) ? "" : state.focus, level = db.settings.level;
-    const bank = BANK_ONLY.has(part) || (await sourceNow()) === "bank";
+    const { course } = state, tag = course ? "오늘의 코스" : "";
+    const bank = BANK_ONLY.has(part) || (course && part === "lc1") || (await sourceNow()) === "bank"; // AI로 만드는 Part 1은 사진부터 골라야 해서 코스에서는 쓰지 않는다
     if (part.startsWith("lc")) {
-      await generateLC(area, part, count, { again: generate, home: backToParts, bank });
+      await generateLC(area, part, count, { again: generate, home: backToParts, bank, wide: course, tag });
       return;
     }
     if (!bank) area.innerHTML = loadingCard("실전형 문제를 만들고 정답을 검증하는 중…", "보통 5~15초 걸려요");
-    const set = bank ? pickBank(part, { count, level, focus, seen: db.bankSeen }) : await api("/api/toeic", { part, count, focus, level });
+    const set = bank ? pickBank(part, { count, level, focus, seen: db.bankSeen, wide: course }) : await api("/api/toeic", { part, count, focus, level });
     renderQuestionSet(area, set, {
-      head: `${bank ? bankBadge() : verifiedBadge(set.verified)}<span class="tag">${PART_LABEL[part]}</span><span class="tag">${LEVELS[level]}</span>${focus ? `<span class="tag">${esc(focus)}</span>` : ""}`,
+      head: `${bank ? bankBadge() : verifiedBadge(set.verified)}<span class="tag">${PART_LABEL[part]}</span><span class="tag">${LEVELS[level]}</span>${tag ? `<span class="tag">${tag}</span>` : ""}${focus ? `<span class="tag">${esc(focus)}</span>` : ""}`,
       onAnswer: (q, ok, s) => recordToeic(q, ok, s.passage, "rc", { part, level: q.level || level }),
       actions: [[`${icon("left")}파트 선택`, backToParts], ["오답 노트", () => go("toeic", "wrong")], [`${icon("repeat")}새 문제`, generate, true]],
     });
@@ -153,15 +161,17 @@ async function generate() {
   }
 }
 
-/** 다른 화면(홈 코스·리포트)에서 조건을 정해 바로 문제를 만든다 */
-export function startPractice(part, count, focus = "") {
+/** 다른 화면(홈 코스·플랜)에서 조건을 정해 바로 문제를 만든다. course면 문항 수를 그대로 쓰고, 안 푼 문제를 난이도보다 먼저 고른다 */
+export function startPractice(part, count, focus = "", { course = false } = {}) {
   go("toeic", "practice");
   setPart(part);
   const opts = COUNTS[part];
   if (opts.length) {
     state.count = opts.reduce((best, n) => (Math.abs(n - count) < Math.abs(best - count) ? n : best), opts[0]);
     setPart(part);
+    if (course) state.count = count;
   }
+  state.course = course;
   state.focus = focus;
   $("#pFocus", sec).value = focus;
   generate();
@@ -224,7 +234,7 @@ function renderWrong() {
   }
   renderQuestionSet($("#wrongSet", box), {
     passage: "",
-    questions: items.map((w) => ({ ...w, question: (w.passage ? `[${w.section === "lc" ? "대본" : "지문"}]\n${w.passage}\n\n` : "") + w.question })),
+    questions: items.map((w) => (w.section === "lc" ? wrongListening(w) : { ...w, question: (w.passage ? `[지문]\n${w.passage}\n\n` : "") + w.question })),
   }, {
     retry: true,
     onAnswer: (q, ok) => {
