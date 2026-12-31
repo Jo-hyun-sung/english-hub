@@ -114,7 +114,7 @@ function openReview(review) {
   const blocks = buildBlocks(T, review.results, { level: review.level });
   setPicks(blocks, review.picks);
   for (const b of blocks) b.grade({ record: false });
-  $(".result-slot", panel).replaceWith(resultCard(rec));
+  $(".result-slot", panel).replaceWith(resultCard({ ...rec, type: review.type }));
   window.scrollTo(0, 0);
 }
 
@@ -397,21 +397,22 @@ function gradeExam() {
 
 /** 결과 카드. prev: 지난 시험 점수 (다시 보기에서는 없음) */
 function resultCard(rec, prev = null) {
-  const { level, lc, rc, parts, partial } = rec, T = TEST_TYPES[rec.type];
+  const { level, lc, rc, partial } = rec, T = TEST_TYPES[rec.type];
+  const parts = Object.fromEntries(Object.entries(rec.parts || {}).map(([name, p]) => [name, { ok: +p?.ok || 0, n: +p?.n || 0 }])); // 저장된 기록은 백업으로 바뀔 수 있다
   const weak = Object.entries(parts).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n)[0];
   const summary = document.createElement("div");
   summary.className = "card result-card";
   summary.innerHTML = `
     <div class="hint">${T.name} 결과 · 예상 점수</div>
-    <div class="big-num">${rec.total}<small>점</small></div>
-    <div class="result-sub">LC <b>${lc}</b> · RC <b>${rc}</b>${prev != null && !partial ? ` · 지난번보다 <b class="${rec.total >= prev ? "up" : "down"}">${rec.total >= prev ? "+" : ""}${rec.total - prev}</b>` : ""}</div>
+    <div class="big-num">${esc(rec.total)}<small>점</small></div>
+    <div class="result-sub">LC <b>${esc(lc)}</b> · RC <b>${esc(rc)}</b>${prev != null && !partial ? ` · 지난번보다 <b class="${rec.total >= prev ? "up" : "down"}">${rec.total >= prev ? "+" : ""}${rec.total - prev}</b>` : ""}</div>
     ${partial ? `<p class="hint">절반도 풀지 않은 시험이라 예상 점수에는 넣지 않아요.</p>` : ""}
     <p class="hint small">${level === "mixed" ? "난이도를 섞은 문제의" : `${LEVELS[level]} 난이도`} 정답률로 계산한 대략적인 점수예요.${level === "advanced" ? "" : " 실제 시험보다 쉬운 만큼 조금 낮춰 계산했어요."} 실제 토익 점수와 다를 수 있어요.</p>
     <div class="part-bars">${Object.entries(parts).map(([name, p]) => {
       const v = pct(p.ok, p.n);
       return `<div class="pbar"><span>${esc(name)}</span><div class="meter"><i style="width:${v}%" class="${v < 60 ? "low" : ""}"></i></div><b>${p.ok}/${p.n}</b></div>`;
     }).join("")}</div>
-    <div class="alert">${icon("info")}<div>가장 약한 파트는 <b>${esc(weak[0])}</b>예요. 아래 해설을 확인하고, 연습 탭에서 이 파트를 집중해서 풀어 보세요.</div></div>
+    ${weak ? `<div class="alert">${icon("info")}<div>가장 약한 파트는 <b>${esc(weak[0])}</b>예요. 아래 해설을 확인하고, 연습 탭에서 이 파트를 집중해서 풀어 보세요.</div></div>` : ""}
     <div id="goalAfter"></div>
     <div class="row center wrap"><button id="onlyWrong" aria-pressed="false">틀린 문제만 보기</button><button id="rMenu">모의고사 메뉴</button><button class="primary" id="rHome">홈으로</button></div>`;
   $("#rMenu", summary).onclick = () => { stopSpeaking(); shown = false; renderExam(panel); };

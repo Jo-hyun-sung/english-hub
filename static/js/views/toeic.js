@@ -234,7 +234,8 @@ function renderWrong() {
   }
   renderQuestionSet($("#wrongSet", box), {
     passage: "",
-    questions: items.map((w) => (w.section === "lc" ? wrongListening(w) : { ...w, question: (w.passage ? `[지문]\n${w.passage}\n\n` : "") + w.question })),
+    // 화면용 값은 앱이 직접 만든 것만 쓴다. 저장된 오답(백업)에 끼어 있으면 버린다
+    questions: items.map(({ reveal, photo, audio, textless, ...w }) => (w.section === "lc" ? wrongListening(w) : { ...w, question: (w.passage ? `[지문]\n${w.passage}\n\n` : "") + w.question })),
   }, {
     retry: true,
     onAnswer: (q, ok) => {

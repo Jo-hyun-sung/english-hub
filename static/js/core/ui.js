@@ -3,18 +3,18 @@ import { $, $$, esc, icon, h, hydrateIcons } from "./dom.js";
 
 /** action = { label, fn }을 주면 버튼이 붙고 더 오래 보인다 (예: 되돌리기) */
 export function toast(msg, kind = "", action = null) {
-  // 버튼이 있는 알림은 다른 알림(배지 등)이 덮지 않게, 끝난 뒤에 차례로 보여 준다
-  if (toast.held && !action) { toast.queue.push([msg, kind]); return; }
+  // 버튼이 있는 알림과 오류는 다른 알림(배지 등)이 덮지 않게, 끝난 뒤에 차례로 보여 준다. 새 오류는 앞의 오류를 바로 바꾼다
+  if (toast.held && !action && !(toast.held === "bad" && kind === "bad")) { toast.queue.push([msg, kind]); return; }
   const t = $("#toast");
   t.className = `toast show ${kind}`;
   t.innerHTML = `${kind === "good" ? icon("check") : kind === "bad" ? icon("alert") : ""}<span>${esc(msg)}</span>${action ? `<button type="button" class="toast-act">${esc(action.label)}</button>` : ""}`;
   $(".toast-act", t)?.addEventListener("click", () => { close(); action.fn(); });
   clearTimeout(toast.timer);
-  toast.held = !!action;
+  toast.held = action ? "action" : kind === "bad" ? "bad" : "";
   const close = () => {
     clearTimeout(toast.timer);
     t.classList.remove("show");
-    toast.held = false;
+    toast.held = "";
     const next = toast.queue.shift();
     if (next) toast.timer = setTimeout(() => toast(...next), 250);
   };

@@ -251,7 +251,7 @@ export const scoreLine = (ok, n) =>
 
 /**
  * RC 문제 세트를 그린다 (연습 · 오답 노트).
- * 문제에 audio(재생 버튼을 만드는 함수) · photo · textless(보기를 글로 보여 주지 않음) · reveal(채점 뒤에 보여 줄 HTML)이 있으면 듣기 문제로 그린다.
+ * 문제에 audio(재생 버튼을 만드는 함수) · photo · textless(보기를 글로 보여 주지 않음) · reveal(채점 뒤에 보여 줄 HTML을 만드는 함수)이 있으면 듣기 문제로 그린다.
  * opts.onAnswer(q, ok, set) → 기록 정보(rec), 다시 풀기(retry)면 해설 아래에 보여 줄 문구 / opts.actions: [[label, fn, primary?]]
  */
 export function renderQuestionSet(container, set, { onAnswer, retry = false, head = "", actions = [] } = {}) {
@@ -284,7 +284,7 @@ export function renderQuestionSet(container, set, { onAnswer, retry = false, hea
     let correct = 0;
     set.questions.forEach((q, i) => {
       const box = $$(".q", root)[i];
-      const ok = markQuestion(box, q, picks[i], q.reveal || "");
+      const ok = markQuestion(box, q, picks[i], q.reveal?.() ?? "");
       if (ok) correct++;
       const rec = onAnswer?.(q, ok, set);
       if (rec && !retry) addReportLink(box, q, ok, rec);

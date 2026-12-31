@@ -407,6 +407,27 @@ def test_tampered_backup_cannot_run_from_open_screen(page):
     assert marks(other) == []
 
 
+SCREEN_ONLY = {"reveal": evil("reveal"), "photo": "/evil-photo.png", "audio": evil("audio"), "textless": True}
+
+
+@pytest.mark.parametrize("part, extra", [("5", {"reveal": evil("reveal")}), ("5", SCREEN_ONLY), ("lc3", SCREEN_ONLY), ("lc1", SCREEN_ONLY)], ids=["reveal", "rc", "lc3", "lc1"])
+def test_tampered_wrong_note_cannot_run_when_graded(page, part, extra):
+    """오답에 화면용 값(채점 뒤 대본 · 사진 · 재생 버튼)이 끼어 있어도 무시하고, 채점까지 그대로 된다"""
+    w = {"id": "w", "part": part, "section": "lc" if part.startswith("lc") else "rc", "question": "Q", "passage": "W: Hello." if part == "lc3" else "",
+         "choices": ["a", "b", "c", "d"], "answer_index": 0, "category": "품사", **extra}
+    open_app(page, "#/settings", RETURNING)
+    store_backup(page, {**RETURNING, "wrong": [w]})
+    page.goto(page.base + "#/toeic/wrong")
+    page.reload()
+    expect(page.locator("#wrongSet .ctext")).to_have_count(4)
+    expect(page.locator("#wrongSet .p1-photo")).to_have_count(0)
+    page.locator("#wrongSet .choice").first.click()
+    page.click("#wrongSet .submit")
+    expect(page.locator("#wrongSet .explain").first).to_be_visible()
+    page.wait_for_timeout(200)
+    assert marks(page) == []
+
+
 @pytest.fixture()
 def changed(monkeypatch):
     """캐시 규칙 없이 옛 파일을 보내는 서버. 돌려준 목록에 내용을 더하면 그 뒤로는 바뀐 파일을 보낸다"""

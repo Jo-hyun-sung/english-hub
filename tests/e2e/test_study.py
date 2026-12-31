@@ -5,7 +5,7 @@ import re
 import pytest
 
 from .conftest import open_app
-from .test_flows import AUDIO_LOG, RETURNING, TODAY, expect, stored, without_server_key, word
+from .test_flows import AUDIO_LOG, RETURNING, TODAY, evil, evils, expect, marks, store_backup, stored, without_server_key, word
 
 pytestmark = pytest.mark.e2e
 PICK_WRONG = "document.querySelectorAll('.qset .q').forEach((q) => q.querySelectorAll('input')[1].click())"
@@ -129,6 +129,26 @@ def test_exam_review_survives_leaving_and_reload(nokey):
     expect(page.locator("#examPanel .q:visible")).to_have_count(200 - right)
     page.click("#rMenu")
     expect(page.locator('[data-start="full"]')).to_be_visible()
+
+
+@pytest.mark.parametrize("change", [
+    {"parts": {evil("name"): {"ok": evil("ok"), "n": evil("n")}}, **evils("level", "lc", "rc", "total")},
+    {"parts": None, "type": evil("type")},
+], ids=["values", "missing"])
+def test_tampered_record_cannot_run_in_exam_review(nokey, change):
+    """다시 볼 시험의 점수 기록이 손댄 백업으로 바뀌어도 스크립트가 실행되지 않고, 해설은 열린다"""
+    page = nokey
+    start_full(page)
+    answer(page, 5)
+    submit(page)
+    data = stored(page)
+    data["tests"][0] |= change
+    store_backup(page, data)
+    page.locator("[data-review]").first.click()
+    expect(page.locator(".result-card .big-num")).to_be_visible()
+    expect(page.locator("#examPanel .explain").first).to_be_visible()
+    page.wait_for_timeout(200)
+    assert marks(page) == []
 
 
 def test_exam_listening_plays_on_by_itself(nokey):
@@ -327,6 +347,17 @@ def test_daily_words_continue_after_all_builtin_words(nokey):
     words = [w["word"] for w in stored(page)["daily"]["sets"][TODAY]["words"]]
     weak = page.evaluate("async () => (await import('/static/js/data/words.js')).ALL_WORDS.slice(0, 5).map((w) => w.word)")
     assert sorted(words) == sorted(weak)
+
+
+def test_badge_does_not_cover_an_error(nokey):
+    """오류를 알리는 동안 배지 알림이 와도 덮지 않고, 오류가 사라진 뒤에 보여 준다"""
+    page = nokey
+    open_app(page, "#/home", RETURNING)
+    page.evaluate("""async () => { const { toast } = await import('/static/js/core/ui.js'); toast('첫 오류', 'bad'); toast('배지', 'good'); }""")
+    expect(page.locator("#toast")).to_have_text("첫 오류")
+    page.evaluate("async () => (await import('/static/js/core/ui.js')).toast('다음 오류', 'bad')")
+    expect(page.locator("#toast")).to_have_text("다음 오류", timeout=300)
+    expect(page.locator("#toast")).to_have_text("배지")
 
 
 def test_unknown_tab_address_opens_a_real_tab(nokey):

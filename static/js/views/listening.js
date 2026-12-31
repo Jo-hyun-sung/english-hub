@@ -64,7 +64,7 @@ export function buildLcBlock(kind, data, { startNo = 1, maxPlays = 0, plays = 0,
       explanation_ko: data.explanation_ko, key_word: data.key_word, key_word_ko: data.key_word_ko, bank: data.bank, level: data.level }];
     el.innerHTML = `
       <div class="lc-top"><span class="play-slot"></span><span class="hint">사진을 보고, 들려주는 네 문장 중 사진을 맞게 설명한 것을 고르세요</span></div>
-      <img class="p1-photo" src="${data.photoUrl}" alt="Part 1 문제 사진">
+      <img class="p1-photo" src="${esc(data.photoUrl)}" alt="Part 1 문제 사진">
       <div class="script ${subtitles ? "" : "hidden"}">${data.choices.map((c, j) => `<div class="line"><b>${ABCD[j]}</b> ${esc(c)}</div>`).join("")}</div>
       ${questionHtml(startNo, qs[0], `${id}-0`, { title: "사진을 가장 잘 묘사한 문장은?", textless: true })}`;
     el.querySelector(".play-slot").appendChild(playButton(choiceLines(data), { maxPlays, plays, onPlay, rate }));
@@ -129,14 +129,14 @@ export function wrongListening(w) {
   if (part === "lc1") {
     const photo = LC1.find((x) => x.bank === w.bank)?.photoUrl;
     if (!photo) return { ...w, audio: () => playButton(choiceLines(w)) }; // AI가 만든 문제는 사진을 남기지 않아서 장면 설명과 글로 푼다
-    return { ...w, question: "사진을 가장 잘 묘사한 문장은?", photo, textless: true, audio: () => playButton(choiceLines(w)), reveal: script(choices()) };
+    return { ...w, question: "사진을 가장 잘 묘사한 문장은?", photo, textless: true, audio: () => playButton(choiceLines(w)), reveal: () => script(choices()) };
   }
   if (part === "lc2") {
     const question = String(w.question).replace(/^\[듣기\]\s*/, "");
-    return { ...w, question: "가장 알맞은 응답은?", textless: true, audio: () => playButton(part2Lines({ ...w, question })), reveal: script([["Q", question], ...choices()]) };
+    return { ...w, question: "가장 알맞은 응답은?", textless: true, audio: () => playButton(part2Lines({ ...w, question })), reveal: () => script([["Q", question], ...choices()]) };
   }
   const lines = String(w.passage).split(/\n(?=[MW]2?: )/).map((l) => { const [, speaker = "W", text = l] = /^([MW]2?): ([^]*)$/.exec(l) || []; return { speaker, text }; });
-  return { ...w, audio: () => playButton(lines.map((l) => ({ ...l, audio: clips(w.bank, l.speaker, l.text) })), { label: part === "lc3" ? "대화 듣기" : "담화 듣기" }), reveal: script(lines.map((l) => [l.speaker, l.text])) };
+  return { ...w, audio: () => playButton(lines.map((l) => ({ ...l, audio: clips(w.bank, l.speaker, l.text) })), { label: part === "lc3" ? "대화 듣기" : "담화 듣기" }), reveal: () => script(lines.map((l) => [l.speaker, l.text])) };
 }
 
 /** LC 연습 문제 만들기 (토익 > 연습). bank면 문제 은행에서 바로 꺼낸다 */
